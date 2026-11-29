@@ -1,0 +1,80 @@
+[
+  {
+    "case": "passed",
+    "response": {
+      "code": 1,
+      "message": "操作成功！",
+      "data": {
+        "xh": "0000000000",
+        "xm": "<已遮>",
+        "xn": "2026-2027",
+        "xq": "第一学期",
+        "nj": null,
+        "gsmc": "<文本>",
+        "xzb": "<文本>",
+        "qymc": null,
+        "jxb": null,
+        "sxcz": "12",
+        "sxczJg": "合格",
+        "sjxx": "23",
+        "sjxxJg": "合格",
+        "jycy": "8",
+        "jycyJg": "合格",
+        "sswh": "18",
+        "sswhJg": "合格",
+        "ydjk": "30",
+        "ydjkJg": "合格",
+        "jshj": "0",
+        "jshjJg": "合格",
+        "zttg": "0",
+        "zttgJg": "合格",
+        "xqzj": "0",
+        "xqzjJg": "合格",
+        "ljjf": "0",
+        "zf": "91.0",
+        "jg": "合格"
+      },
+      "version": "1.0"
+    },
+    "note": "全部合格：zf 是实践学分（页面显示为「实践学分」），jg 是总评；各 *Jg 是学校算好的分类结果，不是前端按阈值算的。xh 是学号，属于个人信息，样例用 10 位假值"
+  },
+  {
+    "case": "failed_by_category",
+    "response": {
+      "code": 1,
+      "message": "操作成功！",
+      "data": {
+        "xh": "0000000000",
+        "xm": "<已遮>",
+        "xn": "2026-2027",
+        "xq": "第一学期",
+        "nj": null,
+        "gsmc": "<文本>",
+        "xzb": "<文本>",
+        "qymc": null,
+        "jxb": null,
+        "sxcz": "0",
+        "sxczJg": null,
+        "sjxx": "21",
+        "sjxxJg": "合格",
+        "jycy": "4",
+        "jycyJg": null,
+        "sswh": "16",
+        "sswhJg": "合格",
+        "ydjk": "30",
+        "ydjkJg": "合格",
+        "jshj": "0",
+        "jshjJg": "合格",
+        "zttg": "0",
+        "zttgJg": "合格",
+        "xqzj": "0",
+        "xqzjJg": "合格",
+        "ljjf": "0",
+        "zf": "71.0",
+        "jg": null
+      },
+      "version": "1.0"
+    },
+    "note": "总分够但分类不合格：*Jg 为 null 时学生端按「不合格」显示（模板里是 `sxczJg || \"不合格\"`），jg 为 null 同理。60 分与各分类最低分是服务端规则，回包里没有阈值，也没有奖学金资格字段"
+  }
+]

@@ -16,6 +16,9 @@
 | `get-info.data.json` | `GET /rjyHd/getInfo/<活动ID>` 返回的 `data`（49 字段） | 2026-11-03，同上第三十一节 |
 | `get-join-info.json` | `POST /rjyHdCyr/getJoinInfo/<活动ID>`：未报名与已报名两种 | 2026-11-03，同上第三十四节 |
 | `signup-replies.json` | `GET /rjyHdCyr/signUp/<hash>` 的业务回包分类 | 2026-11-02～03，同上第十四、二十八、三十九、四十节；规则见架构修订设计 3.3 |
+| `second-classroom-report.json` | `POST /dr/api/rjySjcj/detail` 返回的 `data`（二课成绩单：分类得分、分类结果、总评） | 2026-11-29，本次运行观测（已登录学生端会话打开二课成绩单） |
+| `second-classroom-score-items.json` | `POST /dr/api/rjySjcj/listScoreSituation` 返回的 `data`（加分/减分明细） | 2026-11-29，同上（素质画像页） |
+| `term-list.json` | `POST /dr/api/upms/term/select/list` 返回的学期数组 | 2026-11-29，同上 |
 
 ### 原始 vs 映射后
 
@@ -45,6 +48,40 @@
   - `qxbm` → `cancel_allowed`：取消的前置条件之一，须为真才调取消接口。
   - `sfkybm` → `can_sign`：只映射，界面不展示，不作为冲突依据（学校不写冲突原因，见学校前端分析 9.4）。
 - 未报名判定（`_join_state`）沿用原规则：`getJoinInfo` 的 `data` 为 null、`sfcx` 为 1、或 `sfbm` 明确为假，即未报名；其余按已报名（见 `get-join-info.json`）。
+
+## 第二课堂成绩单（2026-11-29）
+
+查询顺序（学生端实测）：
+
+1. `POST /dr/api/upms/term/select/list`，无请求体 → `data` 是学期数组，取 `defFlag=1` 的 `year` / `termName`。
+2. `POST /dr/api/rjySjcj/detail`，请求体 `{"xn":"2026-2027","xq":"第一学期","xh":"<学号>"}` → 单学期成绩单。
+   `xh` 是学号，来自已登录信息（`/dr/api/auth/info` 的 `data.xh` 或本机 `session.json` 的 `student_no`），
+   **不要写进日志、不要推给飞书**。
+3. `POST /dr/api/rjySjcj/listScoreSituation`，请求体 `{"xn":"2026-2027","xq":"第一学期"}` → 加减分明细。
+
+成绩单 `data` 的字段含义：
+
+| 字段 | 含义 | 说明 |
+|---|---|---|
+| `sxcz` / `sxczJg` | 思想成长 得分 / 结果 | `*Jg` 为 `"合格"` 或 null |
+| `sjxx` / `sjxxJg` | 实践学习 | |
+| `jycy` / `jycyJg` | 就业创业 | |
+| `sswh` / `sswhJg` | 宿舍文化 | |
+| `ydjk` / `ydjkJg` | 运动健康 | |
+| `jshj` / `jshjJg` | 竞赛获奖 | |
+| `zttg` / `zttgJg` | 主题投稿 | |
+| `xqzj` / `xqzjJg` | 学期总结 | |
+| `ljjf` | 累计减分 | 页面结果显示为「——」 |
+| `zf` | 实践学分（总分） | 字符串，可能带一位小数 |
+| `jg` | 总评 | `"合格"` 或 null |
+
+判定口径（实测）：
+
+- 分类结果由学校算好返回；`*Jg` 为 null 或缺失时，学生端模板按「不合格」显示（`sxczJg || "不合格"`）。
+- 总评 `jg` 同理，null 或缺失按「不合格」显示。
+- **60 分线、各分类最低分都没有出现在回包里**，是服务端规则；要显示「还差多少分」只能由用户提供阈值，不能从接口反推。
+- 回包里没有奖学金资格字段；「能领奖学金」不能由这个接口直接判定。
+- 样例里的分数、事项名、姓名、班级、公司均已替换；`xh` 用 10 位假值。
 
 ## 脱敏规则
 
