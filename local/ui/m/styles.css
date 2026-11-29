@@ -398,6 +398,15 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 /* G10 任务卡（数值照抄 Phone.dc.html 的 .tasks/.task/.ts/.t-cancel 145-153）：
    状态词色档 run/ok/bad/ask 照原型 card() 的 map；.task 本条单行书写（同 .rail 的剔除清单口径） */
 .tasks { margin: .5rem .75rem 0; overflow: hidden; border-radius: var(--r-lg); background: var(--paper); box-shadow: 0 0 0 1px var(--line); }
+/* 决策 019：规则加入的场次小标签与计划区的「规则已选」一块 */
+.tasks .tag { margin-left: .375rem; color: var(--blue); font-size: .75rem; font-weight: 700; }
+.aj-picked { margin: .5rem .75rem 0; padding: .625rem .75rem; border-radius: var(--r-lg); background: var(--paper); box-shadow: 0 0 0 1px var(--line); }
+.aj-picked > b { display: block; margin-bottom: .25rem; font-size: .8125rem; }
+.aj-picked .aj-row { display: flex; flex-wrap: wrap; align-items: center; gap: .125rem .5rem; padding: .5rem 0; border-top: 1px solid var(--line); }
+.aj-picked .aj-row:first-of-type { border-top: 0; }
+.aj-picked .aj-name { flex: 1 1 100%; font-size: .875rem; font-weight: 600; }
+.aj-picked .aj-row small { flex: 1 1 auto; color: var(--ink-2); font-size: .75rem; }
+.aj-picked .t-cancel { flex: none; min-height: 2rem; margin-top: 0; }
 .task { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .125rem .5rem; align-items: baseline; padding: .625rem .75rem; border-bottom: 1px solid var(--line); }
 .task:last-child { border-bottom: 0; }
 .task b { font-weight: 600; overflow-wrap: anywhere; }

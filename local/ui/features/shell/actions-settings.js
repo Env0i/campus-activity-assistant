@@ -5,6 +5,7 @@ import { OcrPanel } from "../components/state-ocr.js";
 import { setRowOpen } from "../components/state-row.js";
 import { paintOcrDownload } from "../components/view-ocr.js";
 import { paintFeishuRow } from "./view-feishu.js";
+import { paintAutoJoinSettings } from "./view-auto-join.js";
 
 export function openSettings(section) {
   const drawer = $("#settings");
@@ -53,6 +54,7 @@ function refreshSettings() {
   paintTermsRow();
   paintFeishuRow(false);
   paintOcrDownload();
+  paintAutoJoinSettings();
   if (!OcrPanel.location) void ocrLoadLocation().then(() => { if (OcrPanel.location) paintOcrDownload(); });
 }
 

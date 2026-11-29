@@ -3,6 +3,7 @@
 import { termsLocked } from "../terms/state.js";
 import { resultMode } from "./state-board.js";
 import { preStartWarnings } from "./state-draft.js";
+import { unresolvedSelectedPickedClashes } from "./state-auto-join.js";
 
 /* 表格地点展开/收起：只改当前控件与 aria-expanded，不重绘整块，
  * 键盘焦点不会丢，也不会因此触发勾选或开始计划。 */
@@ -96,6 +97,8 @@ export function startBlocker() {
   if (!S.selected.size) {
     return S.items.length ? { text: "先在时刻表勾选活动" } : { text: "学校还没有可选的活动", act: "refresh", label: "刷新" };
   }
+  const pickedClashes = unresolvedSelectedPickedClashes(S.autoJoin);
+  if (pickedClashes.length) return { text: "有 " + pickedClashes.length + " 场和规则已选的撞时间，先选报哪个" };
   const validation = validateSelection();
   if (validation.errors.length || validation.conflicts.length) return { text: "已选场次有问题，看上面的提醒" };
   return null;

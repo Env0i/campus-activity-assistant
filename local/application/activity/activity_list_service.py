@@ -61,8 +61,9 @@ class ActivityListService:
             self.pc_list_error = {"reason": str(reason), "at": self.pc_list_ok_at or when}
 
     def do_list(self):
+        items = None
         try:
-            self._ports["do_list_inner"]()
+            items = self._ports["do_list_inner"]()
         except self._ports["closing_error"]:
             self._ports["emit"]("activities", {"ok": False,
                                 "text": "程序正在关闭，活动列表加载已取消", "items": []})
@@ -79,6 +80,10 @@ class ActivityListService:
         finally:
             with self._lock:
                 self._coordination.listing = False
+        if items is not None:
+            after = self._ports.get("after_list")
+            if after:
+                after(items)
 
     def merge(self, items):
         try:
@@ -95,7 +100,7 @@ class ActivityListService:
                 self.pc_list_error = None
                 self.pc_list_ok_at = self._ports["clock_text"]()
             self._ports["emit"]("activities", {"ok": True, "items": items})
-            return
+            return items
         clock_wait_s = self._ports["wait_clock"]()
         started = time.monotonic()
         res = self._ports["run_list"]()
@@ -126,6 +131,7 @@ class ActivityListService:
         failed = sum(1 for it in items if it.get("attendance_state") == "unknown")
         self._ports["emit"]("activities", {"ok": True, "items": items,
                                            "attendance": {"pending": pending, "unknown": failed}})
+        return items
 
 
 def _timing_text(res, elapsed, clock_wait_s):

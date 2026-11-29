@@ -33,8 +33,6 @@ try:
 except ImportError:  # pragma: no cover
     from .domain.plan.plan_validation import signed_occupancy as _signed_occupancy
     from .domain.plan.plan_validation import validate_plan_rows
-# TaskSpec 已搬到 signup_task_spec.py：字段 lead_s: int = 100 与 as_dict 里的
-# "lead_s": self.lead_s 随类一起搬走，这里只保留导入名。
 try:
     from signup_task_spec import TaskSpec
 except ImportError:  # pragma: no cover - 取决于导入方式
@@ -227,7 +225,10 @@ class PlanCoordinator:
         added = list(specs)
         if not added or self._stop.is_set() or self._finished:
             return False
-        appended_at = self.now()
+        try:
+            appended_at = self.now()
+        except ClockUnavailable:
+            return False
         with self._lock:
             if self._stop.is_set() or self._finished:
                 return False
@@ -352,13 +353,8 @@ class PlanCoordinator:
 
     def _build_done_payload(self, clock_lost: str) -> dict:
         status = self._plan_status()
-        payload = {
-            "plan_id": self.plan_id,
-            "status": status,
-            "ok": status == "completed",
-            "clock_unavailable": clock_lost or None,
-            "summary": self._summary(),
-        }
+        payload = {"plan_id": self.plan_id, "status": status, "ok": status == "completed",
+                   "clock_unavailable": clock_lost or None, "summary": self._summary()}
         if self._emit_errors:
             # 回调异常是事实：作为可审阅字段随终态交出去，不静默吞掉
             payload["emit_errors"] = list(self._emit_errors)

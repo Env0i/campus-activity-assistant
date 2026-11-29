@@ -231,5 +231,10 @@ class PhoneLinkStateTests(unittest.TestCase):
         self.assertEqual(phone_rules.PHONE_IDLE_DISCONNECT_S, 120)
 
 
+class AutoJoinActionWhitelistTests(unittest.TestCase):
+    def test_auto_join_unpick_only_accepts_activity_id(self):
+        self.assertEqual(phone_rules.ACTION_PARAMS.get("auto_join_unpick"), {"activity_id"})
+
+
 if __name__ == "__main__":
     unittest.main()

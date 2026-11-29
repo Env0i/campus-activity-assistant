@@ -81,13 +81,15 @@ class PhoneAccessController:
                                                    minimum=retry_rules.ADAPTIVE_RETRY),
             "max_attempts": retry_rules.policy_int(retry_pref.get("max_attempts"), 0),
         }
+        auto_join_fn = self._ports.get("auto_join")
         return {"activities": activities, "login": login, "plan": snapshot, "busy": busy,
                 "business_clock": self._ports["clock_payload"](),
                 "retry_options": self._ports["retry_options"](), "retry_policy": retry_policy,
                 "terms": self._ports["terms"](self._ports["load_prefs"]()),
                 "terms_ok": self._ports["terms_gate"]() is None,
                 "relogin_setup": self._ports["relogin_setup"](),
-                "login_relay": self._ports["relay_view"](), "pc_list_error": pc_list_error}
+                "login_relay": self._ports["relay_view"](), "pc_list_error": pc_list_error,
+                "auto_join": auto_join_fn() if callable(auto_join_fn) else None}
 
     def relogin_setup(self):
         saved = self._ports["credentials_saved"]()

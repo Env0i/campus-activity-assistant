@@ -8,6 +8,7 @@ import { planLate, reselectableIds } from "./state-board.js";
 import { paintLogin } from "../login/view.js";
 import { setPlanOpen } from "../shell/view-band.js";
 import { updateControls } from "./view-controls.js";
+import { autoJoinEditing } from "../shell/actions-auto-join.js";
 
 export function cancelTask(taskId) {
   if (!S.plan.id || !taskId) return;
@@ -72,14 +73,22 @@ export function confirmStopPlan() {
 }
 
 /* PB11 原型 RunPhone 的开始记录：「从手机开始了报名计划：2 场预报名等开放」。
- * 电脑自己开始的计划写「已安排 …」（startPlan 的 ack），这一句只给计划来源是手机的那一次。
- * 场次数按后端写进计划快照的 signup_mode 分，拿不到场次就只写前半句，不猜。 */
+ * 电脑自己开始的计划写「已安排 …」（startPlan 的 ack），这一句只给计划来源是手机的那一次。 */
 export function noteStartedFromPhone(tasks) {
+  noteStartedBy(tasks, "从手机开始了报名计划");
+}
+
+/* 规则新开的计划同一句式，来源换成「按规则」 */
+export function noteStartedFromRule(tasks) {
+  noteStartedBy(tasks, "按规则开始了报名计划");
+}
+
+function noteStartedBy(tasks, head) {
   const list = Array.isArray(tasks) ? tasks : [];
   const instant = list.filter((task) => String(task && task.signup_mode || "") === "instant_signup").length;
   const pre = list.filter((task) => String(task && task.signup_mode || "") === "pre_register").length;
   const summary = [instant ? instant + " 场立即报名" : "", pre ? pre + " 场预报名等开放" : ""].filter(Boolean).join("，");
-  addLogFresh("从手机开始了报名计划" + (summary ? "：" + summary : ""));
+  addLogFresh(head + (summary ? "：" + summary : ""));
 }
 
 /* 等开放时「修改计划」（决策 014 第 6 条）：复用停止和重选，不改报名调度。
@@ -92,6 +101,7 @@ export function modifyPlan() {
   });
   /* doneN：进入修改时已经结束的场次数，修改说明写「已结束的 N 场不受影响」（原型 modifyS） */
   S.editing = { ids: keep, doneN: S.plan.tasks.size - keep.length };
+  autoJoinEditing(true);
   /* U9：「计划已暂停」那一句不在这里写——停止还没成功，现在写就是对运行记录说了假话。
    * 等计划真的以 stopped 结束、按 S.editing 放回勾选时，由 features/plan/actions-events.js 的计划结束处理调用本文件的 editPausedLine 写。 */
   doStopPlan();
@@ -116,10 +126,19 @@ export function reselectFailed() {
   render();
 }
 
-/* 结果页「完成，回到活动列表」：收起结果，回到空草稿；中、窄档顺便回到时刻表 */
+/* 结果页「完成，回到活动列表」：收起结果，回到空草稿；中、窄档顺便回到时刻表。
+ * 规则计划只收结果页：用户草稿里的勾选原样保留（决策 019 第 6 条）。 */
 export function finishResult() {
+  const fromRule = String((S.plan && S.plan.source) || "") === "rule";
   closeResultPage();
-  clearSelection();
+  if (fromRule) {
+    S.plan = { id: null, status: "idle", tasks: new Map() };
+    S.selectionNotice = "";
+    setResult(null);
+    render();
+  } else {
+    clearSelection();
+  }
   if (typeof setPlanOpen === "function") setPlanOpen(false);
 }
 

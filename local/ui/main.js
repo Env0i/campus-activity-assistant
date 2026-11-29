@@ -23,6 +23,7 @@ import { wireLogPanel } from "./features/shell/actions-log-panel.js";
 import { wireHelp } from "./features/shell/actions-help.js";
 
 import { wireSettings } from "./features/shell/actions-settings.js";
+import { loadAutoJoinState, wireAutoJoinSettings } from "./features/shell/actions-auto-join.js";
 import { wireTourExit } from "./features/shell/actions-tour-exit.js";
 
 installLegacyGlobals();
@@ -39,6 +40,7 @@ $("#btn-login-terms").addEventListener("click", () => {
 });
 $("#btn-clear-plan").addEventListener("click", clearSelection);
 wireSettings();
+wireAutoJoinSettings();
 wireTourExit();
 wireTour();
 wireHelp();
@@ -87,6 +89,7 @@ boot().catch((error) => {
   addLog("[X] 界面初始化失败：" + msg(error));
   render();
 });
+loadAutoJoinState();
 window.__modulesReady = true;
 window.__replayBackendQueue();
 startPhonePanel();

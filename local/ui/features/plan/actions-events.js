@@ -6,6 +6,7 @@ import { render } from "../shell/actions-render.js";
 import { PLAN_TERMINAL, admitPlanEvent, closeResultPage, mergeTask, openResultPage, planEventOwns, selectionSignature } from "./state.js";
 import { stopReasonText } from "./state-board.js";
 import { clearStopTimer, editPausedLine } from "./actions-run.js";
+import { autoJoinEditing } from "../shell/actions-auto-join.js";
 
 /* 计划收口共用入口：options 可以是旧的布尔 autoRefresh，也可以是具名选项
  * （restore 恢复 / autoRefresh 是否排补刷新）。恢复分支只展示快照：
@@ -19,6 +20,7 @@ export function presentPlanDone(payload, options) {
   if (doneGen > (Number(S.plan.gen) || 0)) S.plan.gen = doneGen;
   S.plan.id = String(data.plan_id || S.plan.id || "");
   S.plan.status = String(data.status || "failed");
+  const fromRule = String(S.plan.source || "") === "rule";
   /* 计划收尾：解除「正在停止」并解锁 busy（canceled/终态都已落定） */
   clearStopTimer();
   S.stopping = false;
@@ -40,10 +42,16 @@ export function presentPlanDone(payload, options) {
     addLogFresh(editPausedLine((S.editing.ids || []).length));
     S.plan = { id: null, status: "idle", tasks: new Map() };
     closeResultPage();
+    autoJoinEditing(false);
   } else {
     /* U1：停止请求发出后计划没以 stopped 结束（自己跑完了、已经终态），修改中到此为止，
-     * 不清的话结果页出不来（resultMode 要求没有 editing），计划栏还写「修改中」 */
-    S.editing = null;
+     * 不清的话结果页出不来（resultMode 要求没有 editing），计划栏还写「修改中」。
+     * 规则计划不动用户的修改流程：S.editing 与放回草稿的勾选原样保留。 */
+    const fromRule = String((S.plan && S.plan.source) || "") === "rule";
+    if (!fromRule) {
+      if (S.editing) autoJoinEditing(false);
+      S.editing = null;
+    }
     /* 计划结束就进结果页（P1）：结论由计划栏的大数字、标题和副行承担（原型 res 段），
      * 不再往 #result 条写结论和「重新选择活动 / 刷新列表」内联动作（P8）。
      * 成功场次已在上面移出选择集合，结果页从这之后的选择开始记。 */

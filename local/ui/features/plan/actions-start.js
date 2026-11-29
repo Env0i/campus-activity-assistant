@@ -10,6 +10,7 @@ import { termsLocked } from "../terms/state.js";
 import { paintBanners } from "../shell/view-banners.js";
 import { updateControls } from "./view-controls.js";
 import { RUNTIME_ERRORS } from "../shell/state-runtime.js";
+import { autoJoinEditing } from "../shell/actions-auto-join.js";
 
 export function startPlan() {
   if (S.busy || S.starting || S.cancel.busyId) return;
@@ -303,6 +304,7 @@ export function restoreEditedPlan() {
       const item = findItem(id);
       if (item && isEligibleForPlan(item)) S.selected.add(String(id));
     });
+    autoJoinEditing(false);
     render();
   }
   startPlan();

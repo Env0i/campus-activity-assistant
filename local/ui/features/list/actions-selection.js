@@ -4,6 +4,9 @@ import { openDescDialog } from "./actions-desc.js";
 import { togglePlace } from "../plan/view-draft.js";
 import { render } from "../shell/actions-render.js";
 import { termsLocked } from "../terms/state.js";
+import { autoJoinDismiss, autoJoinLocate, autoJoinUnpick, appendToPlan } from "../shell/actions-auto-join.js";
+import { setPlanOpen } from "../shell/view-band.js";
+import { clashWithPicked } from "../plan/state-auto-join.js";
 
 export function toggleSelection(id, checked) {
   if (S.busy || S.starting) return;
@@ -28,6 +31,12 @@ export function toggleSelection(id, checked) {
     if (signedClash) {
       S.selectionNotice = "与已报名活动「" + signedClash.name + "」的举办时间重叠（"
         + activityTimeText(signedClash) + "），不能再加入计划。";
+      render();
+      return;
+    }
+    /* 和规则已选撞时间：先问报哪个，不直接勾上（决策 019 第 6 条） */
+    if (clashWithPicked(item, S.autoJoin)) {
+      S.autoJoin.clashAskId = String(id);
       render();
       return;
     }
@@ -85,6 +94,45 @@ export function tipGoSigned() {
   }, 2000);
 }
 
+/* 与规则已选撞时间的二选一：报这场就撤掉规则那场，报规则那场就不勾这场 */
+async function chooseClashSide(btn) {
+  const id = String(btn.dataset.id || "");
+  const ruleId = String(btn.dataset.ruleId || "");
+  if (btn.dataset.ajClash === "rule") {
+    if (S.selected.has(id)) {
+      S.selected.delete(id);
+      S.selectionNotice = "";
+      setResult(null);
+    }
+    if (S.autoJoin) S.autoJoin.clashAskId = "";
+    render();
+    return;
+  }
+  const wasSelected = S.selected.has(id);
+  if (ruleId) await autoJoinUnpick(ruleId);
+  if (S.autoJoin) S.autoJoin.clashAskId = "";
+  if (!wasSelected) toggleSelection(id, true);
+  else render();
+}
+
+/* 顶栏自动加入通知的按钮：app.js 的横幅监听先交给这里，命中就返回 true */
+export function handleAutoJoinBannerClick(event) {
+  const btn = event.target.closest('[data-act="aj-unpick"], [data-act="aj-dismiss"], [data-act="aj-locate"], [data-act="aj-join"]');
+  if (!btn) return false;
+  const act = btn.dataset.act;
+  if (act === "aj-unpick") void autoJoinUnpick(btn.dataset.id);
+  else if (act === "aj-dismiss") autoJoinDismiss(btn.dataset.id);
+  else if (act === "aj-locate") autoJoinLocate(btn.dataset.id);
+  else if (act === "aj-join") {
+    if (S.busy && S.plan.id) void appendToPlan(btn.dataset.id);
+    else {
+      toggleSelection(btn.dataset.id, true);
+      if (window.innerWidth < 1280 && typeof setPlanOpen === "function") setPlanOpen(true);
+    }
+  }
+  return true;
+}
+
 export function wireRowActions() {
   $("#rows").addEventListener("change", (event) => {
     const check = event.target.closest(".row-check");
@@ -99,6 +147,12 @@ export function wireRowActions() {
     const cancelYes = event.target.closest("[data-cancel-yes]");
     if (cancelYes) { cancelConfirm(cancelYes.dataset.cancelYes); return; }
     if (event.target.closest(".rx")) return;
+    const unpickBtn = event.target.closest('[data-act="aj-unpick"]');
+    if (unpickBtn) { void autoJoinUnpick(unpickBtn.dataset.id); return; }
+    const appendBtn = event.target.closest("[data-append-plan]");
+    if (appendBtn) { void appendToPlan(appendBtn.dataset.appendPlan); return; }
+    const clashBtn = event.target.closest("[data-aj-clash]");
+    if (clashBtn) { void chooseClashSide(clashBtn); return; }
     const descBtn = event.target.closest(".desc-btn");
     if (descBtn) { event.stopPropagation(); openDescDialog(descBtn.dataset.desc, descBtn); return; }
     if (event.target.closest(".row-check")) return;

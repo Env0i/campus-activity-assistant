@@ -336,6 +336,26 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 /* 名额已满这类学校给的结束结论：中性色，不替用户宣布「失败」 */
 .result.is-neutral { background: rgba(255,255,255,.07); color: var(--on-board); }
 .task-state.is-neutral { color: var(--on-board-2); }
+/* 自动加入：规则加入小标签、规则已选卡片与计划栏的「规则已选」一块 */
+.t-rule { display: block; color: var(--amber); font-size: 11px; font-weight: 700; }
+.card-4l.is-rule-picked { box-shadow: inset 0 0 0 2px var(--blue); }
+.aj-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: var(--r-xs); background: var(--blue-tint); color: var(--blue); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.aj-unpick, .aj-append { height: 22px; padding: 0 8px; font-size: 11px; }
+.aj-clash { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+/* 计划栏是深色底：这一块照原型 ⑥ 用一道分隔线加深色票，不用浅色卡片 */
+.aj-picked { margin: 10px 0 0; padding: 10px 0 0; border-top: 1px solid var(--board-line); background: none; }
+.aj-picked[hidden] { display: none; }
+.aj-picked header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin-bottom: 6px; }
+.aj-picked header b { color: var(--on-board); font-size: 12px; }
+.aj-picked header small { color: var(--on-board-2); font-size: 11px; }
+.aj-picked ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.aj-picked li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 10px; border-radius: var(--r-md); background: var(--board-2); box-shadow: inset 0 0 0 1px var(--board-line); font-size: 12px; }
+.aj-picked .aj-name { color: var(--on-board); font-weight: 700; }
+.aj-picked .aj-when { color: var(--on-board-2); font-size: 11px; }
+.aj-picked .aj-tag { background: rgba(255,176,32,.13); color: var(--amber); }
+.aj-picked .btn-line { background: transparent; box-shadow: inset 0 0 0 1px var(--board-line-2); color: var(--on-board); }
+.aj-picked .btn-line:hover:not(:disabled) { background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 1px var(--on-board-3); color: var(--on-board); }
+.aj-picked .aj-err { flex: 0 0 100%; color: var(--amber); font-size: 11px; }
 .result strong, .result span { display: block; }.result strong { font-size: 12px; }
 .result-action { display: inline-flex; align-items: center; height: 22px; margin-top: 4px; padding: 0 9px; border: 1px solid currentColor; border-radius: var(--r-xs); background: transparent; color: inherit; cursor: pointer; font-size: 11px; font-weight: 600; }
 .result-action:hover { background: rgba(255,255,255,.08); }
@@ -409,14 +429,14 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .gsec[data-g="open"] .grp b { color: var(--warn); }
 .gsec[data-g="signed"] .grp b { color: var(--ok); }
 .nowline { position: relative; display: flex; align-items: center; height: 28px; padding: 0 12px; background: var(--paper); border-bottom: 1px solid var(--line); }
-.nowline::before { content: ""; position: absolute; right: 12px; left: 79px; top: 50%; border-top: 1.5px solid #e07b12; }
-.nowline::after { content: ""; position: absolute; left: 79px; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #e07b12; box-shadow: 0 0 0 3px rgba(224, 123, 18, .2); }
+.nowline::before { content: ""; position: absolute; right: 12px; left: 91px; top: 50%; border-top: 1.5px solid #e07b12; }
+.nowline::after { content: ""; position: absolute; left: 91px; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #e07b12; box-shadow: 0 0 0 3px rgba(224, 123, 18, .2); }
 .nowline-chip { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: var(--r-xs); background: var(--warn-tint); border: 1px solid #f2cf9b; color: #8c4a00; font-size: 11px; }
 .nowline-chip b { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-weight: 600; }
 
 /* 时间轴节点与四层卡片（2026-11-24，决策 014） */
-.tl-node { position: relative; display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 0 14px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--paper); }
-.tl-node::before { content: ""; position: absolute; left: 79px; top: 0; bottom: 0; width: 2px; background: var(--line-2); }
+.tl-node { position: relative; display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 0 14px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--paper); }
+.tl-node::before { content: ""; position: absolute; left: 91px; top: 0; bottom: 0; width: 2px; background: var(--line-2); }
 .tl-axis { position: relative; z-index: 1; display: flex; align-items: flex-start; justify-content: space-between; gap: 4px; padding-top: 7px; }
 .tl-time { min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.1; }
 .tl-t { font: 600 18px/1.1 var(--font-num); letter-spacing: -0.025em; font-variant-numeric: tabular-nums; color: var(--ink); }
@@ -948,7 +968,7 @@ dialog.dlg[open]::backdrop { animation: dlg-backdrop-in var(--t-in) ease-out; }
 }
 /* 900–1060 的中间档：地点列再收窄，筛选行允许换行 */
 @media (max-width: 900px) {
-  :root { --cols: 26px 68px minmax(0, 1fr) 104px 108px; --time-w: 68px; }
+  :root { --cols: 26px 80px minmax(0, 1fr) 104px 108px; --time-w: 80px; }
   .filters { gap: 6px; }
   .b-checks .chk { height: 22px; font-size: 11px; }
 }
@@ -1506,3 +1526,40 @@ dialog.dlg[open]::backdrop { animation: dlg-backdrop-in var(--t-in) ease-out; }
 .tl-k .k-b::before { background: var(--blue); }
 .tl-k .k-o::before { background: rgba(182, 50, 39, .2); box-shadow: inset 1.5px 0 0 var(--bad), inset -1.5px 0 0 var(--bad); }
 .tipb-s { margin: 0; }
+
+/* ---- 设置里的自动加入组与首次确认框（原型 AutoJoin ①②④） ---- */
+.aj-sw { position: relative; flex: none; width: 40px; height: 22px; padding: 0; border: 0; border-radius: 999px; background: var(--ok); cursor: pointer; transition: background var(--t-fast); }
+.aj-sw::after { content: ""; position: absolute; right: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: left var(--t-fast), right var(--t-fast); }
+.aj-sw.off { background: var(--line-2); }
+.aj-sw.off::after { right: auto; left: 3px; }
+.aj-sw:disabled { opacity: .45; cursor: not-allowed; }
+.aj-sec { padding: 12px 16px; border-top: 1px solid var(--line); }
+.aj-lab { margin: 0 0 8px; color: var(--ink-3); font-size: 12px; }
+.aj-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tchip { height: 26px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-2); font: 500 12px/26px var(--font-ui); cursor: pointer; }
+.tchip.on { background: var(--blue-tint); color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); font-weight: 700; }
+.aj-opt { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 13px; cursor: pointer; }
+.aj-opt input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var(--blue); flex: none; }
+.aj-opt em { margin-left: auto; color: var(--ink-3); font-size: 11px; font-style: normal; }
+.aj-sel { margin-left: auto; height: 28px; padding: 0 8px; border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--paper); color: var(--ink); font: inherit; font-size: 12px; }
+.aj-pre { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; }
+.aj-pre span.ok { color: var(--ok); }
+.aj-pre span.bad { color: var(--warn); }
+.aj-facts { margin: 0; padding: 10px 16px 12px; border-top: 1px dashed var(--line); list-style: none; color: var(--ink-2); font-size: 12px; }
+.aj-facts li { position: relative; padding-left: 12px; margin: 2px 0; }
+.aj-facts li::before { content: ""; position: absolute; left: 0; top: 8px; width: 4px; height: 4px; border-radius: 50%; background: var(--ink-3); }
+.aj-feishu-tip, .aj-missing-tip { display: flex; align-items: center; gap: 10px; margin: 8px 1.375rem 0; padding: 10px 12px; border-radius: var(--r-md); font-size: 12px; }
+.aj-feishu-tip { background: var(--blue-tint); box-shadow: inset 0 0 0 1px rgba(30,90,140,.25); color: var(--blue); }
+.aj-missing-tip { background: var(--warn-tint); box-shadow: inset 0 0 0 1px var(--line-warn); color: var(--warn); }
+.aj-feishu-tip .btn, .aj-missing-tip .btn { margin-left: auto; }
+.aj-drop-confirm { margin: 0 16px 12px; }
+.aj-drop-confirm h4 { margin: 0 0 4px; font-size: 14px; color: var(--ink); }
+.dlg-auto-join { width: min(380px, calc(100vw - 32px)); }
+.dlg-auto-join .dlg-head { padding: 16px 20px 14px; background: var(--board); color: var(--on-board); }
+.dlg-auto-join .dlg-head h2 { margin: 0; padding-left: 10px; border-left: 3px solid var(--amber); font-size: 18px; }
+.dlg-auto-join .dlg-head p { margin: 4px 0 0; padding-left: 13px; color: var(--on-board-2); font-size: 12px; }
+.aj-dlg-body { padding: 14px 20px 6px; }
+.aj-dlg-body ul { margin: 0; padding: 0; list-style: none; }
+.aj-dlg-body li { position: relative; padding: 0 0 9px 18px; color: var(--ink-2); font-size: 12.5px; line-height: 1.5; }
+.aj-dlg-body li::before { content: ""; position: absolute; left: 2px; top: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); }
+.aj-dlg-body li b { color: var(--ink); }

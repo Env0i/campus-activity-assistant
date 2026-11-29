@@ -71,6 +71,7 @@ from domain.worker import worker_lines as _worker_lines
 from domain.common.errors import ClosingError as _ClosingError
 from infrastructure.stores import lifecycle_store as _lifecycle_store
 from infrastructure.stores import prefs_store as _prefs_store
+from infrastructure.stores import auto_join_store as _auto_join_store
 from infrastructure.desktop import process_tree as _process_tree
 from infrastructure.desktop.keep_awake import KEEP_AWAKE
 from infrastructure.phone import phone_http as _phone_http
@@ -91,9 +92,12 @@ from application.login import relogin_entry as _relogin_entry
 from application.login.auto_relogin import AutoReloginMonitor
 from application.phone import phone_service as _phone_service
 from application.components import advanced_component_service as _advanced_component
+from application.components import component_auto_update as _component_auto_update
 from application.components import component_projection as _component_projection
 from application.components import component_actions as _component_actions
 from application.plan import plan_service as _plan_service
+from application.plan import plan_append as _plan_append
+from application.plan import auto_join as _auto_join_service
 from application.signup import signup_cancellation as _signup_cancellation
 from application.worker import worker_service as _worker_service
 from application.desktop import desktop_lifecycle as _desktop_lifecycle
@@ -154,6 +158,7 @@ def _credential_store_available() -> bool:
     return _CREDENTIAL_STORE_OK
 # 手机设备信任：只存 token 的 SHA-256，仍由 DPAPI 封在外层，明文 token 只活在手机浏览器里
 DEVICE_FILE = DATA_DIR / "phone-devices.dpapi.json"
+AUTO_JOIN_FILE = DATA_DIR / "auto_join.json"
 PHONE_LOG = DATA_DIR / "phone.log"
 _PHONE_LOG_LOCK = threading.Lock()
 _PHONE_LOG_MAX_BYTES = 512 * 1024
@@ -244,7 +249,8 @@ def update_version_paths(*, here=HERE, version=APP_VERSION):
 # 学校《隐私协议》，以及用本工具登录会顶掉同一账号在其他地方的登录。
 # 2026-11-07 升到 r5：只改说法——直发改称直接提交、条款入口改到设置、生效日期改为版本日、条款要点补适用范围句。
 # 2026-11-09 升到 r6：只补披露——隐私第 3 节补手机访问两种通道与 GitHub 下载，第 1 节补手机配对记录，对外通信由三类改为四类。
-TERMS_VERSION = "2026-11-09-r6"
+# 2026-11-29 升到 r7：新增按规则自动加入的说明与提醒，隐私补自动加入记录与本机飞书提醒，对外通信由四类改为五类。
+TERMS_VERSION = "2026-11-29-r7"
 
 
 def terms_unknown_payload() -> dict:
@@ -287,45 +293,10 @@ def _component_title(feature: str) -> str:
 AUTO_UPDATE_FEATURES = (_advanced_features.RELOGIN_OCR, _advanced_features.PHONE_CONTROL)
 
 
-def auto_update_outdated_components(*, frozen, demo, prefs, state_of, download,
-                                    wait_idle=None, log=None) -> list:
-    """把「用户启用过、只差版本」的组件换新，每项只试一次，不重试。
-
-    只处理 status == outdated：没启用过的不动（尊重用户当初的选择），
-    其它错误（文件损坏、平台不支持）也不在这里偷偷重装——那会把真实故障
-    盖掉。download 返回 busy 或失败时只写一句运行记录，留给设置里一键更新。
-    返回尝试过的键，方便测试和运行记录核对顺序。
-    """
-    attempted = []
-    if not frozen or demo:
-        return attempted
-    rows = state_of(prefs) or {}
-    for key in AUTO_UPDATE_FEATURES:
-        row = rows.get(key) or {}
-        if not row.get("enabled") or row.get("status") != "outdated":
-            continue
-        title = _component_title(key)
-        attempted.append(key)
-        if log:
-            log("%s组件需要随主程序更新，开始自动更新。" % title)
-        try:
-            result = download(key) or {}
-        except Exception as exc:
-            result = {"ok": False, "error": type(exc).__name__}
-        if not result.get("ok"):
-            error = str(result.get("error") or "")
-            if log:
-                log("%s组件没有自动更新%s，可以在设置里点「更新组件」。" % (
-                    title, "（%s）" % error if error else ""))
-            continue
-        # 必须等这一项真正落定再开下一项：同一个下载事务不能并发
-        outcome = wait_idle(key) if wait_idle else "installed"
-        if outcome == "installed":
-            if log:
-                log("%s组件已更新。" % title)
-        elif log:
-            log("%s组件还没有更新完，可以在设置里点「更新组件」。" % title)
-    return attempted
+def auto_update_outdated_components(**kwargs) -> list:
+    """薄壳转发：把「用户启用过、只差版本」的过时组件交由应用层顺序自动更新。"""
+    return _component_auto_update.run(
+        features=AUTO_UPDATE_FEATURES, title=_component_title, **kwargs)
 
 
 def _retry_options_payload() -> dict:
@@ -893,7 +864,8 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
                    "run_list": lambda: self._run(worker_command("list", "--json"), timeout=120),
                    "merge": lambda items: self._merge_list_activities(items),
                    "merge_rules": lambda *args: _plan_rules.merge_list_activities(*args),
-                   "seconds_until": lambda value, now: _seconds_until(value, now)})
+                   "seconds_until": lambda value, now: _seconds_until(value, now),
+                   "after_list": lambda items: self._auto_join.on_list(items)})
 
     def _make_signup_cancellation(self):
         return _signup_cancellation.SignupCancellation(
@@ -932,6 +904,7 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
                    "confirm_signed": lambda *args: self._confirm_signed(*args),
                    "emit": lambda kind, payload: self._emit(kind, payload),
                    "keep_awake": lambda: KEEP_AWAKE,
+                   "reserved_rows": lambda exclude=(): self._auto_join.reserved_rows(exclude),
                    "notify_done": lambda snapshot: self._notify_plan_done(snapshot)})
 
     def _make_worker_service(self):
@@ -959,7 +932,7 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
             ports={"stop_tray": lambda: self._stop_tray(),
                    "components": lambda: (getattr(self, "_component_service", None),
                                            getattr(self, "_ocr_component_service", None)),
-                   "stop_auto_relogin": lambda: self._auto_relogin.stop(),
+                   "stop_auto_relogin": lambda: (self._auto_relogin.stop(), self._auto_join.close()),
                    "shutdown_relay": lambda: self._relay.shutdown(),
                    "stop_tunnel": lambda: self._stop_cloudflare_checked(),
                    "shutdown_phone": lambda: self._phone.shutdown(preserve_devices=True),
@@ -1041,6 +1014,7 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
             "cancel_start_request": lambda **kw: self.cancel_start_request(**kw),
             "stop_plan": lambda **kw: self.stop_plan(**kw),
             "cancel_task": lambda **kw: self.cancel_task(**kw),
+            "auto_join_unpick": lambda **kw: self.auto_join_unpick(**kw),
             "save_retry_policy": lambda retry_policy=None: self.save_prefs(prefs={"retry_policy": retry_policy or {}}),
             "show_window": lambda **kw: self.show_window(**kw),
             "phone_relogin_begin": lambda **kw: self.phone_relogin_begin(**kw),
@@ -1102,7 +1076,30 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
                 "ocr_ready": lambda: self._relogin_ocr_ready(),
                 "credentials_bad": lambda: _credential_store.is_bad(CREDENTIAL_FILE),
                 "school_epoch": school_epoch,
+                "auto_join": lambda: self._auto_join.state(),
             })
+
+    def _make_auto_join(self):
+        svc = _auto_join_service.AutoJoinService(ports={
+            "load_prefs": lambda: load_prefs(), "update_prefs": lambda p: update_prefs(p),
+            "load_record": lambda: _auto_join_store.load(AUTO_JOIN_FILE), "save_record": lambda r: _auto_join_store.save(AUTO_JOIN_FILE, r),
+            "demo": lambda: DEMO, "terms_ok": lambda: self._terms_gate() is None, "ocr_ready": lambda: self._relogin_ocr_ready(),
+            "credentials_saved": lambda: _credential_store.has_credentials(CREDENTIAL_FILE), "keep_awake": lambda: KEEP_AWAKE,
+            "clock_ready": lambda: self._clock_ready(), "clock_now": lambda: self._clock_now(), "feishu_webhook": lambda: _feishu_webhook(),
+            "validate": lambda *a, **kw: validate_plan(*a, **kw), "activities": lambda: self._activity_list.snapshot(),
+            "emit": lambda k, p: self._emit(k, p), "notify_if_hidden": lambda t, x: self._desktop_window.notify_if_hidden(t, x),
+            "post_json": lambda u, b: _feishu_webhook_post.post_json(u, b), "list_now": lambda: self.list_activities(""),
+            "plan_snapshot": lambda _p=None: self._plan.snapshot() if self._plan else None,
+            "append_plan": lambda items, source="rule": _plan_append.append_to_running_plan(self._plan_manager, items, source=source),
+            "start_plan": lambda items, h, rp, rid, source="rule": self.start_plan(items, h, rp, rid, source),
+            "runtime_facts": lambda: {"closing": self._closing, "listing": self._listing, "cancelling": self._cancelling,
+                "checking": self._checking, "login_pending": bool((self._relay.state() or {}).get("live")),
+                "login_result": str((self._last_check or {}).get("result") or ""),
+                "relogin_ready": bool(self._silent_relogin_ready()[0]), "relogin_paused": bool(self._auto_relogin_paused()),
+                "plan_snapshot": self._plan.snapshot() if self._plan else None}})
+        if not DEMO and isinstance((raw := (load_prefs() or {}).get("auto_join")), dict) and raw.get("enabled") is True:
+            svc.start()
+        return svc
 
     def _stop_phone_for_component_locked(self):
         result = self._stop_phone_access()
@@ -1177,6 +1174,19 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
             download=lambda key: self.download_advanced_feature(key),
             wait_idle=lambda key: self._wait_component_settled(key))
 
+    def _component_service_kwargs(self, feature, resolver, install, commit, on_installed):
+        return {
+            "feature": feature, "root": DATA_DIR, "download": updater.download_installer,
+            "asset_resolver": resolver, "install": install, "on_installed": on_installed,
+            "inspect_artifact": _component_packages.inspect_artifact, "commit_artifact_group": commit,
+            "version": _component_packages.version, "inspect": _component_packages.inspect_archive,
+            "status": _component_packages.feature_status, "remover": _component_packages.remove,
+            "find_cached_artifact": _component_packages.find_cached_artifact,
+            "cache_artifact": _component_packages.cache_artifact, "artifacts": _component_packages.ARTIFACTS,
+            "cloudflared_version": _component_packages.CLOUDFLARED_VERSION,
+            "on_finished": lambda: self._component_finished(feature), "log": phone_log,
+        }
+
     def __init__(self, clock=None) -> None:
         # 协调对象（第一层）：唯一那把锁、关闭屏障、在途槽位与四张进程登记表
         # 都由它持有；_lock 只是同一对象的本地别名，旧字段名见下方 property。
@@ -1238,44 +1248,12 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
         # 组件包下载：手机控制、验证码识别各一条事务。只有用户点「下载并安装」才动网络；
         # 失败不影响已有组件
         self._component_service = _advanced_component.AdvancedComponentService(
-            feature=_advanced_features.PHONE_CONTROL,
-            root=DATA_DIR,
-            download=updater.download_installer,
-            asset_resolver=self._resolve_component_asset,
-            install=self._install_downloaded_component,
-            inspect_artifact=_component_packages.inspect_artifact,
-            commit_artifact_group=self._commit_downloaded_component_group,
-            version=_component_packages.version,
-            inspect=_component_packages.inspect_archive,
-            status=_component_packages.feature_status,
-            remover=_component_packages.remove,
-            find_cached_artifact=_component_packages.find_cached_artifact,
-            cache_artifact=_component_packages.cache_artifact,
-            artifacts=_component_packages.ARTIFACTS,
-            cloudflared_version=_component_packages.CLOUDFLARED_VERSION,
-            on_installed=self._component_installed,
-            on_finished=lambda: self._component_finished(_advanced_features.PHONE_CONTROL),
-            log=phone_log)
+            **self._component_service_kwargs(_advanced_features.PHONE_CONTROL, self._resolve_component_asset,
+                self._install_downloaded_component, self._commit_downloaded_component_group, self._component_installed))
         self._ocr_component_service = _advanced_component.AdvancedComponentService(
-            feature=_advanced_features.RELOGIN_OCR,
-            root=DATA_DIR,
-            download=updater.download_installer,
-            asset_resolver=lambda version: self._resolve_component_asset(
-                version, _advanced_features.RELOGIN_OCR),
-            install=self._install_downloaded_ocr,
-            inspect_artifact=_component_packages.inspect_artifact,
-            commit_artifact_group=self._commit_downloaded_ocr_group,
-            version=_component_packages.version,
-            inspect=_component_packages.inspect_archive,
-            status=_component_packages.feature_status,
-            remover=_component_packages.remove,
-            find_cached_artifact=_component_packages.find_cached_artifact,
-            cache_artifact=_component_packages.cache_artifact,
-            artifacts=_component_packages.ARTIFACTS,
-            cloudflared_version=_component_packages.CLOUDFLARED_VERSION,
-            on_installed=self._ocr_component_installed,
-            on_finished=lambda: self._component_finished(_advanced_features.RELOGIN_OCR),
-            log=phone_log)
+            **self._component_service_kwargs(_advanced_features.RELOGIN_OCR,
+                lambda v: self._resolve_component_asset(v, _advanced_features.RELOGIN_OCR),
+                self._install_downloaded_ocr, self._commit_downloaded_ocr_group, self._ocr_component_installed))
         # 上一次登录真实成功后由谁完成（auto_ocr / phone_manual）：只用于说明文案
         self._last_login_origin = ""
         # 登录失效推飞书：本次运行里校验过有效，之后变成失效才推；同一次失效只推一次
@@ -1316,6 +1294,7 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
             on_change=lambda view: self._emit("login_auto", view))
         if not DEMO:
             self._auto_relogin.start()
+        self._auto_join = self._make_auto_join()
 
     # ---------- 协调对象字段的兼容代理 ----------
     # 忙碌状态、进程登记表与关停 Event 已归 application.coordination.Coordinator；
@@ -1951,7 +1930,10 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
 
     def _start_plan_inner(self, items: list[dict], headed: bool,
                           retry_policy: dict | None, request_id: str = "") -> dict:
-        return self._plan_manager.start_plan_inner(items, headed, retry_policy, request_id)
+        res = self._plan_manager.start_plan_inner(items, headed, retry_policy, request_id)
+        if isinstance(res, dict) and res.get("ok") and hasattr(self, "_auto_join"):
+            self._auto_join.editing(False)
+        return res
 
     def cancel_task(self, plan_id: str, task_id: str) -> dict:
         with self._lock:
@@ -1959,7 +1941,16 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
         if not plan or plan.plan_id != str(plan_id):
             return {"ok": False, "text": "计划已经结束"}
         ok = plan.cancel_task(str(task_id))
+        if ok:
+            self._auto_join.note_cancel(str(plan_id), str(task_id))
         return {"ok": ok, "text": "已请求取消这一场" if ok else "这一场已经结束"}
+
+    def auto_join_state(self) -> dict: return self._auto_join.state()
+    def set_auto_join(self, settings: dict | None = None) -> dict: return self._auto_join.set_settings(settings)
+    def auto_join_editing(self, on: bool = False) -> dict: return self._auto_join.editing(bool(on))
+    def auto_join_unpick(self, activity_id: str = "") -> dict: return self._auto_join.unpick(activity_id)
+    def append_to_plan(self, activity_id: str = "") -> dict:
+        return _plan_append.append_to_running_plan(self._plan_manager, [{"id": str(activity_id or "")}], source="user")
 
     def stop_plan(self, plan_id: str) -> dict:
         with self._lock:

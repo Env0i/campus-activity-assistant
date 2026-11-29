@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 import sys
 import tempfile
 import threading
@@ -3621,6 +3622,21 @@ class ComponentAutoUpdateTests(unittest.TestCase):
         self.assertEqual(attempted, ["relogin_ocr"])
         self.assertEqual(calls, ["relogin_ocr"], "每次启动最多试一次，不重试")
 
+    def test_thin_shell_logs_exact_order_via_application_module(self):
+        from application.components import component_auto_update
+        attempted, logs = self.run_update(
+            self.rows(), lambda _key: {"ok": True}, wait_idle=lambda _key: "installed")
+        self.assertEqual(attempted, list(self.local_app.AUTO_UPDATE_FEATURES))
+        self.assertEqual(
+            [text for kind, text in logs if kind == "log"],
+            ["验证码识别组件需要随主程序更新，开始自动更新。", "验证码识别组件已更新。",
+             "手机控制组件需要随主程序更新，开始自动更新。", "手机控制组件已更新。"])
+        direct = component_auto_update.run(
+            features=("relogin_ocr",), title=lambda k: "识别",
+            frozen=True, demo=False, prefs={}, state_of=lambda _p: self.rows(),
+            download=lambda _k: {"ok": True})
+        self.assertEqual(direct, ["relogin_ocr"])
+
 
 class DownloadPlanAndCheckTests(unittest.TestCase):
     """实际下载类型与字节数推算，以及 run_check 写入 download 结论。"""
@@ -3811,6 +3827,27 @@ class PlanAppendServiceTests(unittest.TestCase):
         self.assertTrue(spec.headed)
         self.assertEqual(spec.task_id, "task-03-a2")
 
+    def test_add_tasks_clock_unavailable_returns_clock_error(self):
+        from application.plan import plan_append
+        from infrastructure.clock.business_clock import ClockUnavailable
+        from signup_plan import PlanCoordinator
+
+        state = {"ready": True}
+        first = TaskSpec.from_activity(
+            self._activity("a1", "2026-10-23 12:00:00", "2026-10-23 13:00:00"),
+            "task-01-a1", now=self.NOW)
+        plan = PlanCoordinator("p-clock-append", [first], lambda *a: {"status": "success"},
+                               lambda *a: None, now=lambda: (_ for _ in ()).throw(ClockUnavailable("lost")))
+        admission = self._admission(plan, activities={"a2": self._activity("a2")})
+        admission._ports["clock_ready"] = lambda: state["ready"]
+        admission._ports["clock_now"] = lambda: (
+            state.__setitem__("ready", False) or self.NOW
+            if state["ready"] else (_ for _ in ()).throw(ClockUnavailable("lost")))
+        got = plan_append.append_to_running_plan(admission, [{"id": "a2"}])
+        self.assertFalse(got["ok"])
+        self.assertEqual(got["error"], "clock")
+        self.assertEqual(got["text"], "北京时间还没有校准，这次没有追加；稍后重试。")
+
 
 class _FakeKeepAwake:
     def __init__(self):
@@ -3963,6 +4000,359 @@ class PlanKeepAwakeTests(unittest.TestCase):
         got = admission.start_plan_inner([{"id": "a1"}], False, None)
         self.assertTrue(got["ok"], got)
         self.assertEqual(demo_keep.acquired, [], "演示模式不申请")
+
+
+class AutoJoinStoreAndOriginTests(unittest.TestCase):
+    """自动加入持久化、来源标记与规则占位测试。"""
+
+    NOW = 1793100000.0
+
+    def test_auto_join_store_limits_and_corrupt_recovery(self):
+        from infrastructure.stores import auto_join_store
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "auto_join.json"
+            self.assertEqual(auto_join_store.load(path), auto_join_store.empty_record())
+            path.write_text("{bad json", encoding="utf-8")
+            self.assertEqual(auto_join_store.load(path), auto_join_store.empty_record())
+            path.write_text("[]", encoding="utf-8")
+            self.assertEqual(auto_join_store.load(path), auto_join_store.empty_record())
+
+            big = {
+                "seen": [f"s{i}" for i in range(3010)],
+                "picked": [{"id": f"p{i}", "sign_start": "2026-10-23 10:00:00",
+                            "name": "秘密"} for i in range(55)],
+                "declined": [f"d{i}" for i in range(1005)],
+                "daily": {"date": "2026-10-23", "count": 4},
+                "extra": "drop-me",
+            }
+            auto_join_store.save(path, big)
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(set(saved.keys()), {"seen", "picked", "declined", "daily"})
+            self.assertEqual(len(saved["seen"]), 3000)
+            self.assertEqual(saved["seen"][0], "s10")
+            self.assertEqual(len(saved["picked"]), 50)
+            self.assertEqual(saved["picked"][0], {"id": "p5", "sign_start": "2026-10-23 10:00:00"})
+            self.assertEqual(len(saved["declined"]), 1000)
+            self.assertEqual(saved["declined"][0], "d5")
+
+    def _make_adm(self, acts_map, reserved):
+        from application.plan import plan_admission
+        import signup_plan as plan_module
+        coord = type("Coord", (), {"closing": False, "checking": False, "is_busy_locked": lambda self: False})()
+        acts = type("ActivityList", (), {"activities": acts_map})()
+        login = type("Login", (), {"last_check": {"result": "valid"}})()
+        def make_plan(*args, **kwargs):
+            p = _FakeWiringPlan(*args, **kwargs)
+            p.add_tasks = lambda more: p.specs.extend(more) or True
+            p.snapshot = lambda: {"plan_id": p.plan_id, "status": p.status,
+                                  "tasks": [s.as_dict() for s in p.specs]}
+            return p
+
+        ports = {
+            "terms_gate": lambda: None, "demo": lambda: False, "clock_ready": lambda: True,
+            "clock_now": lambda: self.NOW, "worker_problem": lambda: None,
+            "worker_problem_text": lambda p: p, "classify": plan_module.classify_signup_mode,
+            "validate": plan_module.validate_plan, "task_spec": plan_module.TaskSpec.from_activity,
+            "coordinator": make_plan, "run_task": lambda *a: {"status": "success"},
+            "spawn_failure": RuntimeError, "closing_error": RuntimeError,
+            "confirm_signed": lambda *a: None, "emit": lambda *a: None,
+            "notify_done": lambda s: None, "keep_awake": _FakeKeepAwake,
+            "reserved_rows": reserved,
+        }
+        adm = plan_admission.PlanAdmission(
+            lock=threading.RLock(), coordination=coord, activity_list=acts, login=login, ports=ports)
+        ports["start_inner"] = adm.start_plan_inner
+        return adm
+
+    def _row(self, aid, name, act_s, act_e):
+        return {"id": aid, "name": name, "sign_start": "2026-10-23 10:00:00",
+                "sign_end": "2099-01-02 09:00:00", "act_start": act_s, "act_end": act_e, "signed": False}
+
+    def test_append_origin_and_reserved_occupancy(self):
+        from application.plan import plan_append
+        a2 = self._row("a2", "规则占位", "2026-10-23 14:00:00", "2026-10-23 15:00:00")
+        a3 = self._row("a3", "撞占位", "2026-10-23 14:30:00", "2026-10-23 15:30:00")
+        a4 = self._row("a4", "手动追加", "2026-10-23 16:00:00", "2026-10-23 17:00:00")
+        adm = self._make_adm({"a2": a2, "a3": a3, "a4": a4},
+                             lambda ex=(): ([] if "a2" in set(ex) else [a2]))
+        blocked = adm.start_plan([{"id": "a3"}], False, None, source="phone")
+        self.assertFalse(blocked["ok"])
+        self.assertIn("和规则已选的「规则占位」撞时间", blocked["text"])
+        self.assertTrue(blocked["errors"][0]["signed"]["reserved"])
+
+        started = adm.start_plan([{"id": "a2"}], False, None, source="rule")
+        self.assertTrue(started["ok"], started)
+        self.assertEqual(adm.plan_sources[started["plan_id"]], "rule")
+        self.assertEqual(adm.plan.specs[0].origin, "rule")
+
+        clash_append = plan_append.append_to_running_plan(adm, [{"id": "a3"}], source="user")
+        self.assertFalse(clash_append["ok"])
+        appended = plan_append.append_to_running_plan(adm, [{"id": "a4"}], source="user")
+        self.assertTrue(appended["ok"], appended)
+        self.assertEqual(appended["tasks"], [{"task_id": "task-02-a4", "activity_id": "a4"}])
+        self.assertEqual(adm.plan.specs[1].origin, "user_append")
+
+
+class AutoJoinServiceTests(unittest.TestCase):
+    NOW = datetime.strptime("2026-10-23 09:00:00", "%Y-%m-%d %H:%M:%S").replace(
+        tzinfo=timezone(timedelta(hours=8))).timestamp()
+
+    def _row(self, aid, sign_s="2026-10-23 12:00:00", act_s="2026-10-23 14:00:00",
+             act_e="2026-10-23 15:00:00", **kw):
+        row = {"id": aid, "name": "活动-" + aid, "type": "思想成长", "points": "1",
+               "cancel_allowed": True, "sign_start": sign_s, "sign_end": "2026-10-23 13:00:00",
+               "act_start": act_s, "act_end": act_e, "signed": False}
+        row.update(kw)
+        return row
+
+    def _harness(self, *, prefs=None, record=None, acts=None, feishu="", now=None, demo=False,
+                 cred=True, ocr=True, clock_ok=True, terms=True, runtime=None,
+                 append_res=None, start_res=None):
+        from application.plan.auto_join import AutoJoinService
+        from signup_plan import validate_plan
+        state = {
+            "prefs": dict(prefs or {}), "record": dict(record or {"seen": [], "picked": [], "declined": [], "daily": {"date": "", "count": 0}}),
+            "acts": dict(acts or {}), "now": self.NOW if now is None else now, "mono": 100.0,
+            "events": [], "tray": [], "feishu": [], "list_calls": 0, "append_calls": [], "start_calls": [],
+            "saves": 0, "runtime": dict(runtime or {"login_result": "valid", "relogin_ready": True, "relogin_paused": False}),
+            "demo": demo, "cred": cred, "ocr": ocr, "clock_ok": clock_ok, "terms": terms, "feishu_url": feishu,
+        }
+        ka = _FakeKeepAwake()
+        svc_ref = {}
+
+        def wrap(fn):
+            def _inner(*a, **kw):
+                svc = svc_ref.get("svc")
+                if svc is not None and svc._lock.locked():
+                    raise AssertionError("持有 AutoJoinService._lock 期间调用了端口")
+                return fn(*a, **kw)
+            return _inner
+
+        ports = {
+            "load_prefs": wrap(lambda: dict(state["prefs"])),
+            "update_prefs": wrap(lambda p: state["prefs"].update(p) or True),
+            "load_record": wrap(lambda: dict(state["record"])),
+            "save_record": wrap(lambda r: (state["record"].clear(), state["record"].update(r), state.__setitem__("saves", state["saves"] + 1))),
+            "demo": wrap(lambda: state["demo"]), "terms_ok": wrap(lambda: state["terms"]),
+            "credentials_saved": wrap(lambda: state["cred"]), "ocr_ready": wrap(lambda: state["ocr"]),
+            "clock_ready": wrap(lambda: state["clock_ok"]), "clock_now": wrap(lambda: state["now"]),
+            "feishu_webhook": wrap(lambda: state["feishu_url"]), "keep_awake": wrap(lambda: ka),
+            "validate": validate_plan, "activities": wrap(lambda: {k: dict(v) for k, v in state["acts"].items()}),
+            "emit": wrap(lambda k, p: state["events"].append((k, p))),
+            "notify_if_hidden": wrap(lambda t, x: state["tray"].append((t, x))),
+            "post_json": wrap(lambda u, b: state["feishu"].append((u, b, threading.get_ident())) or "{}"),
+            "list_now": wrap(lambda: state.__setitem__("list_calls", state["list_calls"] + 1)),
+            "plan_snapshot": wrap(lambda _p=None: state["runtime"].get("plan_snapshot")),
+            "append_plan": wrap(lambda items, source="rule": state["append_calls"].append((items, source)) or (append_res if append_res is not None else {"ok": True})),
+            "start_plan": wrap(lambda items, h, rp, rid, source="rule": state["start_calls"].append((items, h, rp, rid, source)) or (start_res if start_res is not None else {"ok": True, "plan_id": "p-rule"})),
+            "runtime_facts": wrap(lambda: dict(state["runtime"])),
+            "now_mono": wrap(lambda: state["mono"]),
+        }
+        svc = AutoJoinService(ports=ports)
+        self.addCleanup(svc.close)
+        svc_ref["svc"] = svc
+        return svc, state, ka
+
+    def test_settings_gates_confirm_prereq_demo_and_confirm_drop(self):
+        svc, st, ka = self._harness(acts={"old": self._row("old")}, terms=False)
+        demo_svc, _, _ = self._harness(demo=True)
+        self.assertEqual(demo_svc.set_settings({"enabled": True})["error"], "demo")
+
+        prereq = svc.set_settings({"enabled": True, "types": ["就业创业"]})
+        self.assertEqual(prereq["error"], "prereq")
+        self.assertEqual(prereq["missing"], ["terms"])
+        self.assertEqual(st["prefs"]["auto_join"]["types"], ["就业创业"])
+
+        st["terms"] = True
+        need_confirm = svc.set_settings({"enabled": True, "types": ["思想成长"]})
+        self.assertEqual(need_confirm["error"], "confirm")
+
+        ok = svc.set_settings({"enabled": True, "types": ["思想成长"], "confirmed": True})
+        self.assertTrue(ok["ok"])
+        self.assertEqual(ka.acquired, ["auto_join"])
+        self.assertIn("old", st["record"]["seen"])
+
+        p1 = self._row("p1")
+        st["acts"]["p1"] = p1
+        svc.on_list([st["acts"]["old"], p1])
+        svc.run_once()
+        need_drop = svc.set_settings({"enabled": False})
+        self.assertEqual(need_drop["error"], "confirm_drop")
+        self.assertEqual(need_drop["count"], 1)
+
+        off = svc.set_settings({"enabled": False, "confirm_drop": True})
+        self.assertTrue(off["ok"])
+        self.assertEqual(st["record"]["picked"], [])
+        self.assertEqual(ka.released, ["auto_join"])
+
+    def test_empty_cache_baseline_pending_skips_first_list(self):
+        svc, st, _ = self._harness(prefs={"auto_join": {"enabled": False, "types": ["思想成长"], "confirmed_at": "2026-10-22"}})
+        svc.set_settings({"enabled": True, "types": ["思想成长"]})
+        r1 = self._row("a1")
+        st["acts"]["a1"] = r1
+        svc.on_list([r1])
+        svc.run_once()
+        self.assertEqual(st["record"]["seen"], ["a1"])
+        self.assertEqual(st["record"]["picked"], [])
+
+        r2 = self._row("a2")
+        st["acts"]["a2"] = r2
+        svc.on_list([r1, r2])
+        svc.run_once()
+        self.assertEqual([p["id"] for p in st["record"]["picked"]], ["a2"])
+        self.assertEqual(st["start_calls"], [])
+
+    def test_t600_batch_start_append_retry_and_missed(self):
+        cfg = {"enabled": True, "types": ["思想成长"], "confirmed_at": "2026-10-22"}
+        r1 = self._row("a1", sign_s="2026-10-23 10:00:00")
+        r2 = self._row("a2", sign_s="2026-10-23 10:00:00", act_s="2026-10-23 16:00:00", act_e="2026-10-23 17:00:00")
+        rec = {"seen": ["a1", "a2"], "picked": [{"id": "a1", "sign_start": r1["sign_start"]}, {"id": "a2", "sign_start": r2["sign_start"]}], "declined": [], "daily": {"date": "2026-10-23", "count": 2}}
+        svc, st, _ = self._harness(prefs={"auto_join": cfg}, record=rec, acts={"a1": r1, "a2": r2},
+                                  now=self.NOW + 3000, start_res={"ok": False, "text": "忙碌"})
+        svc.run_once()
+        self.assertEqual(len(st["record"]["picked"]), 2)
+        self.assertEqual(svc.state()["picked"][0]["last_error"], "忙碌")
+        svc.run_once()
+        logs = [p for k, p in st["events"] if k == "log"]
+        self.assertEqual(logs, [])
+
+        svc2, st2, _ = self._harness(prefs={"auto_join": cfg}, record=rec, acts={"a1": r1, "a2": r2},
+                                    now=self.NOW + 3000)
+        svc2.run_once()
+        self.assertEqual(len(st2["start_calls"]), 1)
+        items, headed, _rp, rid, source = st2["start_calls"][0]
+        self.assertFalse(headed)
+        self.assertEqual(source, "rule")
+        self.assertTrue(rid.startswith("rule-"))
+        self.assertEqual([x["id"] for x in items], ["a1", "a2"])
+        self.assertEqual(st2["record"]["picked"], [])
+        self.assertEqual(st2["tray"], [])
+        self.assertEqual(st2["feishu"], [])
+
+    def test_append_when_running_and_post_restart_missed(self):
+        cfg = {"enabled": True, "types": ["思想成长"], "confirmed_at": "2026-10-22"}
+        r1 = self._row("a1", sign_s="2026-10-23 10:00:00")
+        rec = {"seen": ["a1"], "picked": [{"id": "a1", "sign_start": r1["sign_start"]}], "declined": [], "daily": {"date": "2026-10-23", "count": 1}}
+        svc, st, _ = self._harness(prefs={"auto_join": cfg}, record=rec, acts={"a1": r1},
+                                  now=self.NOW + 3000, runtime={"plan_snapshot": {"plan_id": "p1", "status": "running", "tasks": []}})
+        svc.run_once()
+        self.assertEqual(st["append_calls"], [([{"id": "a1"}], "rule")])
+
+        rec_late = {"seen": ["a1"], "picked": [{"id": "a1", "sign_start": "2026-10-23 08:50:00"}], "declined": [], "daily": {"date": "2026-10-23", "count": 0}}
+        svc_late, st_late, _ = self._harness(prefs={"auto_join": cfg}, record=rec_late, acts={"a1": r1})
+        svc_late.run_once()
+        self.assertEqual(st_late["record"]["picked"], [])
+        self.assertEqual(st_late["start_calls"], [])
+        notices = [p["notice"] for k, p in st_late["events"] if k == "auto_join" and p.get("notice")]
+        self.assertEqual(notices[0]["kind"], "missed")
+
+    def test_recheck_editing_pause_reserved_rows_and_daily_rollover(self):
+        cfg = {"enabled": True, "types": ["思想成长"], "confirmed_at": "2026-10-22"}
+        r_gone = self._row("g1", sign_s="2026-10-23 12:00:00")
+        r_signed = self._row("s1", sign_s="2026-10-23 13:00:00", act_s="2026-10-23 16:00:00", act_e="2026-10-23 17:00:00", signed=True)
+        r_keep = self._row("k1", sign_s="2026-10-23 10:00:00", act_s="2026-10-23 18:00:00", act_e="2026-10-23 19:00:00")
+        rec = {"seen": ["g1", "s1", "k1"], "picked": [{"id": "g1", "sign_start": r_gone["sign_start"]}, {"id": "s1", "sign_start": r_signed["sign_start"]}, {"id": "k1", "sign_start": r_keep["sign_start"]}], "declined": [], "daily": {"date": "2026-10-22", "count": 4}}
+        svc, st, _ = self._harness(prefs={"auto_join": cfg}, record=rec, acts={"g1": r_gone, "s1": r_signed, "k1": r_keep}, now=self.NOW + 3200)
+        self.assertEqual(svc.state()["today"], 0)
+        self.assertEqual([r["id"] for r in svc.reserved_rows({"g1", "s1"})], ["k1"])
+
+        svc.editing(True)
+        r_new = self._row("n1", sign_s="2026-10-23 15:00:00", act_s="2026-10-23 20:00:00", act_e="2026-10-23 21:00:00")
+        st["acts"]["n1"] = r_new
+        svc.on_list([r_signed, r_keep, r_new])
+        svc.run_once()
+        self.assertEqual(st["start_calls"], [])
+        self.assertEqual([p["id"] for p in st["record"]["picked"]], ["k1"])
+        kinds = [p["notice"]["kind"] for k, p in st["events"] if k == "auto_join" and p.get("notice")]
+        self.assertEqual(kinds, ["dropped"])
+
+        st["mono"] += 1801.0
+        svc.run_once()
+        self.assertEqual(len(st["start_calls"]), 1)
+        self.assertEqual([p["id"] for p in st["record"]["picked"]], ["n1"])
+
+    def test_notices_feishu_async_tray_unpick_cancel_refresh_and_keep_awake(self):
+        cfg = {"enabled": True, "types": ["思想成长"], "confirmed_at": "2026-10-22"}
+        r1 = self._row("a1")
+        svc, st, ka = self._harness(prefs={"auto_join": cfg}, acts={"a1": r1}, feishu="https://open.feishu.cn/hook/x",
+                                  runtime={"login_result": "valid", "relogin_ready": True, "relogin_paused": False,
+                                           "plan_snapshot": {"plan_id": "p1", "tasks": [
+                                               {"task_id": "t-rule", "activity_id": "rx", "origin": "rule", "status": "running",
+                                                "sign_start": "2026-10-23 12:00:00",
+                                                "act_start": "2026-10-23 18:00:00", "act_end": "2026-10-23 19:00:00"},
+                                               {"task_id": "t-user", "activity_id": "ux", "origin": "", "status": "running",
+                                                "sign_start": "2026-10-23 12:00:00",
+                                                "act_start": "2026-10-23 20:00:00", "act_end": "2026-10-23 21:00:00"},
+                                           ]}})
+        svc.start()
+        self.assertEqual(ka.acquired, ["auto_join"])
+        caller_tid = threading.get_ident()
+        svc.on_list([r1])
+        for _ in range(60):
+            if st["feishu"] and st["record"]["picked"]:
+                break
+            time.sleep(0.02)
+        self.assertEqual(len(st["feishu"]), 1)
+        self.assertNotEqual(st["feishu"][0][2], caller_tid)
+        self.assertEqual(len(st["tray"]), 1)
+        svc.close()
+        self.assertEqual(ka.released, ["auto_join"])
+
+        svc.unpick("a1")
+        self.assertIn("a1", st["record"]["declined"])
+        svc.note_cancel("p1", "t-user")
+        self.assertNotIn("ux", st["record"]["declined"])
+        svc.note_cancel("p1", "t-rule")
+        self.assertIn("rx", st["record"]["declined"])
+
+        st["mono"] += 599.0
+        svc.run_once()
+        self.assertEqual(st["list_calls"], 0)
+        st["mono"] += 2.0
+        svc.run_once()
+        svc.run_once()
+        self.assertEqual(st["list_calls"], 1)
+
+    def test_activity_list_after_list_and_desktop_notify_if_hidden(self):
+        from application.activity.activity_list_service import ActivityListService
+        from application.coordination import Coordinator
+        from application.desktop.desktop_window import DesktopWindow
+        after_calls = []
+        coord = Coordinator(plan_state=lambda: "")
+        svc = ActivityListService(coordination=coord, lock=coord.lock, sync_window=lambda: 120, ports={
+            "terms_gate": lambda _r="": None, "do_list": lambda: svc.do_list_inner(),
+            "do_list_inner": lambda: svc.do_list_inner(), "after_list": lambda items: after_calls.append((coord.listing, items)),
+            "closing_error": RuntimeError, "component_error": lambda _e: "", "worker_problem": lambda _c: "",
+            "note_error": lambda _r: None, "emit": lambda *_a: None, "clock_text": lambda: "10:00",
+            "school_time_text": lambda: "2026-10-23 10:00:00", "clock_now": lambda: 1.0,
+            "demo": lambda: True, "demo_items": lambda: [{"id": "d1"}],
+        })
+        coord.listing = True
+        svc.do_list()
+        self.assertEqual(after_calls, [(False, [{"id": "d1"}])])
+
+        trays = []
+        fake_tray = type("T", (), {"start": lambda s: True, "notify": lambda s, t, x: trays.append((t, x))})()
+        win = DesktopWindow(lock=coord.lock, coordination=coord, ports={"tray_factory": lambda **_kw: fake_tray})
+        win.notify_if_hidden("A", "B")
+        self.assertEqual(trays, [])
+        win.minimized = True
+        win.notify_if_hidden("A", "B")
+        self.assertEqual(trays, [("A", "B")])
+
+    def test_feishu_posts_off_caller_thread(self):
+        cfg = {"enabled": True, "types": ["思想成长"], "confirmed_at": "2026-10-22"}
+        r1 = self._row("a1")
+        svc, st, _ = self._harness(prefs={"auto_join": cfg}, acts={"a1": r1}, feishu="https://open.feishu.cn/hook/y")
+        caller_tid = threading.get_ident()
+        svc.on_list([r1])
+        svc.run_once()
+        for _ in range(50):
+            if st["feishu"]:
+                break
+            time.sleep(0.02)
+        self.assertEqual(len(st["feishu"]), 1)
+        self.assertNotEqual(st["feishu"][0][2], caller_tid)
 
 
 if __name__ == "__main__":

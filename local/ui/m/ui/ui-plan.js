@@ -133,6 +133,19 @@ async function cancelTask(taskId) {
   void poll(true);
   return true;
 }
+/* 决策 019：撤掉一场规则已选（还没进计划）。失败经确认槽就地说明并回 false */
+async function autoJoinUnpick(activityId) {
+  const id = String(activityId || "");
+  if (!id) return false;
+  const { body } = await postAction({ action: "auto_join_unpick", args: { activity_id: id } });
+  if (body && (body.error || body.ok === false)) {
+    showSheetError("没能撤掉这一场：" + String((body && (body.text || body.error)) || ""));
+    return false;
+  }
+  void poll(true);
+  return true;
+}
+
 /* RS01 结果态底栏两钮（原型 reselect/finishView，Phone.dc.html:933-934）：都清计划回草稿，
    并按 plan_id 记住已收起（服务端快照一直带终态计划，见 ingest 的 dismissedPlanId）。
    重新选择：把没成功（failed/canceled）的场放回选择集——放回的依据是 state.activities

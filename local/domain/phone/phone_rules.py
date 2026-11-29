@@ -168,6 +168,7 @@ ACTION_PARAMS = {
     "phone_relogin_begin": {"username", "password", "save"},
     "phone_relogin_submit": {"flow_id", "challenge_id", "code"},
     "phone_relogin_cancel": {"flow_id"},
+    "auto_join_unpick": {"activity_id"},
 }
 # save_prefs 从手机只许改 retry_policy：不许 terms、路径或任意键
 RETRY_POLICY_KEYS = {"retry_for_s", "max_attempts"}
@@ -188,7 +189,7 @@ def normalize_action(action, args):
         return None, "args_not_allowed"
     clean = {}
     for key, value in args.items():
-        if key in ("request_id", "plan_id", "task_id", "challenge_id", "flow_id"):
+        if key in ("request_id", "plan_id", "task_id", "challenge_id", "flow_id", "activity_id"):
             if not isinstance(value, str) or not _ID_RE.fullmatch(value):
                 return None, "bad_args"
             clean[key] = value

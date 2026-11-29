@@ -2117,5 +2117,119 @@ out.push({ before, after, updated });
         self.assertEqual(data["updated"]["label"], "等待开放", "开放前仍是等开放")
 
 
+class RuleAutoJoinUiTests(unittest.TestCase):
+    """规则加入的场次、规则已选一块、加进计划与后端计时刷新。"""
+
+    def test_rule_task_gets_tag_and_remove_label(self):
+        res = run_js(r"""
+setBusinessNow(Date.UTC(2026, 10, 6, 6, 0, 0));
+S.busy = true; S.stopping = false;
+S.plan = { id: "p1", status: "running", tasks: new Map(), source: "rule", gen: 1 };
+S.plan.tasks.set("t1", { task_id: "t1", activity_id: "a1", name: "规则场", status: "waiting",
+  attempts: 0, sign_start: "2026-11-06 14:05:00", signup_mode: "pre_register", origin: "rule" });
+S.plan.tasks.set("t2", { task_id: "t2", activity_id: "a2", name: "用户场", status: "waiting",
+  attempts: 0, sign_start: "2026-11-06 14:05:00", signup_mode: "pre_register", origin: "" });
+S.items = [normalize({ id: "a1", name: "规则场", type: "实践学习", place: "x", signed: false,
+  checkin_required: false, checkout_required: false,
+  sign_start: "2026-11-06 14:05:00", sign_end: "2026-11-06 20:00:00",
+  act_start: "2026-11-06 15:00:00", act_end: "2026-11-06 17:00:00" })];
+S.byId = new Map(S.items.map((it) => [String(it.id), it]));
+paintPlan();
+out.push({ html: document.querySelector("#plan-tasks").innerHTML });
+""")
+        html = res[0]["html"]
+        self.assertIn("规则加入 · 实践学习", html, "规则场次要带来源小标签")
+        self.assertIn("撤掉这场", html, "规则场次等待中的取消按钮写「撤掉这场」")
+        self.assertIn("取消这一场", html, "用户自己的场次保持原文字")
+
+    def test_picked_block_lists_rows_and_unpick(self):
+        res = run_js(r"""
+S.autoJoin.picked = [{ id: "a1", name: "规则场", type: "实践学习",
+  open_text: "11-06 14:05", enter_text: "13:55" }];
+paintPlan();
+const shown = !document.querySelector("#aj-picked").hidden;
+const html = document.querySelector("#aj-picked").innerHTML;
+S.autoJoin.picked = [];
+paintPlan();
+out.push({ shown, html, hidden: document.querySelector("#aj-picked").hidden });
+""")
+        row = res[0]
+        self.assertTrue(row["shown"], "有规则已选时显示一块")
+        self.assertIn("规则已选 1 场", row["html"])
+        self.assertIn("11-06 14:05", row["html"])
+        self.assertIn("13:55 进计划", row["html"])
+        self.assertIn('data-act="aj-unpick"', row["html"], "每行要有「撤掉」")
+        self.assertTrue(row["hidden"], "没有规则已选时隐藏")
+
+    def test_append_button_only_for_non_conflicting_rows(self):
+        res = run_js(r"""
+setBusinessNow(Date.UTC(2026, 10, 6, 6, 0, 0));
+const mk = (id, name, start, end) => normalize({ id: id, name: name, type: "实践学习",
+  place: "x", signed: false, checkin_required: false, checkout_required: false,
+  sign_start: "2026-11-06 09:00:00", sign_end: "2026-11-06 20:00:00",
+  act_start: start, act_end: end });
+const a1 = mk("a1", "计划场", "2026-11-06 10:00:00", "2026-11-06 12:00:00");
+const a2 = mk("a2", "撞时场", "2026-11-06 11:00:00", "2026-11-06 13:00:00");
+const a3 = mk("a3", "可加场", "2026-11-06 14:00:00", "2026-11-06 16:00:00");
+S.items = [a1, a2, a3]; S.byId = new Map(S.items.map((it) => [String(it.id), it]));
+S.selected = new Set(); S.busy = true; S.stopping = false;
+S.plan = { id: "p1", status: "running", tasks: new Map(), source: "" };
+S.plan.tasks.set("t1", { task_id: "t1", activity_id: "a1", name: "计划场",
+  status: "waiting", sign_start: "2026-11-06 09:00:00" });
+out.push({ inPlan: buildCardHtml(a1), clash: buildCardHtml(a2), ok: buildCardHtml(a3) });
+""")
+        row = res[0]
+        self.assertNotIn("data-append-plan", row["inPlan"], "已在计划里的行不给按钮")
+        self.assertNotIn("与计划里的", row["inPlan"], "不能把计划里的自己算成重叠")
+        self.assertIn("与计划里的「计划场」时间重叠", row["clash"], "重叠行写黄字")
+        self.assertNotIn("data-append-plan", row["clash"], "重叠行不给按钮")
+        self.assertIn('data-append-plan="a3"', row["ok"], "不冲突的行给「加进计划」")
+        self.assertIn("加进计划", row["ok"])
+
+    def test_rule_plan_keeps_draft_and_editing(self):
+        res = run_js(r"""
+S.selected = new Set(["x1"]);
+S.editing = { ids: ["x1"], doneN: 0 };
+S.plan = { id: null, status: "idle", tasks: new Map(), source: "" };
+handlePlan({ plan_id: "r1", status: "running", source: "rule", plan_generation: 1,
+  tasks: [{ task_id: "t1", activity_id: "a1", name: "规则场", status: "waiting",
+    signup_mode: "pre_register" }] });
+const keptEditing = !!S.editing;
+const keptDraft = S.selected.has("x1");
+const logged = S.recentLogs.join("|");
+handlePlanDone({ plan_id: "r1", status: "completed", plan_generation: 2,
+  tasks: [{ task_id: "t1", activity_id: "a1", name: "规则场", status: "success",
+    signup_mode: "pre_register" }] });
+const stillEditing = !!S.editing;
+finishResult();
+out.push({ keptEditing, keptDraft, logged, stillEditing, afterFinish: S.selected.has("x1") });
+""")
+        row = res[0]
+        self.assertTrue(row["keptEditing"], "规则计划不清用户的修改流程")
+        self.assertTrue(row["keptDraft"], "规则计划不清用户草稿里的勾选")
+        self.assertIn("按规则开始了报名计划", row["logged"], "运行记录写一句按规则开始")
+        self.assertTrue(row["stillEditing"], "规则计划结束也不结束用户的修改")
+        self.assertTrue(row["afterFinish"], "规则计划结果页「完成」不清草稿勾选")
+
+    def test_backend_round_failure_keeps_list_and_selection(self):
+        res = run_js(r"""
+const item = normalize({ id: "a1", name: "活动甲", type: "实践学习", place: "x", signed: false,
+  checkin_required: false, checkout_required: false,
+  sign_start: "2026-11-06 09:00:00", sign_end: "2026-11-06 20:00:00",
+  act_start: "2026-11-06 10:00:00", act_end: "2026-11-06 12:00:00" });
+S.items = [item]; S.byId = new Map([["a1", item]]); S.selected = new Set(["a1"]);
+S.listState = "ready"; S.listError = ""; autoRefreshState.fails = 0;
+window.onBackend.activities({ ok: false, text: "断了", request_id: "" });
+out.push({ items: S.items.length, selected: S.selected.size,
+  fails: autoRefreshState.fails, state: S.listState, error: S.listError });
+""")
+        row = res[0]
+        self.assertEqual(row["items"], 1, "后端计时轮失败不清列表")
+        self.assertEqual(row["selected"], 1, "后端计时轮失败不清勾选")
+        self.assertEqual(row["fails"], 1, "失败只累计次数")
+        self.assertEqual(row["state"], "ready", "不切错误空态")
+        self.assertEqual(row["error"], "", "不写列表错误")
+
+
 if __name__ == "__main__":
     unittest.main()

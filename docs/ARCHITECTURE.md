@@ -393,3 +393,13 @@ controller/view DOM 分离不在本轮范围。
 - **界面进程（X1、X3、X4）**：`app.Api.cancel_signup(activity_id)`。先过条款门，id 必须在当前列表缓存里且为已报名；与计划、刷新、登录、另一场取消互斥（`_cancelling` 并入忙碌判定）。成功后发一次 `activities` 事件刷新列表。
 - **手机端不做取消**：`phone_rules.ACTION_PARAMS` 不含 `cancel_signup`，手机页不得调用。
 - 结果句与清洗规则在 `local/domain/signup/cancel_rules.py`，worker 与界面进程共用一份，学校原话只回给界面、不写运行记录。
+
+### 按规则自动加入（决策 019，2026-11-29）
+
+- **规则纯函数**：`local/domain/plan/auto_join_rules.py` 负责设置归一化、前提缺项、逐场判断（选中 / 只提醒 / 留到下一轮）、重新核对已选与进计划时机；不做 IO、不读时钟。
+- **记录文件**：`local/infrastructure/stores/auto_join_store.py` 在数据目录写 `auto_join.json`，只存见过的活动编号、规则已选（含开放时刻）、撤掉过的编号与每天选中场数；原子写，读坏回落空记录。
+- **服务**：`local/application/plan/auto_join.py` 的 `AutoJoinService` 用注入的端口与等待，按需起一条守护线程：处理活动列表、在开放前 10 分钟把规则已选放进计划（有计划在跑就追加，没有就新开规则计划），并做后端计时刷新（仍以 10 分钟为界，不为自动加入加快）。开关打开时占用防睡眠的 `auto_join` reason，关闭或退出时释放。
+- **占位与冲突**：规则已选在开始计划与手动追加时同样占住举办时段；规则自己进计划时排除自身。撞时间时电脑端由用户选报哪场，手机开始与手动追加由后端拒绝并说明。
+- **通知去向**：每条通知发一次 `auto_join` 事件、写一行运行记录、窗口隐藏时发托盘；配了飞书提醒地址才发到飞书（后台线程，不在调用线程）。通知文字只在内存保留最近 20 条。
+- **修改计划暂停**：进入「修改计划」时调 `auto_join_editing(true)`，结束后解除；暂停期间不选新活动，最晚等到开放前 3 分钟进计划。
+- **界面接线**：`local/app.py` 暴露 `auto_join_state`、`set_auto_join`、`auto_join_editing`、`auto_join_unpick`、`append_to_plan`；手机快照多一个 `auto_join` 键，动作白名单含 `auto_join_unpick`。

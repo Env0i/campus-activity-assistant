@@ -1494,7 +1494,7 @@ class DualModeUiContractTests(unittest.TestCase):
         py = read("application/plan/plan_admission.py")
         start_plan = py.index("def start_plan_inner")
         plan_body = py[start_plan:py.index("class PlanEvents", start_plan)]
-        self.assertIn("self._prepare_items(items, accepted_at)", plan_body,
+        self.assertIn("self._prepare_items(items, accepted_at, source=source)", plan_body,
                       "start_plan 必须调用计划项检查")
         prepare = py.index("def _prepare_items")
         plan_body = py[prepare:py.index("def _reserve", prepare)]
@@ -3492,7 +3492,7 @@ class PreopenRouteContractTests(unittest.TestCase):
         plan_src = read("application/plan/plan_service.py")
         self.assertIn('"--lead", str(max(0, int(spec.lead_s or 0)))', plan_src,
                       "_run_plan_task 必须显式传 --lead（预报名提前准备窗口）")
-        sp = read("signup_plan.py")
+        sp = read("signup_task_spec.py")
         self.assertIn("lead_s: int = 100", sp, "TaskSpec 快照必须携带 lead_s（默认 100）")
         self.assertIn('"lead_s": self.lead_s', sp, "as_dict 必须输出 lead_s，页面重载不丢")
 
@@ -3979,7 +3979,7 @@ out.push({ phases });
 class AcceptanceDefectRegressionTests(unittest.TestCase):
     """验收时实测出来的三个真缺陷，各留一条能复现的回归。"""
 
-    LOCKED = ('S.terms = { version: "2026-11-09-r6", acceptedVersion: "", acceptedAt: "",'
+    LOCKED = ('S.terms = { version: "2026-11-29-r7", acceptedVersion: "", acceptedAt: "",'
               ' declined: false, prompted: true, unknown: false }; \n')
 
     def test_retry_for_accepts_adaptive_choice(self):
@@ -5439,6 +5439,280 @@ class BookmarkCopyContractTests(unittest.TestCase):
         self.assertIn(desktop_copy, desktop, "桌面固定地址要提示存书签")
         self.assertIn(desktop_copy, view)
 
+class AutoJoinSettingsContractTests(unittest.TestCase):
+    """设置里的「自动加入」组：结构、首次确认、关掉确认与前提缺项。"""
+
+    STATE = {
+        "ok": True, "demo": False, "feishu": True, "today": 0, "paused": False,
+        "settings": {"enabled": False, "types": ["思想成长"], "skip_no_cancel": True,
+                     "daily_limit": 0, "min_points": 0, "confirmed_at": ""},
+        "missing": [], "picked": [], "notices": [],
+    }
+
+    def test_settings_group_and_dialog_structure(self):
+        html = read("ui/index.html")
+        drawer = settings_drawer(html)
+        self.assertIn('data-sec="auto-join">自动加入<', drawer, "分组导航要有第四项「自动加入」")
+        self.assertIn('id="set-auto-join"', drawer, "缺自动加入组标题")
+        self.assertIn('id="aj-card"', drawer, "缺自动加入卡片")
+        for needle in ("aj-switch", "aj-types", "aj-skip-no-cancel", "aj-skip-overlap",
+                       "aj-daily-limit", "aj-min-points", "aj-prereqs",
+                       "aj-feishu-tip", "aj-missing-tip", "aj-drop-confirm"):
+            self.assertIn('id="%s"' % needle, drawer, "自动加入组缺 #%s" % needle)
+        self.assertIn('id="aj-skip-overlap" checked disabled', drawer, "重叠护栏必须勾上且不可关")
+        facts = drawer[drawer.index('class="aj-facts"'):drawer.index("</ul>", drawer.index('class="aj-facts"'))]
+        self.assertEqual(facts.count("<li>"), 4, "四句说明必须齐全")
+        dlg = html[html.index('id="dlg-auto-join"'):]
+        dlg = dlg[:dlg.index("</dialog>")]
+        for needle in ("btn-aj-dlg-cancel", "btn-aj-dlg-confirm"):
+            self.assertIn('id="%s"' % needle, dlg, "首次确认框缺 #%s" % needle)
+        self.assertIn("打开自动加入？", dlg, "确认框标题照原型")
+        self.assertIn("现在列表里已有的活动不算新活动", dlg, "确认框要写清已有活动不算新活动")
+
+    def test_first_enable_asks_then_confirms(self):
+        res = run_js(r"""
+const __st = {"ok":true,"demo":false,"feishu":true,"today":0,"paused":false,
+  "settings":{"enabled":false,"types":["思想成长"],"skip_no_cancel":true,
+              "daily_limit":0,"min_points":0,"confirmed_at":""},
+  "missing":[],"picked":[],"notices":[]};
+window.pywebview = { api: {
+  set_auto_join: (payload) => { out.push({ call: "set", payload });
+    return { ok: true, state: Object.assign({}, __st, { settings: payload }) }; },
+  auto_join_state: () => __st,
+} };
+receiveAutoJoin({ state: __st });
+document.querySelector("#aj-switch").click();
+const opened = document.querySelector("#dlg-auto-join").open;
+const before = out.filter((x) => x.call).length;
+document.querySelector("#btn-aj-dlg-confirm").click();
+await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+const calls = out.filter((x) => x.call);
+out.push({ opened, before, count: calls.length,
+  payload: calls.length ? calls[0].payload : null });
+""")
+        row = res[-1]
+        self.assertTrue(row["opened"], "第一次打开必须先弹确认框")
+        self.assertEqual(row["before"], 0, "确认前不得调用 set_auto_join")
+        self.assertEqual(row["count"], 1, "确认后只提交一次")
+        self.assertTrue(row["payload"]["enabled"], "确认后要带打开")
+        self.assertTrue(row["payload"].get("confirmed"), "确认后必须带 confirmed")
+
+    def test_disable_with_picked_asks_then_confirms(self):
+        res = run_js(r"""
+const __st = {"ok":true,"demo":false,"feishu":true,"today":1,"paused":false,
+  "settings":{"enabled":true,"types":["思想成长"],"skip_no_cancel":true,
+              "daily_limit":0,"min_points":0,"confirmed_at":"2026-11-29"},
+  "missing":[],"picked":[{"id":"a1","name":"活动 A"}],"notices":[]};
+window.pywebview = { api: {
+  set_auto_join: (payload) => { out.push({ call: "set", payload });
+    return { ok: true, state: Object.assign({}, __st, { settings: payload, picked: [] }) }; },
+} };
+receiveAutoJoin({ state: __st });
+document.querySelector("#aj-switch").click();
+const asked = !document.querySelector("#aj-drop-confirm").hidden;
+const before = out.filter((x) => x.call).length;
+document.querySelector("#btn-aj-drop-confirm").click();
+await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+const calls = out.filter((x) => x.call);
+out.push({ asked, before, count: calls.length,
+  payload: calls.length ? calls[0].payload : null });
+""")
+        row = res[-1]
+        self.assertTrue(row["asked"], "还有规则已选时关开关必须先确认")
+        self.assertEqual(row["before"], 0, "确认前不得提交")
+        self.assertEqual(row["count"], 1, "确认后只提交一次")
+        self.assertFalse(row["payload"]["enabled"], "确认后要带关闭")
+        self.assertTrue(row["payload"].get("confirm_drop"), "关闭必须带 confirm_drop")
+
+    def test_switch_disabled_when_prereq_missing(self):
+        res = run_js(r"""
+const __st = {"ok":true,"demo":false,"feishu":false,"today":0,"paused":false,
+  "settings":{"enabled":false,"types":[],"skip_no_cancel":true,
+              "daily_limit":0,"min_points":0,"confirmed_at":""},
+  "missing":["ocr"],"picked":[],"notices":[]};
+window.pywebview = { api: {
+  set_auto_join: (payload) => { out.push({ call: "set", payload }); return { ok: true, state: __st }; },
+} };
+receiveAutoJoin({ state: __st });
+const sw = document.querySelector("#aj-switch");
+const disabled = sw.disabled;
+sw.click();
+await Promise.resolve(); await Promise.resolve();
+out.push({ disabled, calls: out.filter((x) => x.call).length,
+  miss: document.querySelector("#aj-missing-text").textContent,
+  feishuTip: document.querySelector("#aj-feishu-tip").hidden });
+""")
+        row = res[-1]
+        self.assertTrue(row["disabled"], "前提缺项时开关必须禁用")
+        self.assertEqual(row["calls"], 0, "前提缺项时点击不得提交")
+        self.assertIn("还差一步", row["miss"], "缺项提示要写清还差一步")
+        self.assertIn("验证码识别", row["miss"], "缺项提示要指名是哪一项")
+        self.assertFalse(row["feishuTip"], "没配飞书时要显示建议条")
+
+
+class AutoJoinRunContractTests(unittest.TestCase):
+    """自动加入的运行期界面：通知横幅、规则已选卡片、撞时间提问与开始门禁。"""
+
+    PICKED = {"id": "a1", "name": "规则场", "type": "实践学习",
+              "open_text": "11-06 14:05", "enter_text": "13:55"}
+
+    def _items(self):
+        return (self.PICKED, {"id": "a2", "name": "撞时场"})
+
+    def test_notice_banner_actions_follow_kind(self):
+        res = run_js(r"""
+const picked = {"id":"n1","kind":"picked","activity_id":"a1","text":"已按规则选中「规则场」"};
+const notify = {"id":"n2","kind":"notify","activity_id":"a2","text":"发现符合规则的活动，没有自动加入"};
+S.autoJoin.notices = [picked];
+paintBanners();
+const p = document.querySelector("#banners").innerHTML;
+S.autoJoin.notices = [notify];
+paintBanners();
+const n = document.querySelector("#banners").innerHTML;
+S.autoJoin.dismissedBanners = ["n2"];
+paintBanners();
+const hidden = document.querySelector("#banners").innerHTML;
+out.push({ picked: p, notify: n, hidden: hidden });
+""")
+        row = res[0]
+        self.assertIn('data-act="aj-unpick"', row["picked"], "picked 通知给「撤掉」")
+        self.assertIn('data-act="aj-locate"', row["picked"], "picked 通知给「查看」")
+        self.assertIn('data-act="aj-join"', row["notify"], "notify 通知给「加入计划」")
+        self.assertIn('data-act="aj-dismiss"', row["notify"], "notify 通知给「知道了」")
+        self.assertEqual(row["hidden"], "", "「知道了」后不再显示")
+
+    def test_auto_join_banners_have_bold_title(self):
+        """四种自动加入通知都照其他横幅写法：加粗标题一句，正文一句。"""
+        res = run_js(r"""
+const notices = [
+  {"id":"n1","kind":"picked","activity_id":"a1","name":"规则场","open_text":"11-06 14:05",
+   "text":"已按规则选中「规则场」，11-06 14:05 开放，开放前 10 分钟自动放进报名计划。不想报就点撤掉。"},
+  {"id":"n2","kind":"notify","activity_id":"a2","name":"撞时场",
+   "text":"发现符合规则的「撞时场」，11-06 14:05 开放；离开放不到 10 分钟，没有自动加入。"},
+  {"id":"n3","kind":"dropped","activity_id":"a3",
+   "text":"规则已选的「规则场」改了时间，和「撞时场」撞上了，已撤掉。"},
+  {"id":"n4","kind":"missed","activity_id":"a4",
+   "text":"规则已选的「规则场」没能在开放前放进报名计划（开放前程序没在运行），这场没报。"},
+];
+const rows = {};
+for (const n of notices) {
+  S.autoJoin.notices = [n];
+  paintBanners();
+  rows[n.kind] = document.querySelector("#banners").innerHTML;
+}
+out.push(rows);
+""")
+        row = res[0]
+        self.assertIn("<b>已按规则选中 1 场。</b>「规则场」11-06 14:05 开放，"
+                      "开放前 10 分钟自动放进报名计划。不想报就点撤掉。", row["picked"])
+        self.assertIn("<b>有一场符合规则的活动没有自动加入。</b>发现符合规则的「撞时场」", row["notify"])
+        self.assertIn("<b>规则已选的一场撤掉了。</b>规则已选的「规则场」改了时间", row["dropped"])
+        self.assertIn("<b>规则已选的一场没报上。</b>规则已选的「规则场」没能在开放前放进报名计划",
+                      row["missed"])
+
+    def test_picked_block_uses_board_colors(self):
+        """计划栏是深色底：「规则已选」一块照原型 ⑥ 用深色票，不再用浅蓝底。"""
+        css = read("ui/styles.css")
+
+        def rule(selector):
+            start = css.index(selector + " {")
+            return css[start:css.index("}", start) + 1]
+
+        block = rule(".aj-picked")
+        self.assertNotIn("var(--blue-tint)", block, "计划栏的规则已选不得再用浅蓝底")
+        self.assertIn("var(--board-line)", block, "改用上方一道深色分隔线")
+        self.assertIn("var(--board-2)", rule(".aj-picked li"), "每场一行用深色票底")
+        self.assertIn("var(--on-board)", rule(".aj-picked header b"), "标题要用计划栏的浅色字")
+        self.assertIn("var(--on-board)", rule(".aj-picked .aj-name"), "活动名要用计划栏的浅色字")
+        self.assertIn("var(--amber)", rule(".aj-picked .aj-tag"), "行内小标签改琥珀色")
+        self.assertIn("var(--board-line-2)", rule(".aj-picked .btn-line"), "撤掉按钮改深色描边")
+        self.assertIn("var(--amber)", rule(".aj-picked .aj-err"), "last_error 小字用琥珀色")
+
+    def test_rule_card_tag_and_clash_question(self):
+        res = run_js(r"""
+setBusinessNow(Date.UTC(2026, 10, 6, 6, 0, 0));
+S.terms.version = "v1"; S.terms.acceptedVersion = "v1";
+S.busy = false; S.starting = false;
+const mk = (id, name) => normalize({ id: id, name: name, type: "实践学习", place: "x",
+  signed: false, checkin_required: false, checkout_required: false,
+  sign_start: "2026-11-06 09:00:00", sign_end: "2026-11-06 20:00:00",
+  act_start: "2026-11-06 15:00:00", act_end: "2026-11-06 17:00:00" });
+const a1 = mk("a1", "规则场"); const a2 = mk("a2", "用户想报的场");
+S.items = [a1, a2]; S.byId = new Map(S.items.map((it) => [String(it.id), it]));
+S.autoJoin.picked = [%s];
+const own = buildCardHtml(a1);
+const before = buildCardHtml(a2);
+S.autoJoin.clashAskId = "a2";
+const asked = buildCardHtml(a2);
+toggleSelection("a2", true);
+out.push({ own: own, before: before, asked: asked, selected: S.selected.has("a2") });
+""" % '{"id":"a1","name":"规则场","type":"实践学习","open_text":"11-06 14:05","enter_text":"13:55"}')
+        row = res[0]
+        self.assertIn("is-rule-picked", row["own"], "规则已选卡片要蓝描边")
+        self.assertIn("规则已选 · 13:55 进计划", row["own"], "卡片要写进计划时刻")
+        self.assertIn('data-act="aj-unpick"', row["own"], "卡片要有「撤掉」")
+        self.assertNotIn("撞时间", row["before"], "没点之前不提问")
+        self.assertIn("撞时间", row["asked"], "点了才问报哪个")
+        self.assertIn('data-aj-clash="mine"', row["asked"])
+        self.assertIn("报规则那场", row["asked"])
+        self.assertFalse(row["selected"], "提问期间不得先勾上")
+
+    def test_clash_choice_mine_unpicks_then_selects(self):
+        res = run_js(r"""
+setBusinessNow(Date.UTC(2026, 10, 6, 6, 0, 0));
+S.terms.version = "v1"; S.terms.acceptedVersion = "v1";
+S.busy = false; S.starting = false;
+const mk = (id, name) => normalize({ id: id, name: name, type: "实践学习", place: "x",
+  signed: false, checkin_required: false, checkout_required: false,
+  sign_start: "2026-11-06 09:00:00", sign_end: "2026-11-06 20:00:00",
+  act_start: "2026-11-06 15:00:00", act_end: "2026-11-06 17:00:00" });
+const a1 = mk("a1", "规则场"); const a2 = mk("a2", "用户想报的场");
+S.items = [a1, a2]; S.byId = new Map(S.items.map((it) => [String(it.id), it]));
+S.selected = new Set();
+S.autoJoin.picked = [%s];
+S.autoJoin.clashAskId = "a2";
+window.pywebview = { api: { auto_join_unpick: (id) => {
+  out.push({ unpick: id });
+  return { ok: true, state: { ok: true, demo: false,
+    settings: { enabled: true, types: ["实践学习"], skip_no_cancel: true,
+      daily_limit: 0, min_points: 0, confirmed_at: "2026-11-29" },
+    missing: [], feishu: true, today: 1, paused: false, picked: [], notices: [] } };
+} } };
+const fake = { dataset: { ajClash: "mine", id: "a2", ruleId: "a1" } };
+const target = { closest: (sel) => sel.indexOf("data-aj-clash") >= 0 ? fake : null };
+document.querySelector("#rows").listeners.click[0]({ target: target });
+for (let i = 0; i < 8; i += 1) await Promise.resolve();
+out.push({ unpick: out.filter((x) => x.unpick).map((x) => x.unpick),
+  selected: S.selected.has("a2"), picked: S.autoJoin.picked.length });
+""" % '{"id":"a1","name":"规则场","type":"实践学习","open_text":"11-06 14:05","enter_text":"13:55"}')
+        row = res[-1]
+        self.assertEqual(row["unpick"], ["a1"], "「报这场」先撤掉规则那场")
+        self.assertTrue(row["selected"], "撤掉后再勾上用户选的这场")
+        self.assertEqual(row["picked"], 0, "规则已选里不再有它")
+
+    def test_start_blocked_while_selected_clashes(self):
+        res = run_js(r"""
+setBusinessNow(Date.UTC(2026, 10, 6, 6, 0, 0));
+S.terms.version = "v1"; S.terms.acceptedVersion = "v1";
+S.login.result = "valid"; S.login.present = true; S.login.view = { state: "ok" }; S.demo = false;
+S.listState = "ready"; S.busy = false; S.starting = false; S.online = true;
+const mk = (id, name) => normalize({ id: id, name: name, type: "实践学习", place: "x",
+  signed: false, checkin_required: false, checkout_required: false,
+  sign_start: "2026-11-06 09:00:00", sign_end: "2026-11-06 20:00:00",
+  act_start: "2026-11-06 15:00:00", act_end: "2026-11-06 17:00:00" });
+const a1 = mk("a1", "规则场"); const a2 = mk("a2", "用户想报的场");
+S.items = [a1, a2]; S.byId = new Map(S.items.map((it) => [String(it.id), it]));
+S.selected = new Set(["a2"]);
+S.autoJoin.picked = [%s];
+updateControls();
+out.push({ disabled: document.querySelector("#btn-plan").disabled,
+  why: document.querySelector("#plan-why").textContent });
+""" % '{"id":"a1","name":"规则场","type":"实践学习","open_text":"11-06 14:05","enter_text":"13:55"}')
+        row = res[0]
+        self.assertTrue(row["disabled"], "有未解决的撞时间时开始必须禁用")
+        self.assertIn("撞时间", row["why"], "禁用原因要写清先选报哪个")
+
+
 # ==================== 源自 test_ui_contract_shell.py ====================
 """界面契约：桥接、分层边界、名称、图标、关窗与迁移横幅。"""
 
@@ -6808,7 +7082,7 @@ class TermsConsentContractTests(unittest.TestCase):
         self.assertIn("不适用于法律不允许排除的情形", agreement)
 
     def test_terms_version_is_shared_by_docs_html_and_backend(self):
-        """2026-11-09-r6 必须在文档、内嵌全文与后端常量里同时出现。"""
+        """2026-11-29-r7 必须在文档、内嵌全文与后端常量里同时出现。"""
         html = (LOCAL / "ui" / "index.html").read_text(encoding="utf-8")
         version = self._app_terms_version()
         for pane, rel, _count in self.TERMS_DOCS:
@@ -7717,8 +7991,8 @@ let calls = [], saved = [], accepted = 0;
 window.pywebview = { api: {
   accept_terms: () => {
     accepted += 1;
-    return Promise.resolve({ ok: true, terms: { version: "2026-11-09-r6",
-      accepted_version: "2026-11-09-r6", accepted_at: "2026-10-27 12:00:00" } });
+    return Promise.resolve({ ok: true, terms: { version: "2026-11-29-r7",
+      accepted_version: "2026-11-29-r7", accepted_at: "2026-10-27 12:00:00" } });
   },
   save_prefs: (patch) => { saved.push(JSON.parse(JSON.stringify(patch))); return Promise.resolve({ ok: true }); },
   check: (id) => { calls.push("check"); return new Promise(() => {}); },
@@ -7734,7 +8008,7 @@ const autoOpenBefore = document.querySelector("#dlg-terms").open;
 const bannerBefore = document.querySelector("#banners").innerHTML;
 openTerms();
 /* 内嵌全文版本（生产取自 index.html）：harness 的 DOM 桩不解析 HTML */
-document.querySelector("#dlg-terms-document-version").textContent = "2026-11-09-r6";
+document.querySelector("#dlg-terms-document-version").textContent = "2026-11-29-r7";
 document.querySelector("#chk-terms-agree").checked = true; /* 方案 A：先勾选再点同意 */
 document.querySelector("#btn-terms-accept").click();
 await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
@@ -7755,8 +8029,8 @@ out.push({ lockedBefore, autoOpenBefore, bannerBefore, after });
         after = case["after"]
         self.assertFalse(after["unknown"], "回执校验通过后才允许清 unknown")
         self.assertFalse(after["locked"], "确认成功必须解锁门禁")
-        self.assertEqual(after["version"], "2026-11-09-r6", "要写入回执里的条款版本")
-        self.assertEqual(after["acceptedVersion"], "2026-11-09-r6")
+        self.assertEqual(after["version"], "2026-11-29-r7", "要写入回执里的条款版本")
+        self.assertEqual(after["acceptedVersion"], "2026-11-29-r7")
         self.assertEqual(after["acceptedAt"], "2026-10-27 12:00:00")
         self.assertTrue(after["prompted"])
         self.assertFalse(after["dialogOpen"], "确认成功必须关掉条款弹窗")
@@ -7777,8 +8051,8 @@ window.pywebview = { api: {
   accept_terms: () => {
     if (mode === "reject") return Promise.reject(new Error("桥接断了"));
     if (mode === "prefs_busy") return Promise.resolve({ ok: false, text: "条款同意状态暂未保存，另一个窗口正在保存数据；请再点一次。" });
-    if (mode === "missing_at") return Promise.resolve({ ok: true, terms: { version: "2026-11-09-r6", accepted_version: "2026-11-09-r6" } });
-    if (mode === "version_mismatch") return Promise.resolve({ ok: true, terms: { version: "2026-11-09-r6", accepted_version: "2026-10-27", accepted_at: "2026-10-27 12:00:00" } });
+    if (mode === "missing_at") return Promise.resolve({ ok: true, terms: { version: "2026-11-29-r7", accepted_version: "2026-11-29-r7" } });
+    if (mode === "version_mismatch") return Promise.resolve({ ok: true, terms: { version: "2026-11-29-r7", accepted_version: "2026-10-27", accepted_at: "2026-10-27 12:00:00" } });
     if (mode === "doc_mismatch") return Promise.resolve({ ok: true, terms: { version: "2026-11-05-r1", accepted_version: "2026-11-05-r1", accepted_at: "2026-11-05 09:00:00" } });
   },
   save_prefs: (patch) => { saved.push(JSON.parse(JSON.stringify(patch))); return Promise.resolve({ ok: true }); },
@@ -7808,11 +8082,11 @@ async function probe(m, docVersion) {
   startPlan();
   return state;
 }
-const missingAt = await probe("missing_at", "2026-11-09-r6");
-const versionMismatch = await probe("version_mismatch", "2026-11-09-r6");
-const docMismatch = await probe("doc_mismatch", "2026-11-09-r6");
-const prefsBusy = await probe("prefs_busy", "2026-11-09-r6");
-const bridgeReject = await probe("reject", "2026-11-09-r6");
+const missingAt = await probe("missing_at", "2026-11-29-r7");
+const versionMismatch = await probe("version_mismatch", "2026-11-29-r7");
+const docMismatch = await probe("doc_mismatch", "2026-11-29-r7");
+const prefsBusy = await probe("prefs_busy", "2026-11-29-r7");
+const bridgeReject = await probe("reject", "2026-11-29-r7");
 out.push({ missingAt, versionMismatch, docMismatch, prefsBusy, bridgeReject,
   calls, saved });
 """)
@@ -7943,13 +8217,13 @@ window.pywebview = { api: {
 } };
 S.demo = false;
 S.prefs = {};
-ingestTerms({ version: "2026-11-09-r6", accepted_version: "", accepted_at: "" });
+ingestTerms({ version: "2026-11-29-r7", accepted_version: "", accepted_at: "" });
 document.querySelector("#btn-terms-intro-decline").click();
 await Promise.resolve(); await Promise.resolve();
 /* 模拟重启：全新会话状态 + prefs 带回上次拒绝过的版本 */
 S.terms = { version: "", acceptedVersion: "", acceptedAt: "", declined: false,
             prompted: false, unknown: false };
-ingestTerms({ version: "2026-11-09-r6", accepted_version: "" });
+ingestTerms({ version: "2026-11-29-r7", accepted_version: "" });
 const afterRestart = { open: document.querySelector("#dlg-terms-intro").open,
   readerOpen: document.querySelector("#dlg-terms").open,
   declined: S.terms.declined };
@@ -8022,19 +8296,19 @@ out.push({ nullPayload, missing, emptyObject, badType, calls });
         res = run_js(r"""
 S.demo = false;
 S.prefs = { terms_declined_version: "2026-10-27" };
-ingestTerms({ version: "2026-11-09-r6", accepted_version: "" });
+ingestTerms({ version: "2026-11-29-r7", accepted_version: "" });
 /* 版本变化的强弹现在落在首次说明框（从没同意过 → FU01 路由） */
 const firstOpen = document.querySelector("#dlg-terms-intro").open;
 const firstReaderOpen = document.querySelector("#dlg-terms").open;
 document.querySelector("#dlg-terms-intro").close();
-ingestTerms({ version: "2026-11-09-r6", accepted_version: "" });
+ingestTerms({ version: "2026-11-29-r7", accepted_version: "" });
 const againOpen = document.querySelector("#dlg-terms-intro").open;
 document.querySelector("#dlg-terms-intro").close();
 /* 已拒绝过当前版本：不再弹 */
-S.prefs.terms_declined_version = "2026-11-09-r6";
+S.prefs.terms_declined_version = "2026-11-29-r7";
 S.terms = { version: "", acceptedVersion: "", acceptedAt: "", declined: false,
             prompted: false, unknown: false };
-ingestTerms({ version: "2026-11-09-r6", accepted_version: "" });
+ingestTerms({ version: "2026-11-29-r7", accepted_version: "" });
 const declinedOpen = document.querySelector("#dlg-terms-intro").open;
 out.push({ firstOpen, firstReaderOpen, againOpen, declinedOpen });
 """)
@@ -8415,7 +8689,7 @@ out.push({ calls, declined: S.terms.declined,
         res = run_js(r"""
 S.demo = false;
 S.prefs = {};
-ingestTerms({ version: "2026-11-09-r6", accepted_version: "2026-11-09-r6",
+ingestTerms({ version: "2026-11-29-r7", accepted_version: "2026-11-29-r7",
   accepted_at: "2026-10-27 12:00:00" });
 document.querySelector("#btn-help-terms").click();
 const sub = document.querySelector("#dlg-terms-sub");
@@ -8423,7 +8697,7 @@ out.push({
   subHidden: sub.hidden,
   /* vm 假元素不聚合 innerHTML：合并行文案用纯函数 builder 直接断言，
      渲染态（data-tone/computed color/按钮可点）由浏览器场景钉 */
-  line: termsViewOnlyLineHtml("2026-11-09-r6", "2026-10-27 12:00:00"),
+  line: termsViewOnlyLineHtml("2026-11-29-r7", "2026-10-27 12:00:00"),
 });
 """)
         case = res[0]
@@ -8434,7 +8708,7 @@ out.push({
         self.assertIn("《用户协议》与《隐私政策》", text, "书名号整句进状态行")
         self.assertEqual(line.count('class="doc-link" data-doc='), 2,
                          "两处书名号仍是可点的 doc-link 蓝链")
-        self.assertIn("<b>2026-11-09-r6</b>", line, "版本号用 <b> 保留")
+        self.assertIn("<b>2026-11-29-r7</b>", line, "版本号用 <b> 保留")
         self.assertIn("（10-27 12:00 同意）", text,
                       "当年内时间省略年份：月-日 时:分")
         self.assertIn("更新后会再次展示并要求重新同意", text)
@@ -9797,7 +10071,7 @@ class FirstUseAndUpdateModalsTests(unittest.TestCase):
     首次说明框与条款更新框的打开时机、小框⇄全文往返、勾选门、拒绝路径与数据。"""
 
     # views/terms.js 的 TERMS_CHANGES 条数（r6 变更记录归纳 3 条，TM09 用其真实内容；条款升 r6 后由 4 条改为 3 条）
-    TERMS_CHANGES_COUNT = 3
+    TERMS_CHANGES_COUNT = 4
 
     def test_routing_three_terms_states(self):
         """三种条款状态各开哪个框：从没同意→首次说明框；同意过旧版→条款更新框；
@@ -9838,7 +10112,7 @@ out.push({ neverBox, neverReader, updateBox, updateReader, unknownReader, unknow
         res = run_js(r"""
 window.pywebview = { api: {} };
 S.demo = false; S.prefs = {}; S.terms.prompted = true;
-ingestTerms({ version: "2026-11-09-r6", accepted_version: "2026-10-27-r3", accepted_at: "" });
+ingestTerms({ version: "2026-11-29-r7", accepted_version: "2026-10-27-r3", accepted_at: "" });
 openTerms("banner");
 const box = document.querySelector("#dlg-terms-update");
 out.push({
@@ -9853,7 +10127,7 @@ out.push({
 """)
         r = res[0]
         self.assertTrue(r["open"])
-        self.assertEqual(r["version"], "2026-11-09-r6", "副题新版号读 S.terms.version")
+        self.assertEqual(r["version"], "2026-11-29-r7", "副题新版号读 S.terms.version")
         self.assertEqual(r["from"], "2026-10-27-r3", "副题旧版号读已同意版本")
         self.assertEqual(r["items"], self.TERMS_CHANGES_COUNT, "变更清单条数＝TERMS_CHANGES")
         self.assertEqual(r["badges"], self.TERMS_CHANGES_COUNT, "每条一个「新增」徽章")

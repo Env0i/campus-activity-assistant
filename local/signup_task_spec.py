@@ -48,11 +48,14 @@ class TaskSpec:
     # 已开放场=接纳时刻。worker 用它当 --retry-start——鉴权、解包、页面加载
     # 花掉的时间都消耗这段预算，慢页面不得把截止整体后移（R04）
     retry_started_at: float = 0.0
+    # 场次来源：空串为用户自选，"rule" 为自动加入，"user_append" 为运行中手动加进计划
+    origin: str = ""
 
     @classmethod
     def from_activity(cls, activity: dict, task_id: str, headed: bool = False,
                       retry_for_s: int = 120, max_attempts: int = 0,
-                      now: float | None = None, lead_s: int = 100) -> "TaskSpec":
+                      now: float | None = None, lead_s: int = 100,
+                      origin: str = "") -> "TaskSpec":
         # 模式分类留在 signup_plan（前后端共用的唯一口径）；这里延迟导入，
         # 避免 signup_plan → signup_task_spec → signup_plan 的循环。
         try:
@@ -83,6 +86,7 @@ class TaskSpec:
             signup_mode=mode,
             lead_s=int(lead_s),
             retry_started_at=float(frozen_start),
+            origin=str(origin or ""),
         )
 
     def as_dict(self) -> dict:
@@ -100,4 +104,5 @@ class TaskSpec:
             "signup_mode": self.signup_mode,
             "lead_s": self.lead_s,
             "retry_started_at": self.retry_started_at,
+            "origin": self.origin,
         }

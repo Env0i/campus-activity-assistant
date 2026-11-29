@@ -447,15 +447,16 @@ function handleCheck(payload) {
 function applyActivities(payload, quiet) {
   const res = payload || {};  /* 旧轮的迟到列表不得覆盖新一轮（无 ID 的旧载荷放行）。确属本 UI 旧轮的
    * 终态先暂存：skipped ack 接续回原 owner 后还要重放。 */
+  /* 后端计时轮：请求号显式空串，照后台轮处理（不出骨架、失败不清列表与勾选） */
+  const backendRound = res.request_id === "";
   if (res.request_id && S.round.list && res.request_id !== S.round.list) {
     cacheRoundPayload("list", res.request_id, res);
     return;
   }
   if (res.request_id && !markRoundApplied("list", res.request_id)) return;
-  if (res.request_id && res.request_id === S.round.list) {
-    clearTimeout(S.round.listTimer);
-  }
+  if (res.request_id && res.request_id === S.round.list) clearTimeout(S.round.listTimer);
   if (!res.ok) {
+    if (backendRound) { noteBackgroundListFailed(); return; }
     if (S.round.background) {
       /* 后台轮失败：用户正在看的列表、勾选、筛选一概不动，不挂横幅、不切错误空态、不写失败日志；
        * 只累计次数，连续 3 次才在运行记录里说一句（noteBackgroundListFailed） */
@@ -487,7 +488,9 @@ function applyActivities(payload, quiet) {
   const loadedAt = businessNowMs();
   autoRefreshState.okLabel = loadedAt === null ? "" : hm(loadedAt); S.listAtLabel = autoRefreshState.okLabel;
   if (!S.round.background && wasLoading && typeof flashRefreshDone === "function") flashRefreshDone();
-  render(); maybeStartTour(); settleRefreshBranch("list");
+  render(); maybeStartTour();
+  if (backendRound) return;   /* 后端计时轮不参与界面这一轮的 pending 收口 */
+  settleRefreshBranch("list");
 }
 
 /* ================================================================ 后台自动刷新

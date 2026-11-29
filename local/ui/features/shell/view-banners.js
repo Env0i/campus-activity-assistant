@@ -147,9 +147,59 @@ function collectSecondaryBanners() {
         '刚才又打开了一次，已切回这个窗口。同一台电脑只开一份，免得同一场报两遍。</span><button class="btn btn-ghost" type="button" data-act="second-ok">知道了</button></div>',
     });
   }
+  const aj = autoJoinBannerCandidate();
+  if (aj) list.push(aj);
   const mig = migrationBannerCandidate();
   if (mig) list.push(mig);
   return list;
+}
+
+/* 自动加入通知横幅的加粗标题：与其他横幅的「<b>标题。</b>正文」写法一致 */
+const AUTO_JOIN_BANNER_TITLES = {
+  picked: "已按规则选中 1 场。",
+  notify: "有一场符合规则的活动没有自动加入。",
+  dropped: "规则已选的一场撤掉了。",
+  missed: "规则已选的一场没报上。",
+};
+
+/* 自动加入的最近一条通知：picked 给「撤掉 / 查看」，notify 给「加入计划 / 知道了」，
+ * dropped、missed 只给「知道了」。「知道了」只记本次运行内看过，不落盘。 */
+function autoJoinBannerCandidate() {
+  const aj = S.autoJoin || {};
+  const notices = Array.isArray(aj.notices) ? aj.notices : [];
+  const dismissed = new Set((aj.dismissedBanners || []).map(String));
+  let notice = null;
+  for (let i = notices.length - 1; i >= 0; i -= 1) {
+    const row = notices[i];
+    if (row && row.id && !dismissed.has(String(row.id))) { notice = row; break; }
+  }
+  if (!notice) return null;
+  const nid = esc(String(notice.id));
+  const aid = esc(String(notice.activity_id || ""));
+  const ghost = (act, id, label) => '<button class="btn btn-ghost" type="button" data-act="' + act
+    + '" data-id="' + id + '">' + label + "</button>";
+  let acts = ghost("aj-dismiss", nid, "知道了");
+  if (notice.kind === "picked") {
+    acts = ghost("aj-unpick", aid, "撤掉") + ghost("aj-locate", aid, "查看");
+  } else if (notice.kind === "notify") {
+    acts = ghost("aj-join", aid, "加入计划") + ghost("aj-dismiss", nid, "知道了");
+  }
+  const tone = notice.kind === "picked" || notice.kind === "dropped" || notice.kind === "missed" ? "note" : "warn";
+  /* picked 的正文按活动名与开放时间拼，避免与加粗标题重复「已按规则选中」 */
+  let body = esc(String(notice.text || ""));
+  if (notice.kind === "picked") {
+    const name = String(notice.name || notice.activity_id || "");
+    const open = String(notice.open_text || "");
+    body = "「" + esc(name) + "」" + esc(open) + (open ? " 开放" : "开放")
+      + "，开放前 10 分钟自动放进报名计划。不想报就点撤掉。";
+  }
+  const title = AUTO_JOIN_BANNER_TITLES[notice.kind] || "";
+  return {
+    key: "autojoin",
+    canCollapse: false,
+    html: '<div class="banner" data-tone="' + tone + '" role="status"><span class="grow">'
+      + (title ? "<b>" + title + "</b>" : "") + body + "</span>" + acts + "</div>",
+  };
 }
 
 /* 一次只显示一条，按优先级取最前面那条（决策 014 第 12 条；顺序照原型 attention()）：

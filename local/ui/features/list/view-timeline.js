@@ -3,6 +3,7 @@ import { taskDisplayLabel } from "../plan/state-task.js";
 import { termsLocked } from "../terms/state.js";
 import { attendanceCells, buildTimelineNodes, cardCancelUntilText, cardSignEndText, compactActText, isSoonCountdown, missedLayer4Text } from "./state-timeline.js";
 import { activityTypeOf } from "./state-types.js";
+import { appendButtonHtml, ruleCardClass, ruleLayer4Html, ruleTagHtml } from "../plan/view-rule.js";
 
 /* 与已报名活动重叠、需要显示「不可加入」的行：只限等待开放 / 开放中的未报名行（原型 clash 条件）；
  * 已截止、已报名、正在提交、本机时钟不可用（待校准）的行不画这个标签 */
@@ -78,6 +79,7 @@ function cardClasses(item, state, selected, invalid, conflict, clash, armed) {
   if (S.tip.id === id) list.push("is-tipon");
   if (S.flashId === id) list.push("is-flash");
   if (armed) list.push("is-armed");
+  if (ruleCardClass(item)) list.push("is-rule-picked");
   return list.join(" ");
 }
 
@@ -97,7 +99,7 @@ function cardLayer2Html(item, state, armed) {
   const signEnd = cardSignEndText(item, state);
   if (signEnd) parts.push('<span class="sign-end">' + esc(signEnd) + "</span>");
   return '<div class="l2"><div class="l2-l">' + parts.join("") + '</div><div class="l2-r c-state">'
-    + cardStateHtml(item, state, armed) + "</div></div>";
+    + cardStateHtml(item, state, armed) + ruleTagHtml(item) + appendButtonHtml(item) + "</div></div>";
 }
 
 function cardLayer3Html(item, invalid) {
@@ -128,8 +130,9 @@ function cardLayer4Html(item, state, conflict, clash) {
   const syncHtml = item.sync_pending && state === "signed"
     ? '<div class="note-s">报名已确认，学校列表正在同步</div>' : "";
   const rxHtml = cancelRxHtml(item);
-  if (!warnHtml && !missHtml && !syncHtml && !rxHtml) return "";
-  return '<div class="l4">' + warnHtml + missHtml + syncHtml + rxHtml + "</div>";
+  const ruleHtml = ruleLayer4Html(item);
+  if (!ruleHtml && !warnHtml && !missHtml && !syncHtml && !rxHtml) return "";
+  return '<div class="l4">' + ruleHtml + warnHtml + missHtml + syncHtml + rxHtml + "</div>";
 }
 
 /* 第一层左格：已报名、已截止画状态记号（原型 TimelineWide 滚到底的 .c-mark），

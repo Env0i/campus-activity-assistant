@@ -79,6 +79,11 @@
       <span class="grow"><b>已连接电脑</b><span>建议把这一页存成书签，下次直接打开。</span></span>
       <button id="btn-pair-ok" class="b" type="button">知道了</button>
     </div>
+    <!-- 决策 019 第 7 条：自动加入的最近一条通知（12 小时内、本页没点过「知道了」） -->
+    <div id="auto-join-note" class="alert" role="status" hidden>
+      <span class="grow"><span id="auto-join-note-text"></span></span>
+      <button id="btn-aj-note-ok" class="b" type="button">知道了</button>
+    </div>
 
     <!-- LD01/LD02 详情确认板（原型 PhonePick/PhoneSearch 的 board，Phone.dc.html:260-270/783-794）：
          已选＝「核对后再开始」+ 下一批 LED 倒计时；未选＝下一场详情卡 + 选这一场；
@@ -108,6 +113,8 @@
          明细由 taskCard 给；「取消这一场」在卡上（原型 canCancel=status==='waiting'），
          确认后发被点卡片那一场的 task_id（B-P1-1，见 app.js cancelTask 注释） -->
     <div id="plan-tasks" class="tasks" hidden></div>
+    <!-- 决策 019 第 7 条：规则已选、还没进计划的场次；「撤掉」先过确认槽 -->
+    <div id="aj-picked" class="aj-picked" aria-label="规则已选" hidden></div>
     <!-- 原型 tip（Phone:276）：运行中显示；文案由 app.js（renderPlan）写入 -->
     <p id="run-tip" class="tip" hidden></p>
     <!-- RW01 列表开合（原型 .lnk/canToggleList，Phone.dc.html:279/930）：运行中默认收起活动列表 -->

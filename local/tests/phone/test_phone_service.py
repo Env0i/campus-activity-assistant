@@ -467,7 +467,7 @@ class DispatchWhitelistTests(PhoneServiceBase):
         from domain.phone.phone_rules import ACTION_PARAMS
         import app
         actions = app.Api.__new__(app.Api)._phone_actions()
-        self.assertEqual(len(actions), 12)
+        self.assertEqual(len(actions), 13)
         self.assertEqual(set(actions), set(ACTION_PARAMS))
         self.assertTrue(all(callable(action) for action in actions.values()))
 
@@ -1082,6 +1082,15 @@ class ActivityTimestampProjectionTests(unittest.TestCase):
         for orig in self.api._activity_list.activities.values():
             self.assertNotIn("act_start_ts", orig)
             self.assertNotIn("act_end_ts", orig)
+
+    def test_snapshot_includes_auto_join_and_strips_sensitive(self):
+        raw = self.api._phone_raw_state()
+        self.assertIn("auto_join", raw)
+        self.assertIsNotNone(raw["auto_join"])
+        self.assertIn("settings", raw["auto_join"])
+        dirty = dict(raw, auto_join={"ok": True, "password": "secret", "notices": [{"id": "1", "text": "ok", "token": "bad"}]})
+        cleaned = project_state(dirty)
+        self.assertEqual(cleaned["auto_join"], {"ok": True, "notices": [{"id": "1", "text": "ok"}]})
 
 
 if __name__ == "__main__":

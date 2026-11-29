@@ -166,7 +166,8 @@ Object.assign(PhoneModel, {
         + (deadline !== null ? "，重试到 " + targetText(deadline) : "");
     }
     return { name: PhoneModel.itemTitle(t), tone: toneAndLabel[0], label: toneAndLabel[1],
-             detail: detail, canCancel: st === "waiting" };
+             detail: detail, canCancel: st === "waiting",
+             rule: String(t.origin || "") === "rule" };
   },
   /* RW03/SH03/SH04 确认文案（原型 isConfirm 三档，Phone.dc.html:874-879）逐字照抄：
      常量放纯函数层供 node 用例直接调；取消一场那句带场名。
@@ -182,12 +183,15 @@ Object.assign(PhoneModel, {
         text: "工具会停止后续尝试。已经发出的提交仍可能成功，停止不会取消已成功的报名。",
         no: "继续计划", yes: "停止计划" },
       cancelTask: { title: "取消这一场？", text: "", no: "先不取消", yes: "取消这一场" },
+      autoJoinUnpick: { title: "撤掉这场？", text: "", no: "先不撤", yes: "撤掉" },
     }[kind];
     if (!copy) return null;
     return Object.assign({}, copy, {
       text: kind === "cancelTask"
         ? "「" + String(taskName || "") + "」还没提交，取消后不会再报名，其他场次继续。"
-        : copy.text });
+        : kind === "autoJoinUnpick"
+          ? "「" + String(taskName || "") + "」还没进计划，撤掉后不会再自动报它，别的场次不受影响。"
+          : copy.text });
   },
 
   /* ---------------- 结果页与条款态（计划 20261108-phone-1to1 任务 result-and-terms；RS01 TM01） ----------------

@@ -145,9 +145,8 @@ function ingest(payload) {
   }
   /* RS01：用户在结果态收起过的计划不再回头（服务端快照会一直带终态计划）；
      新计划 plan_id 不同，照常接纳 */
-  if (state.plan && String(state.plan.plan_id || "") !== model.dismissedPlanId) {
-    model.plan = state.plan;
-  }
+  if (state.plan && String(state.plan.plan_id || "") !== model.dismissedPlanId) model.plan = state.plan;
+  if (state.auto_join && typeof state.auto_join === "object") model.autoJoin = state.auto_join;   /* 决策 019 */
   if (typeof state.terms_ok === "boolean") model.termsOk = state.terms_ok;
   if (state.relogin_setup && typeof state.relogin_setup === "object") model.reloginSetup = state.relogin_setup;
   if (state.business_clock && typeof state.business_clock === "object") {

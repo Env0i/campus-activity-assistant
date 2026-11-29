@@ -103,7 +103,8 @@ function onConfirmYes() {
   const kind = slot && slot.kind;
   const run = kind === "cancelstart" ? cancelPendingStart()
     : kind === "stop" ? stopPlan()
-    : kind === "cancelTask" ? cancelTask(slot && slot.taskId) : null;
+    : kind === "cancelTask" ? cancelTask(slot && slot.taskId)
+    : kind === "autoJoinUnpick" ? autoJoinUnpick(slot && slot.taskId) : null;
   if (!run) { closeSheet(true); return; }
   $("btn-confirm-yes").disabled = true;   // 在途防重发；失败分支重新放开
   $("btn-confirm-no").disabled = true;
@@ -111,6 +112,17 @@ function onConfirmYes() {
     if (ok !== false) { closeSheet(true); return; }
     $("btn-confirm-yes").disabled = false;
     $("btn-confirm-no").disabled = false;
+  });
+}
+
+/* 决策 019：自动加入通知的「知道了」只在本页内存记下 id，下次拉快照也不再冒出来 */
+function wireAutoJoinNote() {
+  $("btn-aj-note-ok").addEventListener("click", () => {
+    const text = $("auto-join-note-text").textContent;
+    const notices = (model.autoJoin && model.autoJoin.notices) || [];
+    const hit = notices.slice().reverse().find((n) => n && String(n.text || "") === text);
+    if (hit && model.ajNoteDismissed.indexOf(String(hit.id)) < 0) model.ajNoteDismissed.push(String(hit.id));
+    $("auto-join-note").hidden = true;
   });
 }
 
@@ -137,7 +149,7 @@ function wire() {
     model.pairOkPending = false;
     renderAlerts(PhoneModel.isStale(model.lastOkAt, model.nowMs));
   });
-  /* G03：更多钮开 sheet（先迁更多面板；停止/取消/重登随各自任务迁） */
+  wireAutoJoinNote();   /* 决策 019：通知的「知道了」 */
   $("btn-more").addEventListener("click", () => openSheet("more"));
   /* sheet 外壳：关闭钮、点遮罩、Esc 三条收起路径；验证中由 closeSheet 自己拦 */
   $("btn-sheet-close").addEventListener("click", () => closeSheet());

@@ -8971,5 +8971,90 @@ out.push({
         self.assertEqual(out["nextBatchFar"], "soon")
 
 
+class AutoJoinPhoneUiTests(unittest.TestCase):
+    """决策 019：手机页的规则加入小标签、规则已选一块与自动加入通知。"""
+
+    def test_rule_task_card_gets_tag(self):
+        values = run_phone_js("""
+const ui = PhoneUI;
+ui.model.items = [{ id: "a1", name: "规则场", type: "实践学习" }];
+ui.model.busy = true;
+ui.model.plan = { plan_id: "p1", status: "running", tasks: [
+  { task_id: "t1", activity_id: "a1", name: "规则场", status: "waiting",
+    signup_mode: "pre_register", sign_start: "2026-11-09 14:30:00", origin: "rule" }] };
+renderPlan();
+const kids = $("plan-tasks").firstChild._children;
+out.push({ classes: kids.map((c) => c.className),
+  tag: (kids.find((c) => c.className === "tag") || {}).textContent || "" });
+""")
+        row = values[0]
+        self.assertIn("tag", row["classes"], "规则场次要有来源小标签")
+        self.assertIn("规则加入 · 实践学习", row["tag"])
+
+    def test_picked_block_and_unpick_confirm(self):
+        values = run_phone_js("""
+const ui = PhoneUI;
+ui.model.busy = false; ui.model.plan = null;
+ui.model.autoJoin = { picked: [{ id: "a1", name: "规则场", type: "实践学习",
+  open_text: "11-06 14:05", enter_text: "13:55" }], notices: [] };
+renderPlan();
+const box = $("aj-picked");
+const rows = box._children;
+const row = rows[rows.length - 1];
+const btn = row._children[row._children.length - 1];
+const out1 = { hidden: box.hidden, head: rows[0].textContent, btn: btn.textContent };
+btn.click();
+out.push(out1);
+out.push({ kind: ui.model.confirm && ui.model.confirm.kind,
+  title: $("sheet-title").textContent, no: $("btn-confirm-no").textContent,
+  yes: $("btn-confirm-yes").textContent });
+""")
+        block, confirm = values
+        self.assertFalse(block["hidden"], "有规则已选时显示一块")
+        self.assertIn("规则已选 1 场", block["head"])
+        self.assertEqual(block["btn"], "撤掉", "每行有「撤掉」")
+        self.assertEqual(confirm["kind"], "autoJoinUnpick")
+        self.assertEqual(confirm["title"], "撤掉这场？")
+        self.assertEqual([confirm["no"], confirm["yes"]], ["先不撤", "撤掉"])
+
+    def test_auto_join_note_shows_and_dismisses(self):
+        values = run_phone_js("""
+const ui = PhoneUI;
+ui.model.busy = false; ui.model.plan = null;
+ui.model.ajNoteDismissed = [];
+ui.model.autoJoin = { picked: [], notices: [{ id: "n1", kind: "picked",
+  activity_id: "a1", text: "已按规则选中「规则场」", at: 0 }] };
+renderPlan();
+const shown = !$("auto-join-note").hidden;
+const text = $("auto-join-note-text").textContent;
+$("btn-aj-note-ok").click();
+out.push({ shown: shown, text: text, hidden: $("auto-join-note").hidden,
+  dismissed: ui.model.ajNoteDismissed.slice() });
+""")
+        row = values[0]
+        self.assertTrue(row["shown"], "有通知时显示在顶部")
+        self.assertIn("已按规则选中", row["text"])
+        self.assertTrue(row["hidden"], "点「知道了」后收起")
+        self.assertEqual(row["dismissed"], ["n1"], "只在本页记下 id")
+
+    def test_auto_join_note_hides_after_twelve_hours(self):
+        values = run_phone_js("""
+const ui = PhoneUI;
+ui.model.busy = false; ui.model.plan = null;
+ui.model.ajNoteDismissed = [];
+ui.model.clock = { epochAtSampleS: 1000000, monoAt: PhoneModel.mono(), ageS: 0 };
+const note = (at) => {
+  ui.model.autoJoin = { picked: [], notices: [{ id: "n" + at, kind: "picked",
+    activity_id: "a1", text: "通知", at: at }] };
+  renderPlan();
+  return !$("auto-join-note").hidden;
+};
+out.push({ recent: note(1000000 - 3600), old: note(1000000 - 13 * 3600) });
+""")
+        row = values[0]
+        self.assertTrue(row["recent"], "12 小时内显示")
+        self.assertFalse(row["old"], "超过 12 小时不显示")
+
+
 if __name__ == "__main__":
     unittest.main()

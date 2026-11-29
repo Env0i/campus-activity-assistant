@@ -4,7 +4,7 @@ import { tourShouldAutoStart, requestAutoTour, maybeStartTour, tourTrapTab, tour
 import { restoreUpdate, receiveUpdate } from "./features/update/actions.js";
 import { render, setBusy } from "./features/shell/actions-render.js";
 import { ingestBusinessClock, resyncClock, pollClockNow, startClockPolling } from "./features/clock/actions.js";
-import { clearSelection, tipGoSigned, toggleSelection } from "./features/list/actions-selection.js";
+import { clearSelection, handleAutoJoinBannerClick, tipGoSigned, toggleSelection } from "./features/list/actions-selection.js";
 import { listErrorCopy } from "./features/list/state-errors.js";
 import { isSoonCountdown } from "./features/list/state-timeline.js";
 import { matchesTypeFilter, normalizeTypeFilter } from "./features/list/state-types.js";
@@ -45,6 +45,7 @@ import { fillHelp, helpStatus, revealHelpStatus } from "./features/shell/view-he
 import { showHelp } from "./features/shell/actions-help.js";
 
 import { openSettings, openSettingsSection, closeSettings } from "./features/shell/actions-settings.js";
+import { receiveAutoJoin } from "./features/shell/actions-auto-join.js";
 import { tourSkip } from "./features/shell/actions-tour-exit.js";
 
 /* 计划栏（features/plan）挂回：普通脚本里还有 app.js、controllers/refresh.js、
@@ -98,6 +99,8 @@ function attachShellGlobals() {
   window.openSettings = openSettings;
   window.openSettingsSection = openSettingsSection;
   window.closeSettings = closeSettings;
+  window.receiveAutoJoin = receiveAutoJoin;
+  window.handleAutoJoinBannerClick = handleAutoJoinBannerClick;
   window.setBusy = setBusy;
   window.setResult = setResult;
   window.tourVisible = tourVisible;

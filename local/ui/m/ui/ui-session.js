@@ -60,6 +60,8 @@ const model = {
   /* RS01：结果态里点过「完成/重新选择」的计划不再回头——服务端快照会一直带
      最后一份终态计划，按 plan_id 记住已收起的那份，新计划（plan_id 不同）照常接纳 */
   dismissedPlanId: "",
+  /* 决策 019：快照里的自动加入状态（规则已选、通知）与本页点过「知道了」的通知 id */
+  autoJoin: null, ajNoteDismissed: [],
 };
 
 /* 收拢 api() 写请求分支与 onForbidden() 的 CSRF cookie 刷新逻辑，读取 cookie 并写入 model.csrf。 */

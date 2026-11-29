@@ -241,6 +241,16 @@ class DesktopWindow:
         # 运行记录句照原型 Main:1181
         self._ports["emit"]("log", "又打开了一次，已切回这个窗口")
 
+    def notify_if_hidden(self, title: str, text: str) -> None:
+        """仅在窗口隐藏或最小化时弹系统托盘通知；窗口可见时不打扰。"""
+        if not (self.hidden or self.minimized):
+            return
+        try:
+            if self._ensure_tray() and self.tray is not None:
+                self.tray.notify(title, text)
+        except Exception:  # noqa: BLE001 - 通知失败不影响计划收尾
+            pass
+
     def _notify_plan_done(self, snapshot) -> None:
         """窗口最小化或藏在后台时计划结束：托盘弹一条系统通知，点通知回到窗口。
 
@@ -249,11 +259,7 @@ class DesktopWindow:
         if not (self.hidden or self.minimized):
             return
         title, text = self._ports["plan_done_notice"]((snapshot or {}).get("tasks") or [])
-        try:
-            if self._ensure_tray() and self.tray is not None:
-                self.tray.notify(title, text)
-        except Exception:  # noqa: BLE001 - 通知失败不影响计划收尾
-            pass
+        self.notify_if_hidden(title, text)
 
     # ---------- 托盘 ----------
     def _ensure_tray(self) -> bool:

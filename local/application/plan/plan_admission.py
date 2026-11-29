@@ -10,6 +10,55 @@ from domain.plan import plan_rules
 from domain.signup import retry_rules
 
 
+def annotate_reserved_conflict(payload: dict, reserved_rows: list[dict]) -> dict:
+    """冲突基线命中规则已选占位时，给对方条目打上 reserved=True 并改写提示句。"""
+    reserved_ids = {str(row.get("id") or row.get("activity_id") or "")
+                    for row in (reserved_rows or ()) if isinstance(row, dict)}
+    reserved_ids.discard("")
+    if not reserved_ids or not isinstance(payload, dict):
+        return payload
+    hit_name = ""
+    errors = []
+    for err in payload.get("errors") or []:
+        if not isinstance(err, dict):
+            errors.append(err)
+            continue
+        item = dict(err)
+        kind = str(item.get("kind") or "")
+        if kind == "signed_activity_overlap":
+            signed = item.get("signed")
+            if isinstance(signed, dict) and str(signed.get("activity_id") or "") in reserved_ids:
+                item["signed"] = dict(signed, reserved=True)
+                hit_name = hit_name or str(signed.get("name") or "活动")
+            overlaps = []
+            for ov in item.get("overlaps") or []:
+                if not isinstance(ov, dict):
+                    overlaps.append(ov)
+                    continue
+                ov_copy = dict(ov)
+                ov_signed = ov_copy.get("signed")
+                if isinstance(ov_signed, dict) and str(ov_signed.get("activity_id") or "") in reserved_ids:
+                    ov_copy["signed"] = dict(ov_signed, reserved=True)
+                    hit_name = hit_name or str(ov_signed.get("name") or "活动")
+                overlaps.append(ov_copy)
+            item["overlaps"] = overlaps
+        elif kind == "signed_activity_time_unknown":
+            acts = []
+            for act in item.get("activities") or []:
+                if isinstance(act, dict) and str(act.get("activity_id") or "") in reserved_ids:
+                    acts.append(dict(act, reserved=True))
+                    hit_name = hit_name or str(act.get("name") or "活动")
+                else:
+                    acts.append(act)
+            item["activities"] = acts
+        errors.append(item)
+    if not hit_name:
+        return payload
+    out = dict(payload, errors=errors)
+    out["text"] = "和规则已选的「%s」撞时间：先在列表或计划栏里撤掉它" % hit_name
+    return out
+
+
 class PlanAdmission:
     START_KEEP = 32
     FINISHED_PLAN_KEEP = 32
@@ -170,7 +219,7 @@ class PlanAdmission:
                         self.remember_start(rid, "rejected", result=rejected)
             return rejected
         with self._lock:
-            self.next_plan_source = "phone" if source == "phone" else "desktop"
+            self.next_plan_source = source if source in {"phone", "rule"} else "desktop"
         try:
             result = self._ports["start_inner"](items, headed, retry_policy, rid)
         except Exception as exc:  # noqa: BLE001 - 异常也需留下对账结论
@@ -211,7 +260,7 @@ class PlanAdmission:
                     "暂时无法确认登录态：点「刷新」重试，确认登录有效后再开始")}
         return None
 
-    def _prepare_items(self, items, accepted_at):
+    def _prepare_items(self, items, accepted_at, source="desktop"):
         normalized, error = plan_rules.normalize_plan_items(items, self._activity_list.activities, accepted_at)
         if error is not None:
             return None, error
@@ -220,8 +269,13 @@ class PlanAdmission:
             return None, error
         with self._lock:
             signed = [dict(item) for item in self._activity_list.activities.values() if item.get("signed")]
-        checked = plan_rules.check_conflicts(normalized, accepted_at, signed, self._ports["validate"])
-        return (normalized, None) if checked["ok"] else (None, checked)
+        reserved_fn = self._ports.get("reserved_rows")
+        exclude_ids = {item["id"] for item in normalized} if source == "rule" else ()
+        reserved = list(reserved_fn(exclude_ids) or []) if reserved_fn else []
+        checked = plan_rules.check_conflicts(normalized, accepted_at, signed + reserved, self._ports["validate"])
+        if checked["ok"]:
+            return normalized, None
+        return None, annotate_reserved_conflict(checked, reserved)
 
     def _reserve(self, plan, plan_id, request_id, events):
         with self._lock:
@@ -274,7 +328,7 @@ class PlanAdmission:
         error = self._login_gate()
         if error is not None:
             return error
-        normalized, error = self._prepare_items(items, accepted_at)
+        normalized, error = self._prepare_items(items, accepted_at, source=source)
         if error is not None:
             return error
         policy = retry_policy if isinstance(retry_policy, dict) else {}
@@ -285,8 +339,10 @@ class PlanAdmission:
             self.plan_sources[plan_id] = source
             for stale in list(self.plan_sources)[:-16]:
                 self.plan_sources.pop(stale, None)
+        origin = "rule" if source == "rule" else ""
         specs = [self._ports["task_spec"](item, "task-%02d-%s" % (i + 1, item["id"]), headed,
-                                        retry_for_s=retry_for, max_attempts=max_attempts, now=accepted_at)
+                                        retry_for_s=retry_for, max_attempts=max_attempts,
+                                        now=accepted_at, origin=origin)
                  for i, item in enumerate(normalized)]
         events = PlanEvents(self, plan_id, source)
         plan = self._ports["coordinator"](plan_id, specs, self.run_task, events.emit,

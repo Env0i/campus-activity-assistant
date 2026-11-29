@@ -318,9 +318,64 @@ function renderStats(counts) {
    tip 只在运行中显示（原型 isRun），文案照 Phone:276 逐字（「演示：」控件不进产品） */
 function renderPlan() {
   renderTasks();
+  renderPicked();
+  renderAutoJoinNote();
   const tip = $("run-tip");
   tip.textContent = "手机可以锁屏，电脑别关机、别睡眠；要改计划回电脑，或先停止。";
   tip.hidden = !model.busy;
+}
+
+/* 决策 019：自动加入的最近一条通知（12 小时内、本页没点过「知道了」） */
+function renderAutoJoinNote() {
+  const box = $("auto-join-note");
+  if (!box) return;
+  const aj = model.autoJoin || {};
+  const notices = Array.isArray(aj.notices) ? aj.notices : [];
+  const dismissed = model.ajNoteDismissed || [];
+  const now = PhoneModel.businessNowS(model);
+  let notice = null;
+  for (let i = notices.length - 1; i >= 0; i -= 1) {
+    const row = notices[i];
+    if (!row || !row.id || dismissed.indexOf(String(row.id)) >= 0) continue;
+    if (now !== null && now !== undefined && Number(row.at) > 0
+        && now - Number(row.at) > 12 * 3600) continue;
+    notice = row;
+    break;
+  }
+  box.hidden = !notice;
+  $("auto-join-note-text").textContent = notice ? String(notice.text || "") : "";
+}
+
+/* 决策 019：计划区的「规则已选 N 场 · 到点自动报」，撤掉先过确认槽 */
+function renderPicked() {
+  const box = $("aj-picked");
+  if (!box) return;
+  const rows = model.autoJoin && Array.isArray(model.autoJoin.picked) ? model.autoJoin.picked : [];
+  box.hidden = !rows.length;
+  box.textContent = "";
+  if (!rows.length) return;
+  const head = document.createElement("b");
+  head.textContent = "规则已选 " + rows.length + " 场 · 到点自动报";
+  box.appendChild(head);
+  rows.forEach((row) => {
+    const line = document.createElement("div");
+    line.className = "aj-row";
+    const name = document.createElement("span");
+    name.className = "aj-name";
+    name.textContent = String(row.name || row.id);
+    const when = document.createElement("small");
+    when.textContent = String(row.open_text || "") + (row.open_text ? " 开放" : "")
+      + (row.enter_text ? " · " + row.enter_text + " 进计划" : "");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "t-cancel";
+    btn.textContent = "撤掉";
+    btn.addEventListener("click", () => askConfirm("autoJoinUnpick", String(row.name || ""), String(row.id)));
+    line.appendChild(name);
+    line.appendChild(when);
+    line.appendChild(btn);
+    box.appendChild(line);
+  });
 }
 
 /* G10 任务卡渲染（原型 .tasks/.task，Phone.dc.html:145-153/272-274）：数值来自
@@ -348,6 +403,14 @@ function renderTasks() {
     const detail = document.createElement("small");
     detail.textContent = card.detail;
     el.appendChild(name);
+    if (card.rule) {
+      /* 决策 019 第 7 条：规则加入的场次带小标签（类型从快照活动里取，取不到只写来源） */
+      const item = (model.items || []).find((it) => it && String(it.id) === String(task.activity_id));
+      const tag = document.createElement("span");
+      tag.className = "tag";
+      tag.textContent = "规则加入" + (item && item.type ? " · " + item.type : "");
+      el.appendChild(tag);
+    }
     el.appendChild(ts);
     el.appendChild(detail);
     if (card.canCancel) {

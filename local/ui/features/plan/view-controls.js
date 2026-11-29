@@ -5,6 +5,7 @@ import { termsLocked } from "../terms/state.js";
 import { paintDock } from "./view-dock.js";
 import { paintWhy } from "./view-draft.js";
 import { paintBoardActions } from "./view.js";
+import { unresolvedSelectedPickedClashes } from "./state-auto-join.js";
 
 /* 提醒跳转按钮（原型 pw-jump 的 jumpPreWarn）：把主体里的提醒分组卡滚进可见区。
  * 接线放一次就够，放 updateControls 里会随每次重画叠加监听器；
@@ -33,7 +34,7 @@ export function updateControls() {
   const loginReady = !!S.demo || (!S.login.checking && S.login.result === "valid");
   const canStart = !S.busy && !S.starting && !S.cancel.busyId && !componentDown && !termsGate && loginReady && S.selected.size > 0
     && validation.errors.length === 0 && validation.conflicts.length === 0
-    && S.listState === "ready";
+    && unresolvedSelectedPickedClashes(S.autoJoin).length === 0 && S.listState === "ready";
   /* 独立北京时间门禁（决策 012）：时钟不可读或不在 ready/holdover 时开始禁用 */
   const clockDown = businessNowMs() === null && !S.demo;
   $("#btn-plan").disabled = !canStart || clockDown;

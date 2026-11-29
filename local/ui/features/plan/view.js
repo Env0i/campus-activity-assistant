@@ -6,6 +6,7 @@ import { boardPlanState, boardTargetItem, editNoteText, resultCounts, resultMode
 import { boardPhase } from "./state-machine.js";
 import { paintCountdown } from "./view-led.js";
 import { paintPolicyLine, paintTickets } from "./view-draft.js";
+import { paintPickedBlock } from "./view-rule.js";
 
 /* 计划栏标题区的样子表：一个阶段一项，键与 BOARD_PHASES 一一对应。
  * 定值直接写；要看别的事实的写成小函数，接 (view, next, items)，函数体就是原分支里的表达式。 */
@@ -323,6 +324,7 @@ export function paintPlan() {
   /* 任务卡只在运行中和结果页出现；草稿（含结果页关掉以后）不摆上一轮的卡片 */
   const showTasks = tasks.length && (S.busy || resultMode());
   tasksBox.innerHTML = showTasks ? tasks.map((task) => taskHtml(task, now)).join("") : "";
+  paintPickedBlock();
   paintCountdown();
   paintTickets();
   paintPolicyLine();
@@ -390,11 +392,15 @@ export function taskHtml(task, now) {
     detail = (said ? "学校回“" + said + "”，" : "") + "结束时向学校核对过：已报名";
   }
   const canCancel = ["queued", "waiting"].indexOf(state) >= 0 && S.busy;
+  /* 规则加入的场次带小标签，等待中的取消按钮写「撤掉这场」（决策 019 第 7 条） */
+  const ruleOrigin = String(task.origin || "") === "rule"; const ruleType = ruleOrigin ? String(((S.byId && S.byId.get(String(task.activity_id))) || {}).type || "") : "";
+  const nameHtml = '<strong class="task-name" title="' + esc(task.name) + '">' + esc(task.name) + "</strong>";
+  const ruleTagHtml = ruleOrigin ? '<small class="t-rule">规则加入' + (ruleType ? " · " + esc(ruleType) : "") + "</small>" : "";
   /* 待核对场次只给「刷新核对」：刷新活动列表看这一场是否已报名（ui-amendment-001 选项 A），不自动重发；
    * 不做「打开活动页」（后端没有按活动打开学校页面的接口，b-amendment-007） */
   const canVerify = !S.busy && stop === "unconfirmed" && !verifiedSigned(task);
   /* 名称与状态同排，说明在下，按钮另起一行（原型 .task / .t-acts） */
-  const actionsHtml = (canCancel ? "<button class=\"task-cancel\" type=\"button\" data-task-id=\"" + esc(task.task_id) + "\">取消这一场</button>" : "")
+  const actionsHtml = (canCancel ? "<button class=\"task-cancel\" type=\"button\" data-task-id=\"" + esc(task.task_id) + "\">" + (ruleOrigin ? "撤掉这场" : "取消这一场") + "</button>" : "")
     + (canVerify ? "<button class=\"task-cancel task-verify\" type=\"button\" data-task-id=\"" + esc(task.task_id) + "\">刷新核对</button>" : "");
-  return "<div class=\"task-row\" data-task-id=\"" + esc(task.task_id) + "\"><strong class=\"task-name\" title=\"" + esc(task.name) + "\">" + esc(task.name) + "</strong><span class=\"task-state " + cls + "\">" + esc(label) + "</span><span class=\"task-detail\">" + esc(modePrefix + detail) + "</span>" + taskViaHtml(task) + (actionsHtml ? "<div class=\"task-actions\">" + actionsHtml + "</div>" : "") + "</div>";
+  return "<div class=\"task-row\" data-task-id=\"" + esc(task.task_id) + "\">" + nameHtml + "<span class=\"task-state " + cls + "\">" + esc(label) + "</span>" + ruleTagHtml + "<span class=\"task-detail\">" + esc(modePrefix + detail) + "</span>" + taskViaHtml(task) + (actionsHtml ? "<div class=\"task-actions\">" + actionsHtml + "</div>" : "") + "</div>";
 }

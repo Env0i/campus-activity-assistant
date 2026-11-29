@@ -1922,6 +1922,16 @@ class PlanAppendTests(unittest.TestCase):
         self._join(coord)
         self.assertFalse(coord.add_tasks([self._spec("b", "task-02-b", self.START + 3600, self.START)]))
 
+    def test_add_tasks_returns_false_when_clock_unavailable_while_running(self):
+        def bad_now():
+            raise ClockUnavailable("时钟暂不可用")
+
+        first = self._spec("a", "task-01-a", self.START + 3600, self.START)
+        coord = PlanCoordinator("p-clock-running", [first], lambda *a: {"status": "success"},
+                                lambda *a: None, now=bad_now, sleep=lambda seconds: None)
+        self.assertFalse(coord.add_tasks([self._spec("b", "task-02-b", self.START + 3600, self.START)]))
+        self.assertEqual([t["task_id"] for t in coord.snapshot()["tasks"]], ["task-01-a"])
+
     def test_duplicate_task_id_rejects_whole_batch(self):
         clock, now, sleep = self._manual_clock(self.START)
         first = self._spec("a", "task-01-a", self.START + 3600, now())
@@ -2157,6 +2167,185 @@ class AppendCheckTests(unittest.TestCase):
             with self.subTest(case=name):
                 got = append_check([good], plan_rows, [], self.NOW, validate_plan)
                 self.assertEqual(got["ok"], expected, got)
+
+
+class AutoJoinRulesTests(unittest.TestCase):
+    """自动加入纯函数与 TaskSpec.origin 表驱动单测（零 IO、零时钟）。"""
+
+    NOW = datetime(2026, 11, 29, 12, 0, 0, tzinfo=BEIJING_TZ).timestamp()
+
+    def _ts(self, offset_s: int) -> str:
+        return datetime.fromtimestamp(self.NOW + offset_s, BEIJING_TZ).strftime("%Y-%m-%d %H:%M:%S")
+
+    def _item(self, aid, sign_off=1800, end_off=7200, act_s=86400, act_e=90000,
+              kind="思想成长", cancel=True, points=2.0, signed=False):
+        return {
+            "id": aid, "name": "活动-" + aid, "type": kind,
+            "sign_start": "" if sign_off is None else self._ts(sign_off),
+            "sign_end": "" if end_off is None else self._ts(end_off),
+            "act_start": self._ts(act_s), "act_end": self._ts(act_e),
+            "cancel_allowed": cancel, "points": points, "signed": signed,
+        }
+
+    def test_normalize_settings_and_missing_prereqs(self):
+        from local.domain.plan.auto_join_rules import missing_prereqs, normalize_settings
+        self.assertEqual(normalize_settings(None), {
+            "enabled": False, "types": [], "skip_no_cancel": True,
+            "daily_limit": 0, "min_points": 0.0, "confirmed_at": "",
+        })
+        custom = normalize_settings({
+            "enabled": "yes", "types": ["思想成长", "", 123, "思想成长", "实践学习"],
+            "skip_no_cancel": "no", "daily_limit": -3, "min_points": "1.5",
+            "confirmed_at": 99,
+        })
+        self.assertFalse(custom["enabled"])
+        self.assertEqual(custom["types"], ["思想成长", "实践学习"])
+        self.assertTrue(custom["skip_no_cancel"])
+        self.assertEqual(custom["daily_limit"], 0)
+        self.assertEqual(custom["min_points"], 1.5)
+        self.assertEqual(custom["confirmed_at"], "")
+        self.assertEqual(len(normalize_settings({"types": [f"t{i}" for i in range(25)]})["types"]), 20)
+        self.assertEqual(
+            missing_prereqs({"credentials": False, "ocr": True, "clock": False, "terms": False}),
+            ["credentials", "clock", "terms"])
+
+    def test_evaluate_outcomes_table(self):
+        from local.domain.plan.auto_join_rules import evaluate
+        base_cfg = {"enabled": True, "types": ["思想成长", "其他"],
+                    "skip_no_cancel": True, "daily_limit": 0, "min_points": 1.0}
+        occ = [self._item("occ", act_s=100000, act_e=103600, signed=True)]
+        items = [
+            self._item("seen-1"), self._item("dec-1"), self._item("pick-1"),
+            self._item("later-open", sign_off=None),
+            self._item("signed-1", signed=True), self._item("inplan-1"),
+            self._item("wrong-type", kind="就业创业"), self._item("closed-1", sign_off=-300, end_off=-10),
+            self._item("open-1", sign_off=0), self._item("close-1", sign_off=599),
+            self._item("exact-600", sign_off=600, kind=""),
+            self._item("nocancel-1", sign_off=1200, cancel=False),
+            self._item("cancel-unk", sign_off=1300, cancel=None),
+            self._item("pts-unk", sign_off=1400, points=None),
+            self._item("pts-low", sign_off=1500, points=0.5),
+            self._item("clash-occ", sign_off=1600, act_s=101000, act_e=102000),
+            self._item("batch-1", sign_off=1700, act_s=120000, act_e=123600),
+            self._item("batch-2", sign_off=1800, act_s=121000, act_e=124000),
+        ]
+        res = evaluate(
+            items, settings=base_cfg, seen={"seen-1"}, declined={"dec-1"},
+            picked_ids={"pick-1"}, in_plan_ids={"inplan-1"}, occupied_rows=occ,
+            picked_today=0, now=self.NOW, blocked_reason="", validate=validate_plan)
+        self.assertEqual([x["id"] for x in res["pick"]], ["exact-600", "batch-1"])
+        self.assertEqual({x["id"] for x in res["later"]}, {"later-open", "cancel-unk", "pts-unk"})
+        self.assertEqual(
+            [(x["item"]["id"], x["reason"]) for x in res["notify"]],
+            [("open-1", "already_open"), ("close-1", "too_close"), ("nocancel-1", "no_cancel"),
+             ("pts-low", "points"), ("clash-occ", "conflict"), ("batch-2", "conflict")])
+        self.assertEqual(res["notify"][4]["detail"], "活动-occ")
+        self.assertEqual(res["notify"][5]["detail"], "活动-batch-1")
+        for skipped in ("seen-1", "dec-1", "pick-1", "later-open", "cancel-unk", "pts-unk"):
+            self.assertNotIn(skipped, res["seen_add"])
+        for seen_id in ("signed-1", "inplan-1", "wrong-type", "closed-1", "exact-600", "open-1"):
+            self.assertIn(seen_id, res["seen_add"])
+
+    def test_evaluate_blocked_and_daily_limit(self):
+        from local.domain.plan.auto_join_rules import evaluate
+        cfg = {"enabled": True, "types": ["思想成长"], "daily_limit": 2}
+        blocked = evaluate(
+            [self._item("a1", sign_off=1800)], settings=cfg, seen=(), declined=(),
+            picked_ids=(), in_plan_ids=(), occupied_rows=(), picked_today=0,
+            now=self.NOW, blocked_reason="prereq_ocr", validate=validate_plan)
+        self.assertEqual(blocked["pick"], [])
+        self.assertEqual(blocked["notify"][0]["reason"], "prereq_ocr")
+
+        limited = evaluate(
+            [self._item("a2", sign_off=1800, act_s=130000, act_e=133600),
+             self._item("a3", sign_off=1900, act_s=140000, act_e=143600)],
+            settings=cfg, seen=(), declined=(), picked_ids=(), in_plan_ids=(),
+            occupied_rows=(), picked_today=1, now=self.NOW, blocked_reason="", validate=validate_plan)
+        self.assertEqual([x["id"] for x in limited["pick"]], ["a2"])
+        self.assertEqual([(x["item"]["id"], x["reason"]) for x in limited["notify"]],
+                         [("a3", "daily_limit")])
+
+    def test_recheck_entry_due_refresh_due_and_task_origin(self):
+        from local.domain.plan.auto_join_rules import entry_due, recheck_picked, refresh_due
+        picked = [{"id": i, "sign_start": self._ts(1800)} for i in ("g", "s", "c", "x", "k")]
+        by_id = {
+            "s": self._item("s", signed=True),
+            "c": self._item("c", sign_off=-300, end_off=-1),
+            "x": self._item("x", act_s=100000, act_e=103600),
+            "k": self._item("k", act_s=150000, act_e=153600),
+        }
+        occ = [self._item("other", act_s=101000, act_e=102000), by_id["k"]]
+        verdicts = recheck_picked(picked, by_id, now=self.NOW, signed_ids=set(),
+                                  occupied_rows=occ, validate=validate_plan)
+        self.assertEqual([(v["id"], v["verdict"], v["reason"]) for v in verdicts],
+                         [("g", "drop", "gone"), ("s", "drop", "signed"), ("c", "drop", "closed"),
+                          ("x", "drop", "conflict"), ("k", "keep", "")])
+        for now_off, editing, want in (
+            (-601, False, "wait"), (-600, False, "enter"), (-600, True, "wait"),
+            (-181, True, "wait"), (-180, True, "enter"), (-101, False, "enter"),
+            (-100, False, "missed"), (10, False, "missed"),
+        ):
+            self.assertEqual(entry_due(1000.0, now=1000.0 + now_off, editing=editing), want)
+        base = {"enabled": True, "demo": False, "terms_ok": True, "editing": False,
+                "login_result": "valid", "closing": False, "listing": False,
+                "cancelling": False, "checking": False, "since_last_refresh_s": 600,
+                "plan_tasks": [{"status": "waiting", "sign_start": self._ts(300)}], "now": self.NOW}
+        self.assertTrue(refresh_due(base))
+        for patch in (
+            {"enabled": False}, {"demo": True}, {"terms_ok": False}, {"editing": True},
+            {"login_result": "expired"}, {"closing": True}, {"listing": True},
+            {"cancelling": True}, {"checking": True}, {"since_last_refresh_s": 599},
+            {"plan_tasks": [{"status": "waiting", "sign_start": self._ts(299)}]},
+        ):
+            self.assertFalse(refresh_due(dict(base, **patch)), patch)
+        spec_def = TaskSpec.from_activity(self._item("o1"), "t1", now=self.NOW)
+        spec_rule = TaskSpec.from_activity(self._item("o2"), "t2", now=self.NOW, origin="rule")
+        self.assertEqual(spec_def.origin, "")
+        self.assertEqual(spec_rule.as_dict()["origin"], "rule")
+
+    def test_recheck_picked_keeps_earlier_picked_when_two_clash(self):
+        """两场规则已选互相撞时间：只撤名单里后选中的那场。"""
+        from local.domain.plan.auto_join_rules import recheck_picked
+        picked = [{"id": "first", "sign_start": self._ts(1800)},
+                  {"id": "second", "sign_start": self._ts(1900)}]
+        by_id = {
+            "first": self._item("first", act_s=86400, act_e=90000),
+            "second": self._item("second", act_s=87000, act_e=88200),
+        }
+        verdicts = recheck_picked(
+            picked, by_id, now=self.NOW, signed_ids=set(), occupied_rows=(),
+            picked_rows=list(by_id.values()), validate=validate_plan)
+        self.assertEqual([(v["id"], v["verdict"]) for v in verdicts],
+                         [("first", "keep"), ("second", "drop")])
+        self.assertEqual(verdicts[1]["reason"], "conflict")
+        self.assertEqual(verdicts[1]["detail"], "活动-first")
+
+    def test_recheck_picked_drops_conflict_with_plan_rows(self):
+        """和非规则占用（计划里未终态场次）撞上时照旧撤掉。"""
+        from local.domain.plan.auto_join_rules import recheck_picked
+        picked = [{"id": "p1", "sign_start": self._ts(1800)}]
+        by_id = {"p1": self._item("p1", act_s=87000, act_e=88200)}
+        occ = [self._item("plan-1", act_s=86400, act_e=90000)]
+        verdicts = recheck_picked(picked, by_id, now=self.NOW, signed_ids=set(),
+                                  occupied_rows=occ, picked_rows=list(by_id.values()),
+                                  validate=validate_plan)
+        self.assertEqual([(v["id"], v["verdict"], v["reason"]) for v in verdicts],
+                         [("p1", "drop", "conflict")])
+        self.assertEqual(verdicts[0]["detail"], "活动-plan-1")
+
+    def test_auto_join_copy_helpers(self):
+        from local.domain.plan.auto_join_rules import (
+            dropped_text, entered_text, missed_text, notify_text, picked_text, reason_text,
+        )
+        cfg = {"daily_limit": 3, "min_points": 1.5}
+        self.assertEqual(reason_text("points", "", cfg), "实践分低于你设的 1.5 分")
+        self.assertEqual(reason_text("daily_limit", "", cfg), "今天已自动选中 3 场，到了你设的上限")
+        self.assertEqual(reason_text("conflict", "讲座A", cfg), "和「讲座A」时间重叠")
+        self.assertIn("开放前 10 分钟自动放进报名计划", picked_text("沙龙", "11-08 14:00"))
+        self.assertIn("没有自动加入", notify_text("沙龙", "11-08 14:00", "已经开放了"))
+        self.assertIn("和「讲座A」撞上了", dropped_text("沙龙", "conflict", "讲座A"))
+        self.assertIn("这场没报", missed_text("沙龙", "程序正忙"))
+        self.assertEqual(entered_text("沙龙", "14:00"), "规则已选的「沙龙」已放进报名计划，14:00 开放")
 
 
 if __name__ == "__main__":

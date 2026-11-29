@@ -86,7 +86,6 @@ async function boot() {
   }
 }
 
-
 window.onBackend = {
   log: (line) => addLog(line),
   /* 点右上角 X：后端取消了关闭，改为让用户选「最小化 / 退出」 */
@@ -108,8 +107,8 @@ window.onBackend = {
   /* 重新登录这一场的进度（电脑和手机共用的中继流程）：对话框开着时接管画面 */
   phone_relogin: (payload) => receiveReloginState(payload),
   login_auto: (payload) => receiveAutoState(payload),
+  auto_join: (payload) => receiveAutoJoin(payload),
 };
-
 
 /* 「不可加入」气泡：只有指针停在标签上（或聚焦标签）才开；扫过整行不弹，
  * 否则冲突行多时会一个接一个地冒。移开稍等收起；鼠标进了气泡就不收 */
@@ -328,6 +327,7 @@ $("#plan-tasks").addEventListener("click", (event) => {
   if (verify) verifyTask(verify.dataset.taskId);
 });
 $("#banners").addEventListener("click", (event) => {
+  if (handleAutoJoinBannerClick(event)) return;   /* 自动加入通知的按钮交给模块 */
   if (event.target.closest('[data-act="sleep-ok"]')) {
     S.sleepGap = 0;
     paintBanners();

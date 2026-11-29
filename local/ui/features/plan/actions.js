@@ -3,7 +3,7 @@ import { render } from "../shell/actions-render.js";
 /* 计划栏的编排层：写完状态统一重画、发起刷新。 */
 
 import { PLAN_TERMINAL, admitPlanEvent, closeResultPage, mergeTask, planEventOwns } from "./state.js";
-import { noteStartedFromPhone } from "./actions-run.js";
+import { noteStartedFromPhone, noteStartedFromRule } from "./actions-run.js";
 import { presentPlanDone, showTaskResult } from "./actions-events.js";
 
 /* 同计划状态推进：已定终态不回退，运行态照常更新（P1） */
@@ -23,6 +23,7 @@ export function handlePlan(payload, options) {
   const gen = admitPlanEvent(data);
   const id = String(data.plan_id || "");
   const status = String(data.status || (restore ? "running" : "ready"));
+  const fromRule = String(data.source || "") === "rule";
   const samePlan = !!S.plan.id && S.plan.id === id;
   /* 同计划已定终态：重复终态与迟到运行快照只补任务详情，不改结论、不复活忙态、不重开结果页（P1）。
    * 只有「恢复快照 + 同一终态」放行调用方按既有请求归属同步全局忙态（后端可另有受管操作在忙）。 */
@@ -34,8 +35,11 @@ export function handlePlan(payload, options) {
   }
   if (!samePlan) {
     S.plan = { id: id, gen: gen, status: status, tasks: new Map(), armedAt: Date.now() / 1000 };
-    S.editing = null;   /* 新计划已接纳：修改流程和上一轮的结果页到此结束 */
-    closeResultPage();
+    /* 规则计划不改用户的草稿：正在修改计划时收到规则计划，S.editing 与原勾选都保留 */
+    if (!fromRule) {
+      S.editing = null;   /* 新计划已接纳：修改流程和上一轮的结果页到此结束 */
+      closeResultPage();
+    }
     setBusy(["ready", "running"].indexOf(S.plan.status) >= 0);
   } else {
     if (gen > (Number(S.plan.gen) || 0)) S.plan.gen = gen;
@@ -55,6 +59,9 @@ export function handlePlan(payload, options) {
   if (S.plan.source === "phone" && !S.plan.startNoted) {
     S.plan.startNoted = true;
     noteStartedFromPhone(data.tasks);
+  } else if (S.plan.source === "rule" && !S.plan.startNoted) {
+    S.plan.startNoted = true;
+    noteStartedFromRule(data.tasks);
   }
   render();
   /* 首次恢复终态走与 plan_done 相同的呈现入口：不置忙、不重发开始、不重复写失败日志 */

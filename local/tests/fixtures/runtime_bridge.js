@@ -59,7 +59,7 @@
    * local/ui/controllers/terms.js。默认「已同意本版」：老场景原本没有 terms，
    * 前端 markTermsUnknown 后登录/列表/开始全被停用，断言只会假失败；缺字段
    * 是真实缺陷形状，所以由 termsMode=absent 显式制造，而不是当作默认。 */
-  const TERMS_VERSION = "2026-11-09-r6";
+  const TERMS_VERSION = "2026-11-29-r7";
   const TERMS_DECLINED_OLD = "2026-10-05-r1";
   /* 随包 LICENSE 原文（与仓库根 LICENSE 逐字一致）：生产 Api.get_license_text
    * 从安装目录读，QA 离线所以内嵌同文。state.licenseFail=true 注入失败。 */
@@ -547,6 +547,23 @@
     },
     check: check,
     list_activities: listActivities,
+    /* 决策 019：自动加入（QA 只回空状态；场景要预置时改 window.__QA_STATE.autoJoin） */
+    auto_join_state: () => {
+      record("auto_join_state", []);
+      const st = state.autoJoin || {};
+      return Promise.resolve(Object.assign({ ok: true, demo: false, missing: [], feishu: false,
+        today: 0, paused: false, picked: [], notices: [],
+        settings: { enabled: false, types: [], skip_no_cancel: true, daily_limit: 0,
+                    min_points: 0, confirmed_at: "" } }, st));
+    },
+    set_auto_join: (settings) => {
+      record("set_auto_join", [settings]);
+      state.autoJoin = Object.assign({}, state.autoJoin || {}, { settings: settings || {} });
+      return methods.auto_join_state();
+    },
+    auto_join_editing: (on) => { record("auto_join_editing", [on]); return Promise.resolve({ ok: true }); },
+    auto_join_unpick: (activityId) => { record("auto_join_unpick", [activityId]); return Promise.resolve({ ok: true }); },
+    append_to_plan: (activityId) => { record("append_to_plan", [activityId]); return Promise.resolve({ ok: true }); },
     start_plan: startPlan,
     start_request_state: startRequestState,
     stop_plan: stopPlan,

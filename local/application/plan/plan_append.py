@@ -8,12 +8,39 @@
 """
 from __future__ import annotations
 
+from application.plan.plan_admission import annotate_reserved_conflict
 from domain.plan import plan_rules
 
 
 def _no_running_plan() -> dict:
     return {"ok": False, "error": "no_running_plan",
             "text": "现在没有正在运行的计划，这次没有追加。"}
+
+
+def _clock_error() -> dict:
+    return {"ok": False, "error": "clock",
+            "text": "北京时间还没有校准，这次没有追加；稍后重试。"}
+
+
+def _clock_now_or_error(admission):
+    try:
+        return admission._ports["clock_now"](), None
+    except Exception as exc:
+        if type(exc).__name__ == "ClockUnavailable":
+            return None, _clock_error()
+        raise
+
+
+def _add_tasks_or_error(plan, specs, demo, admission):
+    if plan.add_tasks(specs):
+        return None
+    if not demo:
+        if not admission._ports["clock_ready"]():
+            return _clock_error()
+        _, err = _clock_now_or_error(admission)
+        if err is not None:
+            return err
+    return _no_running_plan()
 
 
 def plan_activity_rows(tasks) -> list[dict]:
@@ -33,6 +60,21 @@ def plan_activity_rows(tasks) -> list[dict]:
                      "act_start": str(task.get("act_start") or ""),
                      "act_end": str(task.get("act_end") or "")})
     return rows
+
+
+def _build_append_specs(admission, snapshot, normalized, accepted_at, source):
+    tasks = snapshot.get("tasks") or []
+    first = tasks[0] if tasks else {}
+    retry_for = first.get("retry_for_s")
+    max_attempts = first.get("max_attempts")
+    origin = "rule" if source == "rule" else ("user_append" if source == "user" else "")
+    return [admission._ports["task_spec"](
+                item, "task-%02d-%s" % (len(tasks) + index + 1, item["id"]),
+                bool(first.get("headed")),
+                retry_for_s=120 if retry_for is None else int(retry_for),
+                max_attempts=0 if max_attempts is None else int(max_attempts),
+                now=accepted_at, origin=origin)
+            for index, item in enumerate(normalized)]
 
 
 def append_to_running_plan(admission, items, source="rule") -> dict:
@@ -56,12 +98,13 @@ def append_to_running_plan(admission, items, source="rule") -> dict:
     if closing:
         return {"ok": False, "error": "closing", "text": "程序正在关闭，这次没有追加。"}
     if not clock_ready:
-        return {"ok": False, "error": "clock",
-                "text": "北京时间还没有校准，这次没有追加；稍后重试。"}
+        return _clock_error()
     login_error = admission._login_gate()
     if login_error is not None:
         return dict(login_error)
-    accepted_at = admission._ports["clock_now"]()
+    accepted_at, clock_err = _clock_now_or_error(admission)
+    if clock_err is not None:
+        return clock_err
     normalized, error = plan_rules.normalize_plan_items(
         items, admission._activity_list.activities, accepted_at)
     if error is not None:
@@ -72,23 +115,20 @@ def append_to_running_plan(admission, items, source="rule") -> dict:
     with admission._lock:
         signed = [dict(item) for item in admission._activity_list.activities.values()
                   if item.get("signed")]
+    reserved_fn = admission._ports.get("reserved_rows")
+    exclude_ids = {item["id"] for item in normalized} if source == "rule" else ()
+    reserved = list(reserved_fn(exclude_ids) or []) if reserved_fn else []
     checked = plan_rules.append_check(
-        normalized, plan_activity_rows(snapshot.get("tasks")), signed,
+        normalized, plan_activity_rows(snapshot.get("tasks")), signed + reserved,
         accepted_at, admission._ports["validate"])
     if not checked.get("ok"):
-        return dict(checked, text="追加的场次与计划冲突，这次没有追加。")
-    tasks = snapshot.get("tasks") or []
-    first = tasks[0] if tasks else {}
-    retry_for = first.get("retry_for_s")
-    max_attempts = first.get("max_attempts")
-    specs = [admission._ports["task_spec"](
-                 item, "task-%02d-%s" % (len(tasks) + index + 1, item["id"]),
-                 bool(first.get("headed")),
-                 retry_for_s=120 if retry_for is None else int(retry_for),
-                 max_attempts=0 if max_attempts is None else int(max_attempts),
-                 now=accepted_at)
-             for index, item in enumerate(normalized)]
-    if not plan.add_tasks(specs):
-        return _no_running_plan()
+        return annotate_reserved_conflict(
+            dict(checked, text="追加的场次与计划冲突，这次没有追加。"), reserved)
+    specs = _build_append_specs(admission, snapshot, normalized, accepted_at, source)
+    err = _add_tasks_or_error(plan, specs, demo, admission)
+    if err is not None:
+        return err
     return {"ok": True, "plan_id": plan.plan_id,
-            "added": [spec.task_id for spec in specs]}
+            "added": [spec.task_id for spec in specs],
+            "tasks": [{"task_id": spec.task_id, "activity_id": spec.activity_id}
+                      for spec in specs]}

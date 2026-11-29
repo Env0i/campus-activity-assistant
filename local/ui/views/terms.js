@@ -139,19 +139,6 @@ function switchTermsDoc(which) {
   paintTermsToc();
 }
 
-/* 升版改动摘要（TM09，设计文档 9.4，按 r6 正文第 8 节变更记录归纳成 3 条）。
- * 正文文字不改（全文与 docs 逐字一致的契约），「本版新增」用节标题上的 data-new 标出。
- * 条款更新框（#dlg-terms-update）的变更清单也用这一份数据（原型 Main:880 的 tu-list 版式）。 */
-const TERMS_CHANGES = [
-  "手机访问会经过的第三方：Cloudflare 临时隧道或你自己的 Tailscale 网络",
-  "下载安装包与组件包时会访问 GitHub，下载后先核对 SHA-256",
-  "手机配对记录只存摘要，保存在本机，一年后失效",
-];
-const TERMS_NEW_SECTIONS = {
-  agreement: ["8."],
-  privacy: ["1.", "3."],
-};
-
 function termsUpdateMode() {
   const t = S.terms || {};
   return !t.unknown && !!t.acceptedVersion && !!t.version && t.acceptedVersion !== t.version;
