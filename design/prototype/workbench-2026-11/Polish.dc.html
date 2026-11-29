@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>组件细节规范（2026-11-28 精细化）</title>
+<!-- 静态画板：不依赖 support.js。颜色与 local/ui/styles.css 的 :root 同一套，新增的只有圆角、阴影、描边、动效变量。 -->
+<style>
+:root{--hall:#e8ecef;--paper:#fff;--paper-2:#f4f6f8;--ink:#1a1f24;--ink-2:#4e5964;--ink-3:#616c76;--line:#dde3e8;--line-2:#c5cdd4;--blue:#1e5a8c;--blue-2:#174a75;--blue-tint:#e3edf6;--board:#121513;--board-2:#1b201c;--board-line:#2c332e;--on-board:#ecefea;--on-board-2:#a7afa9;--amber:#ffb020;--amber-dim:#b98319;--ok:#146c43;--ok-tint:#e1f3e9;--bad:#b63227;--bad-tint:#fbe6e3;--warn:#8f5600;--warn-tint:#fff0d4;
+--r-xs:4px;--r-sm:6px;--r-md:8px;--r-lg:12px;--r-xl:14px;
+--line-ok:#b9dbc8;--line-warn:#e9c98a;--line-bad:#ebb4ad;--board-line-2:#4b544d;
+--sh-1:0 1px 2px rgba(17,29,38,.06);--sh-2:0 12px 28px rgba(17,29,38,.18),0 0 0 1px var(--line-2);--sh-3:0 24px 64px rgba(17,29,38,.24);
+--font-ui:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;--font-num:Bahnschrift,"DIN Alternate","Segoe UI",var(--font-ui)}
+*{box-sizing:border-box}
+body{margin:0;width:1280px;background:var(--hall);color:var(--ink);font:13px/1.5 var(--font-ui);-webkit-font-smoothing:antialiased}
+.page{padding:28px 32px 40px}
+h1{margin:0 0 4px;font-size:18px;font-weight:800;letter-spacing:.02em}
+.lead{margin:0 0 20px;color:var(--ink-2);font-size:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.sec{padding:16px 18px 18px;border-radius:var(--r-lg);background:var(--paper);box-shadow:var(--sh-1),0 0 0 1px var(--line)}
+.sec.wide{grid-column:1/-1}
+.sec h2{margin:0 0 2px;font-size:14px;font-weight:700}
+.sec .why{margin:0 0 12px;color:var(--ink-3);font-size:11px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.cap{display:block;margin-top:6px;color:var(--ink-3);font-size:11px;text-align:center}
+.sw{display:flex;flex-direction:column;align-items:center}
+.box{width:72px;height:48px;background:var(--paper-2);box-shadow:inset 0 0 0 1px var(--line-2)}
+.shbox{width:150px;height:64px;border-radius:var(--r-lg);background:var(--paper);display:grid;place-items:center;color:var(--ink-3);font-size:11px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{color:var(--ink-3);font-weight:600;font-size:11px}
+td.n{font-family:var(--font-num);color:var(--ink-2);white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border:0;border-radius:var(--r-md);background:transparent;color:var(--ink);font:600 13px/1 var(--font-ui);white-space:nowrap}
+.btn-solid{background:var(--ink);color:#fff}.btn-solid.h{background:#2f373f}.btn-solid.a{background:#0d1013;box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+.btn-line{background:var(--paper);box-shadow:inset 0 0 0 1px var(--line-2)}.btn-line.h{background:var(--paper-2);box-shadow:inset 0 0 0 1px #a9b3bc}.btn-line.a{background:#e9edf1;box-shadow:inset 0 0 0 1px #a9b3bc,inset 0 1px 2px rgba(17,29,38,.08)}
+.btn-ghost.h{background:rgba(26,31,36,.07)}.btn-ghost.a{background:rgba(26,31,36,.12)}
+.btn-danger{background:var(--bad);color:#fff}.btn-danger.h{background:#9a2a20}.btn-danger.a{background:#82231b}
+.f{outline:2px solid var(--blue);outline-offset:2px}
+.d{opacity:.45;cursor:not-allowed}
+.dark{padding:14px;border-radius:var(--r-lg);background:var(--board);color:var(--on-board)}
+.bb{display:inline-flex;align-items:center;justify-content:center;height:36px;padding:0 16px;border:0;border-radius:var(--r-md);font:700 14px/1 var(--font-ui)}
+.bb-p{background:var(--amber);color:#1a1405}.bb-p.h{background:#ffbe45}.bb-p.a{background:#eea213;box-shadow:inset 0 1px 2px rgba(0,0,0,.25)}.bb-p.d{opacity:1;background:var(--amber-dim);color:rgba(26,20,5,.55)}
+.bb-g{background:transparent;color:var(--on-board);box-shadow:inset 0 0 0 1px var(--board-line-2)}.bb-g.h{background:rgba(255,255,255,.07)}.bb-g.a{background:rgba(255,255,255,.12)}
+.bb.f{outline-color:var(--amber)}
+.state{display:grid;grid-template-columns:96px repeat(5,1fr);gap:10px;align-items:center}
+.state>b{color:var(--ink-3);font-size:11px;font-weight:600}
+.state>span{color:var(--ink-3);font-size:11px;text-align:center}
+.dark .state>b,.dark .state>span{color:var(--on-board-2)}
+.in{width:100%;height:36px;padding:0 10px;border:0;border-radius:var(--r-sm);background:var(--paper);box-shadow:inset 0 0 0 1px var(--line-2);color:var(--ink);font:13px var(--font-ui)}
+.in.h{box-shadow:inset 0 0 0 1px #a9b3bc}.in.fo{box-shadow:inset 0 0 0 1px var(--blue),0 0 0 3px rgba(30,90,140,.18)}.in.er{box-shadow:inset 0 0 0 1px var(--bad),0 0 0 3px rgba(182,50,39,.14)}
+.sel{position:relative;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 28px 0 10px;border-radius:var(--r-sm);background:var(--paper);box-shadow:inset 0 0 0 1px var(--line-2);font-size:12px;white-space:nowrap}
+.sel small{color:var(--ink-3);font-size:11px}
+.sel::after{content:"";position:absolute;right:11px;top:10px;width:5px;height:5px;border-right:1.5px solid var(--ink-2);border-bottom:1.5px solid var(--ink-2);transform:rotate(45deg)}
+.seg{display:inline-flex;gap:2px;padding:3px;border-radius:var(--r-md);background:var(--paper-2);box-shadow:inset 0 0 0 1px var(--line)}
+.seg button{height:26px;padding:0 10px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--ink-2);font:600 12px var(--font-ui)}
+.seg button i{margin-left:5px;font-style:normal;color:var(--ink-3);font-family:var(--font-num);font-weight:500}
+.seg button.on{background:var(--paper);color:var(--ink);box-shadow:var(--sh-1),0 0 0 1px var(--line)}
+.chip{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 6px;border-radius:var(--r-xs);font-size:11px;font-weight:600;white-space:nowrap}
+.chip i{width:6px;height:6px;border-radius:50%;background:currentColor}
+.c-ok{background:var(--ok-tint);color:var(--ok);box-shadow:inset 0 0 0 1px var(--line-ok)}.c-warn{background:var(--warn-tint);color:var(--warn);box-shadow:inset 0 0 0 1px var(--line-warn)}.c-bad{background:var(--bad-tint);color:var(--bad);box-shadow:inset 0 0 0 1px var(--line-bad)}.c-blue{background:var(--blue-tint);color:var(--blue)}.c-n{background:var(--paper-2);color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line)}
+.card{position:relative;width:100%;padding:9px 12px;border-radius:var(--r-md);background:var(--paper);box-shadow:inset 0 0 0 1px var(--line)}
+.card b{font-size:14px}.card p{margin:3px 0 0;color:var(--ink-3);font-size:12px}
+.card.h{box-shadow:inset 0 0 0 1px var(--line-2),var(--sh-1);background:#fbfcfd}
+.card.a{background:#f1f5f8;box-shadow:inset 0 0 0 1px var(--line-2)}
+.card.s{background:#f6f9fc;box-shadow:inset 0 0 0 1px #a9c6df}.card.s::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:var(--r-md) 0 0 var(--r-md);background:var(--blue)}
+.card.g{background:#fafbfc}.card.g b{font-weight:500;color:var(--ink-2)}
+.cards{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.note{margin:10px 0 0;padding:8px 10px;border-radius:var(--r-md);background:var(--paper-2);color:var(--ink-2);font-size:11px}
+</style>
+</head>
+<body><div class="page">
+<h1>组件细节规范</h1>
+<p class="lead">2026-11-28 C2 精细化。颜色沿用现有配色；这里只把圆角、阴影、描边、字号、交互态和动效收成几档，所有组件按档取值，不再各写各的。</p>
+<div class="grid">
+
+<section class="sec">
+<h2>圆角五档</h2><p class="why">现有 15 种取值（2、3、5、7、9、10…）就近归到下面五档；圆点与胶囊照旧用 50% 与 999px。</p>
+<div class="row">
+<div class="sw"><div class="box" style="border-radius:4px"></div><span class="cap">4 · 小标签、键帽</span></div>
+<div class="sw"><div class="box" style="border-radius:6px"></div><span class="cap">6 · 输入、下拉、分段项</span></div>
+<div class="sw"><div class="box" style="border-radius:8px"></div><span class="cap">8 · 按钮、列表卡、横幅</span></div>
+<div class="sw"><div class="box" style="border-radius:12px"></div><span class="cap">12 · 浮层、详情卡、栏框</span></div>
+<div class="sw"><div class="box" style="border-radius:14px"></div><span class="cap">14 · 对话框</span></div>
+</div>
+</section>
+
+<section class="sec">
+<h2>阴影三档 + 描边</h2><p class="why">现有约 25 种阴影写法；外投影只留三档。语义色描边改用变量，不再硬写色值。</p>
+<div class="row">
+<div class="shbox" style="box-shadow:var(--sh-1),0 0 0 1px var(--line)">一档 · 静止卡片</div>
+<div class="shbox" style="box-shadow:var(--sh-2)">二档 · 浮层、下拉、详情卡</div>
+<div class="shbox" style="box-shadow:var(--sh-3),0 0 0 1px var(--line)">三档 · 对话框、抽屉</div>
+</div>
+<p class="note">描边：浅底用 line / line-2；成功、提醒、失败三种语义色各一个描边色；深色面板用 board-line / board-line-2。</p>
+</section>
+
+<section class="sec">
+<h2>字号六档</h2><p class="why">现有 16 档；最小 11px（不再用 10px），15、17、19、20、21 并档。数字一律用等宽数字字体。</p>
+<table><tr><th>档</th><th>用在</th><th>样子</th></tr>
+<tr><td class="n">11</td><td>时间戳、键值标签、辅助说明</td><td style="font-size:11px;color:var(--ink-3)">上次校验 14:20:03</td></tr>
+<tr><td class="n">12</td><td>卡片明细、浮层正文、小按钮</td><td style="font-size:12px">举办 11-08 09:00–11:30</td></tr>
+<tr><td class="n">13</td><td>正文、按钮、输入</td><td style="font-size:13px">报名按这个时间执行。</td></tr>
+<tr><td class="n">14</td><td>卡片标题、计划栏主按钮</td><td style="font-size:14px;font-weight:700">青年创新创业实训沙龙</td></tr>
+<tr><td class="n">16</td><td>区块标题、横幅标题</td><td style="font-size:16px;font-weight:700">开始前提醒</td></tr>
+<tr><td class="n">18</td><td>品牌、对话框与计划栏标题</td><td style="font-size:18px;font-weight:800">登录学校账号</td></tr>
+</table>
+</section>
+
+<section class="sec">
+<h2>动效</h2><p class="why">只用淡入、短距位移和底色过渡；系统开了“减少动画”时全部关掉。</p>
+<table><tr><th>场合</th><th>时长</th><th>做法</th></tr>
+<tr><td>悬停、按下、勾选</td><td class="n">120ms</td><td>底色、描边、文字色过渡</td></tr>
+<tr><td>顶栏状态切换</td><td class="n">180ms</td><td>照现有，不改</td></tr>
+<tr><td>浮层、详情卡、下拉出现</td><td class="n">120ms</td><td>透明度 0→1，向下 4px→0</td></tr>
+<tr><td>对话框出现</td><td class="n">160ms</td><td>透明度 + 缩放 0.985→1；遮罩同时淡入</td></tr>
+<tr><td>设置抽屉</td><td class="n">200ms</td><td>从右侧滑入 24px + 淡入</td></tr>
+<tr><td>关闭</td><td class="n">0</td><td>立即消失，不做退出动画</td></tr>
+</table>
+</section>
+
+<section class="sec wide">
+<h2>按钮：五种状态</h2><p class="why">现在只有悬停，没有“按下去”的反馈（整份样式只有 1 条按下规则）。按下统一再深一级并带一点内阴影；焦点框跟随按钮自身圆角，不再固定 6px。</p>
+<div class="state">
+<b></b><span>静止</span><span>悬停</span><span>按下</span><span>键盘焦点</span><span>不能点</span>
+<b>主按钮</b><button class="btn btn-solid">保存到本机</button><button class="btn btn-solid h">保存到本机</button><button class="btn btn-solid a">保存到本机</button><button class="btn btn-solid f">保存到本机</button><button class="btn btn-solid d">保存到本机</button>
+<b>描边按钮</b><button class="btn btn-line">检查登录</button><button class="btn btn-line h">检查登录</button><button class="btn btn-line a">检查登录</button><button class="btn btn-line f">检查登录</button><button class="btn btn-line d">检查登录</button>
+<b>幽灵按钮</b><button class="btn btn-ghost">刷新</button><button class="btn btn-ghost h">刷新</button><button class="btn btn-ghost a">刷新</button><button class="btn btn-ghost f">刷新</button><button class="btn btn-ghost d">刷新</button>
+<b>危险按钮</b><button class="btn btn-danger">确认取消报名</button><button class="btn btn-danger h">确认取消报名</button><button class="btn btn-danger a">确认取消报名</button><button class="btn btn-danger f">确认取消报名</button><button class="btn btn-danger d">确认取消报名</button>
+</div>
+<div class="dark" style="margin-top:14px">
+<div class="state">
+<b>深色面板主按钮</b><button class="bb bb-p">开始报名计划</button><button class="bb bb-p h">开始报名计划</button><button class="bb bb-p a">开始报名计划</button><button class="bb bb-p f">开始报名计划</button><button class="bb bb-p d">开始报名计划</button>
+<b>深色面板描边</b><button class="bb bb-g">停止计划</button><button class="bb bb-g h">停止计划</button><button class="bb bb-g a">停止计划</button><button class="bb bb-g f">停止计划</button><button class="bb bb-g d">停止计划</button>
+</div>
+</div>
+</section>
+
+<section class="sec">
+<h2>输入与下拉</h2><p class="why">输入框聚焦：描边变蓝加 3px 淡蓝光晕，不再外面再套一圈框；出错同理用红。下拉统一自绘小箭头、右侧留 28px，不用系统箭头。</p>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 12px">
+<input class="in" placeholder="静止"><input class="in h" placeholder="悬停">
+<input class="in fo" value="聚焦"><input class="in er" value="出错">
+</div>
+<div class="row" style="margin-top:12px">
+<span class="sel"><small>开放</small>不限</span><span class="sel"><small>排序</small>按开放时间</span><span class="sel"><small>签到</small>全部</span><span class="sel"><small>签退</small>全部</span>
+</div>
+</section>
+
+<section class="sec">
+<h2>分段与小标签</h2><p class="why">分段里文字和数字之间留一个字距，数字用等宽数字字体、颜色降一级；选中项白底加一档阴影。小标签一律 20px 高、4px 圆角。</p>
+<div class="seg"><button class="on">可报名<i>4</i></button><button>已报名<i>1</i></button><button>全部<i>6</i></button></div>
+<div class="row" style="margin-top:12px">
+<span class="chip c-ok"><i></i>已报名</span><span class="chip c-warn"><i></i>开放中</span><span class="chip c-bad"><i></i>报名未成功</span><span class="chip c-blue">预报名</span><span class="chip c-n">已截止</span>
+</div>
+</section>
+
+<section class="sec wide">
+<h2>列表卡片</h2><p class="why">悬停加深描边并带一档阴影，按下底色再深一点；选中保留左侧 3px 蓝条和浅蓝底；已报名、已截止降一级字重，不再放灰色勾选框。</p>
+<div class="cards">
+<div class="card"><b>人工智能与未来职业</b><p>静止</p></div>
+<div class="card h"><b>人工智能与未来职业</b><p>悬停</p></div>
+<div class="card a"><b>人工智能与未来职业</b><p>按下</p></div>
+<div class="card s"><b>人工智能与未来职业</b><p>已选</p></div>
+<div class="card g"><b>学术诚信专题报告</b><p>已报名 / 已截止</p></div>
+</div>
+</section>
+
+</div></div></body></html>

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>字体方案对比（待选）</title>
+<!-- 静态画板：同一段界面用四套字体各排一遍。字体都按本机已装的名字引用（local()），在没装这些字体的电脑上看会回退，所以只在这台机器上作比较用。 -->
+<style>
+@font-face{font-family:"Pick Noto";src:local("Noto Sans SC"),local("NotoSansSC-VF");font-weight:100 900}
+@font-face{font-family:"Pick Inter";src:url("fonts/InterVariable.woff2") format("woff2");font-weight:100 900}
+@font-face{font-family:"Pick Smiley";src:url("fonts/SmileySans-Oblique.ttf.woff2") format("woff2");font-weight:400}
+@font-face{font-family:"Pick Segoe";src:local("Segoe UI Variable Text"),local("Segoe UI Variable"),local("SegoeUIVariable");font-weight:100 900}
+:root{--hall:#e8ecef;--paper:#fff;--paper-2:#f4f6f8;--ink:#1a1f24;--ink-2:#4e5964;--ink-3:#616c76;--line:#dde3e8;--line-2:#c5cdd4;--blue:#1e5a8c;--blue-tint:#e3edf6;--board:#121513;--board-2:#1b201c;--on-board:#ecefea;--on-board-2:#a7afa9;--amber:#ffb020;--ok:#146c43;--ok-tint:#e1f3e9;--warn:#8f5600;--warn-tint:#fff0d4;--dots:radial-gradient(circle at 1.5px 1.5px,rgba(255,255,255,.045) 1px,transparent 1.4px) 0 0/6px 6px}
+*{box-sizing:border-box}
+body{margin:0;width:1280px;min-height:1560px;background:var(--hall);color:var(--ink);font:13px/1.5 "Microsoft YaHei UI",sans-serif;-webkit-font-smoothing:antialiased}
+.page{padding:24px 28px 32px}
+h1{margin:0 0 4px;font-size:18px;font-weight:800}
+.lead{margin:0 0 18px;color:var(--ink-2);font-size:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.opt{border-radius:12px;background:var(--paper);box-shadow:0 1px 2px rgba(17,29,38,.06),0 0 0 1px var(--line);overflow:hidden}
+.oh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--paper-2)}
+.oh b{font-size:14px}.oh span{color:var(--ink-3);font-size:11px;font-family:"Microsoft YaHei UI",sans-serif}
+.ob{padding:14px 16px 16px}
+/* 四套字体：中文正文 / 英文与数字 / 大数字 */
+.opt{--title:var(--ui)}
+.fa{--ui:"Microsoft YaHei UI","Microsoft YaHei",sans-serif;--num:Bahnschrift,"Segoe UI",sans-serif}
+.fb{--ui:"Pick Segoe","Segoe UI","Microsoft YaHei UI",sans-serif;--num:"Pick Segoe","Segoe UI",sans-serif}
+.fc{--ui:"DengXian","Microsoft YaHei UI",sans-serif;--num:Bahnschrift,"Segoe UI",sans-serif}
+.fd{--ui:"Pick Noto","Noto Sans SC","Microsoft YaHei UI",sans-serif;--num:"Pick Noto","Noto Sans SC",sans-serif}
+.fe{--ui:"Pick Inter","Pick Noto","Microsoft YaHei UI",sans-serif;--num:"Pick Inter",sans-serif}
+.ff{--ui:"Pick Inter","Microsoft YaHei UI",sans-serif;--num:"Pick Inter",sans-serif;--title:"Pick Smiley","Microsoft YaHei UI",sans-serif}
+.fg{--ui:"Pick Inter","Pick Noto","Microsoft YaHei UI",sans-serif;--num:"Pick Inter",sans-serif;--title:"Pick Smiley","Pick Noto",sans-serif}
+.fe .clock,.fe .big,.fe .cd,.ff .clock,.ff .big,.ff .cd,.fg .clock,.fg .big,.fg .cd{font-feature-settings:"tnum" 1,"cv11" 1}
+.ff .brand,.ff .bt,.fg .brand,.fg .bt{font-family:var(--title)!important;font-weight:400;letter-spacing:.02em}.ff .brand,.fg .brand{font-size:19px}.ff .bt,.fg .bt{font-size:20px}
+.ob,.ob *{font-family:var(--ui)}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.brand{font-size:17px;font-weight:800;letter-spacing:.03em;margin-right:auto}
+.clock{font-family:var(--num)!important;font-size:15px;font-variant-numeric:tabular-nums}
+.pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:999px;background:var(--ok-tint);color:var(--ok);font-size:12px;font-weight:700;box-shadow:inset 0 0 0 1px #b9dbc8}
+.pill i{width:7px;height:7px;border-radius:50%;background:currentColor}.pill small{font-weight:400;font-family:var(--num)!important}
+.card{position:relative;padding:10px 12px;border-radius:8px;background:#f6f9fc;box-shadow:inset 0 0 0 1px #a9c6df}
+.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:8px 0 0 8px;background:var(--blue)}
+.l1{display:flex;align-items:center;gap:8px}.l1 b{font-size:14px;font-weight:700}.rw{margin-left:auto;font-size:11px;color:var(--ink-2);font-family:var(--num)!important;padding:1px 6px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--line)}.rw b{font-size:12px}
+.l2{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:12px;color:var(--ink-2)}
+.tag{padding:0 5px;border-radius:4px;background:var(--blue-tint);color:var(--blue);font-size:11px}
+.cd{margin-left:auto;color:var(--warn);font-weight:700;font-family:var(--num)!important;font-variant-numeric:tabular-nums}
+.l3{display:grid;grid-template-columns:repeat(2,1fr);gap:2px 12px;margin-top:6px;padding:5px 8px;border-radius:6px;background:#eef2f6;font-size:12px;color:var(--ink-2)}
+.l3 span{font-family:var(--num)!important}.l3 span em{font-style:normal;font-family:var(--ui)!important;color:var(--ink-3);margin-right:4px}
+.board{margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--dots),var(--board);color:var(--on-board)}
+.bt{font-size:18px;font-weight:800}.bs{margin-top:2px;color:var(--on-board-2);font-size:12px}
+.big{display:flex;align-items:baseline;gap:6px;margin-top:8px;font-family:var(--num)!important;font-size:28px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--amber)}.big small{font-size:12px;color:var(--on-board-2);font-family:var(--ui)!important;font-weight:400}
+.btns{display:flex;gap:8px;margin-top:12px}
+.btn{height:32px;padding:0 14px;border:0;border-radius:8px;font-size:13px;font-weight:600}
+.solid{background:var(--ink);color:#fff}.line{background:#fff;box-shadow:inset 0 0 0 1px var(--line-2);color:var(--ink)}
+.cta{height:36px;padding:0 18px;border:0;border-radius:8px;background:var(--amber);color:#1a1405;font-size:14px;font-weight:700}
+.para{margin:10px 0 0;color:var(--ink-2);font-size:12px;line-height:1.65}
+.facts{margin-top:14px;padding:10px 12px;border-radius:8px;background:var(--paper-2);font-size:12px;color:var(--ink-2)}
+.facts b{color:var(--ink)}
+</style>
+</head>
+<body><div class="page">
+<h1>字体方案对比</h1>
+<p class="lead">同一段界面用六套字体各排一遍：顶栏、活动卡片、计划栏、按钮和一段说明文字。颜色、字号、粗细完全相同，只换字体。</p>
+<div class="grid">
+<section class="opt fa"><div class="oh"><b>A · 现状：微软雅黑 UI + Bahnschrift 数字</b><span>系统自带，0 体积</span></div><div class="ob">
+<div class="top"><span class="brand">校园活动预报名工具</span><span class="clock">14:20:05</span><span class="pill"><i></i>已登录 <small>14:20 校验</small></span></div>
+<div class="card"><div class="l1"><input type="checkbox" checked><b>人工智能与未来职业</b><span class="rw"><b>2</b> 分 · 工资 <b>20</b></span></div><div class="l2"><span class="tag">预报名</span>实践学习 · 报后可退 · 11-05 18:00 截止<span class="cd">9 分 55 秒</span></div><div class="l3"><span><em>举办</em>11-05 19:00–20:30</span><span><em>地点</em>图书馆报告厅</span><span><em>签到</em>18:40–19:00</span><span><em>签退</em>20:30–20:50</span></div></div>
+<div class="board"><div class="bt">已选 2 场</div><div class="bs">1 场立即报名，1 场预报名等开放</div><div class="big">00:09:55 <small>下一批开放 14:30:00</small></div></div>
+<div class="btns"><button class="btn solid">保存到本机</button><button class="btn line">检查登录</button><button class="cta">开始报名计划</button></div>
+<p class="para">账号密码只从这台电脑发给学校站点，不经过任何其他服务器。报名按北京时间执行，不会修改电脑时间。</p>
+</div></section>
+<section class="opt fb"><div class="oh"><b>B · 英文数字换 Segoe UI Variable</b><span>中文仍是微软雅黑 UI；系统自带，0 体积</span></div><div class="ob">
+<div class="top"><span class="brand">校园活动预报名工具</span><span class="clock">14:20:05</span><span class="pill"><i></i>已登录 <small>14:20 校验</small></span></div>
+<div class="card"><div class="l1"><input type="checkbox" checked><b>人工智能与未来职业</b><span class="rw"><b>2</b> 分 · 工资 <b>20</b></span></div><div class="l2"><span class="tag">预报名</span>实践学习 · 报后可退 · 11-05 18:00 截止<span class="cd">9 分 55 秒</span></div><div class="l3"><span><em>举办</em>11-05 19:00–20:30</span><span><em>地点</em>图书馆报告厅</span><span><em>签到</em>18:40–19:00</span><span><em>签退</em>20:30–20:50</span></div></div>
+<div class="board"><div class="bt">已选 2 场</div><div class="bs">1 场立即报名，1 场预报名等开放</div><div class="big">00:09:55 <small>下一批开放 14:30:00</small></div></div>
+<div class="btns"><button class="btn solid">保存到本机</button><button class="btn line">检查登录</button><button class="cta">开始报名计划</button></div>
+<p class="para">账号密码只从这台电脑发给学校站点，不经过任何其他服务器。报名按北京时间执行，不会修改电脑时间。</p>
+</div></section>
+<section class="opt fd"><div class="oh"><b>C · 思源黑体（中英数一套）</b><span>开源；要附带，约 3–5 MB</span></div><div class="ob">
+<div class="top"><span class="brand">校园活动预报名工具</span><span class="clock">14:20:05</span><span class="pill"><i></i>已登录 <small>14:20 校验</small></span></div>
+<div class="card"><div class="l1"><input type="checkbox" checked><b>人工智能与未来职业</b><span class="rw"><b>2</b> 分 · 工资 <b>20</b></span></div><div class="l2"><span class="tag">预报名</span>实践学习 · 报后可退 · 11-05 18:00 截止<span class="cd">9 分 55 秒</span></div><div class="l3"><span><em>举办</em>11-05 19:00–20:30</span><span><em>地点</em>图书馆报告厅</span><span><em>签到</em>18:40–19:00</span><span><em>签退</em>20:30–20:50</span></div></div>
+<div class="board"><div class="bt">已选 2 场</div><div class="bs">1 场立即报名，1 场预报名等开放</div><div class="big">00:09:55 <small>下一批开放 14:30:00</small></div></div>
+<div class="btns"><button class="btn solid">保存到本机</button><button class="btn line">检查登录</button><button class="cta">开始报名计划</button></div>
+<p class="para">账号密码只从这台电脑发给学校站点，不经过任何其他服务器。报名按北京时间执行，不会修改电脑时间。</p>
+</div></section>
+<section class="opt fe"><div class="oh"><b>D · 思源黑体 + Inter 管英文与数字</b><span>开源；约 3–5 MB + 0.35 MB</span></div><div class="ob">
+<div class="top"><span class="brand">校园活动预报名工具</span><span class="clock">14:20:05</span><span class="pill"><i></i>已登录 <small>14:20 校验</small></span></div>
+<div class="card"><div class="l1"><input type="checkbox" checked><b>人工智能与未来职业</b><span class="rw"><b>2</b> 分 · 工资 <b>20</b></span></div><div class="l2"><span class="tag">预报名</span>实践学习 · 报后可退 · 11-05 18:00 截止<span class="cd">9 分 55 秒</span></div><div class="l3"><span><em>举办</em>11-05 19:00–20:30</span><span><em>地点</em>图书馆报告厅</span><span><em>签到</em>18:40–19:00</span><span><em>签退</em>20:30–20:50</span></div></div>
+<div class="board"><div class="bt">已选 2 场</div><div class="bs">1 场立即报名，1 场预报名等开放</div><div class="big">00:09:55 <small>下一批开放 14:30:00</small></div></div>
+<div class="btns"><button class="btn solid">保存到本机</button><button class="btn line">检查登录</button><button class="cta">开始报名计划</button></div>
+<p class="para">账号密码只从这台电脑发给学校站点，不经过任何其他服务器。报名按北京时间执行，不会修改电脑时间。</p>
+</div></section>
+<section class="opt ff"><div class="oh"><b>E · 微软雅黑 UI + Inter，标题用得意黑</b><span>开源；0.35 MB + 得意黑 1.1 MB</span></div><div class="ob">
+<div class="top"><span class="brand">校园活动预报名工具</span><span class="clock">14:20:05</span><span class="pill"><i></i>已登录 <small>14:20 校验</small></span></div>
+<div class="card"><div class="l1"><input type="checkbox" checked><b>人工智能与未来职业</b><span class="rw"><b>2</b> 分 · 工资 <b>20</b></span></div><div class="l2"><span class="tag">预报名</span>实践学习 · 报后可退 · 11-05 18:00 截止<span class="cd">9 分 55 秒</span></div><div class="l3"><span><em>举办</em>11-05 19:00–20:30</span><span><em>地点</em>图书馆报告厅</span><span><em>签到</em>18:40–19:00</span><span><em>签退</em>20:30–20:50</span></div></div>
+<div class="board"><div class="bt">已选 2 场</div><div class="bs">1 场立即报名，1 场预报名等开放</div><div class="big">00:09:55 <small>下一批开放 14:30:00</small></div></div>
+<div class="btns"><button class="btn solid">保存到本机</button><button class="btn line">检查登录</button><button class="cta">开始报名计划</button></div>
+<p class="para">账号密码只从这台电脑发给学校站点，不经过任何其他服务器。报名按北京时间执行，不会修改电脑时间。</p>
+</div></section>
+<section class="opt fg"><div class="oh"><b>F · 思源黑体 + Inter，标题用得意黑</b><span>开源；约 5–7 MB</span></div><div class="ob">
+<div class="top"><span class="brand">校园活动预报名工具</span><span class="clock">14:20:05</span><span class="pill"><i></i>已登录 <small>14:20 校验</small></span></div>
+<div class="card"><div class="l1"><input type="checkbox" checked><b>人工智能与未来职业</b><span class="rw"><b>2</b> 分 · 工资 <b>20</b></span></div><div class="l2"><span class="tag">预报名</span>实践学习 · 报后可退 · 11-05 18:00 截止<span class="cd">9 分 55 秒</span></div><div class="l3"><span><em>举办</em>11-05 19:00–20:30</span><span><em>地点</em>图书馆报告厅</span><span><em>签到</em>18:40–19:00</span><span><em>签退</em>20:30–20:50</span></div></div>
+<div class="board"><div class="bt">已选 2 场</div><div class="bs">1 场立即报名，1 场预报名等开放</div><div class="big">00:09:55 <small>下一批开放 14:30:00</small></div></div>
+<div class="btns"><button class="btn solid">保存到本机</button><button class="btn line">检查登录</button><button class="cta">开始报名计划</button></div>
+<p class="para">账号密码只从这台电脑发给学校站点，不经过任何其他服务器。报名按北京时间执行，不会修改电脑时间。</p>
+</div></section>
+</div>
+<div class="facts"><b>说明：</b>A、B 不加体积。C、D、F 要把思源黑体打进安装包和更新包，只能放常用约 7000 字的子集，活动名里遇到生僻字会自动退回微软雅黑。Inter 是现在很多产品界面在用的英文与数字字体，数字等宽，倒计时跳动时不晃。得意黑是有个性的中文标题字，只用在品牌名和计划栏大标题这类少数地方。四款都是 SIL OFL 开源许可，可以随项目分发。点阵屏不受影响，它是自己画的点。截图是无头 Edge 的灰度抗锯齿，真实窗口里的微软雅黑会更清晰一些。</div>
+</div></body></html>

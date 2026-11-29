@@ -10,7 +10,7 @@
 |---|---|
 | [decisions/](decisions/) | **已敲定的产品决策**：为什么这样定、用户看到什么（篇数与索引见 [decisions/README.md](decisions/README.md)） |
 | [flows/](flows/) | **当前用户流程**：首次使用 → 选活动 → 混合计划运行 → 停止与结果（4 份流程） |
-| [specs/](specs/) | **交互规范**：组件、状态、文案、响应式行为（辅助入口见 [specs/assistance-panels.md](specs/assistance-panels.md)） |
+| [specs/](specs/) | **交互规范**：组件、状态、文案、响应式行为（辅助入口见 [specs/assistance-panels.md](specs/assistance-panels.md)，组件细节取值见 [specs/component-polish.md](specs/component-polish.md)） |
 | [proposals/](proposals/) | **新方案提案**：尚未实现、未进入实现计划的想法 |
 | [archive/](archive/) | **历史资产**：2026-10-22 旧原型与 1.1.0 界面截图说明的定位与边界 |
 | [archive/prototype-2026-10-22/](archive/prototype-2026-10-22/) | 2026-10-22 视觉原型（2026-11-03 起归档；原型状态截图 shots/ 未入库） |
@@ -100,8 +100,9 @@ implemented 另要求代码落地并有证据，proposed 一律放 [proposals/](
 
 ### 布局与视觉要点（仍有效的视觉事实）
 
-- 默认窗口 `local/app.py:310`「width=1120, height=800, min_size=(980, 700)」，网页视口约 1120×768；
-  顶栏 56 / 大屏 212（窄 190）/ 时刻表占剩余高度 / 运行记录收起 38。
+- 默认窗口 `local/app.py` 的 `_window_geometry`：「1280, 820, 720, 680」（默认 1280×820、最小 720×680，
+  1920×1080 在 100%/125% 缩放下贴半屏是 960 与 768 宽，落进中档）；2026-11-28 起时刻表与计划栏
+  改为竖线时间轴布局，见[决策 014](decisions/014-workbench-ui.md)与[决策 017](decisions/017-workbench-refresh.md)。
 - 大屏只在等开放转红前的最后阶段用红、成功用绿；琥珀色只属于「正在等的那一场」。
   色彩、字号（微软雅黑 UI + Bahnschrift 时刻数字）、8px 栅格等完整规范见
   [archive/prototype-2026-10-22/components.html](archive/prototype-2026-10-22/components.html)。

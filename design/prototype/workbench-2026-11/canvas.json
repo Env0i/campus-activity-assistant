@@ -686,7 +686,7 @@
       "y": 19872,
       "w": 1280,
       "h": 800,
-      "title": "更多筛选展开"
+      "title": "筛选：点开“开放时间”菜单"
     },
     "NoResult.dc.html": {
       "x": 1360,
@@ -1071,7 +1071,7 @@
       "y": 29380,
       "w": 1280,
       "h": 800,
-      "title": "时间轴筛选（含活动类型多选）"
+      "title": "筛选：活动类型多选菜单"
     },
     "TimelineCompact.dc.html": {
       "x": 2720,
@@ -1247,6 +1247,62 @@
       "w": 1280,
       "h": 800,
       "title": "横幅：设置内联反馈带关闭按钮"
+    },
+    "MediumFull.dc.html": {
+      "x": 0,
+      "y": 35220,
+      "w": 720,
+      "h": 800,
+      "title": "中等宽度 720：状态拉满，品牌名只留标志"
+    },
+    "MediumPop.dc.html": {
+      "x": 800,
+      "y": 35220,
+      "w": 768,
+      "h": 820,
+      "title": "中等宽度 768：登录详情卡"
+    },
+    "MediumClock.dc.html": {
+      "x": 1648,
+      "y": 35220,
+      "w": 768,
+      "h": 820,
+      "title": "中等宽度 768：北京时间详情卡"
+    },
+    "MediumLogin.dc.html": {
+      "x": 2496,
+      "y": 35220,
+      "w": 768,
+      "h": 820,
+      "title": "中等宽度 768：登录框"
+    },
+    "Polish.dc.html": {
+      "x": 0,
+      "y": 36160,
+      "w": 1280,
+      "h": 1480,
+      "title": "组件细节规范（精细化）"
+    },
+    "AutoJoin.dc.html": {
+      "x": 0,
+      "y": 37760,
+      "w": 1280,
+      "h": 820,
+      "title": "提案：按规则自动加入（设置、首次确认、通知与撤掉）"
+    },
+    "FilterBar.dc.html": {
+      "x": 2720,
+      "y": 19872,
+      "w": 1280,
+      "h": 800,
+      "title": "筛选：条件生效后的胶囊条"
+    },
+    "Fonts.dc.html": {
+      "x": 0,
+      "y": 38700,
+      "w": 1280,
+      "h": 1560,
+      "title": "字体方案对比（待选）"
     }
   },
   "order": [
@@ -1424,7 +1480,15 @@
     "TopTransitions.dc.html",
     "BannerNotice.dc.html",
     "BannerCollapse.dc.html",
-    "BannerInlineClose.dc.html"
+    "BannerInlineClose.dc.html",
+    "MediumFull.dc.html",
+    "MediumPop.dc.html",
+    "MediumClock.dc.html",
+    "MediumLogin.dc.html",
+    "Polish.dc.html",
+    "AutoJoin.dc.html",
+    "FilterBar.dc.html",
+    "Fonts.dc.html"
   ],
   "notes": {},
   "designSystems": []

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>按规则自动加入（提案原型）</title>
+<!-- 静态画板：提案 design/proposals/auto-join-rules.md 的原型，假数据。取值照 Polish 画板的档。 -->
+<style>
+:root{--hall:#e8ecef;--paper:#fff;--paper-2:#f4f6f8;--ink:#1a1f24;--ink-2:#4e5964;--ink-3:#616c76;--line:#dde3e8;--line-2:#c5cdd4;--blue:#1e5a8c;--blue-tint:#e3edf6;--board:#121513;--board-2:#1b201c;--board-line:#2c332e;--board-line-2:#4b544d;--on-board:#ecefea;--on-board-2:#a7afa9;--amber:#ffb020;--ok:#146c43;--ok-tint:#e1f3e9;--warn:#8f5600;--warn-tint:#fff0d4;--line-warn:#e9c98a;
+--font-ui:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;--font-num:Bahnschrift,"DIN Alternate","Segoe UI",var(--font-ui);--dots:radial-gradient(circle at 1.5px 1.5px,rgba(255,255,255,.045) 1px,transparent 1.4px) 0 0/6px 6px}
+*{box-sizing:border-box}
+body{margin:0;width:1280px;height:820px;background:var(--hall);color:var(--ink);font:13px/1.5 var(--font-ui);-webkit-font-smoothing:antialiased}
+.page{display:grid;grid-template-columns:520px 400px 280px;gap:24px;padding:24px 28px}
+.cap{margin:0 0 8px;color:var(--ink-3);font-size:11px;font-weight:600;letter-spacing:.04em}
+/* 设置抽屉片段 */
+.draw{border-radius:12px;overflow:hidden;background:var(--paper-2);box-shadow:0 24px 64px rgba(17,29,38,.16),0 0 0 1px var(--line)}
+.dh{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;background:var(--dots),var(--board);color:var(--on-board)}
+.dh h2{margin:0;padding-left:10px;border-left:3px solid var(--amber);font-size:18px}
+.jump{display:flex;gap:6px;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--paper)}
+.jump span{height:24px;padding:0 10px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line-2);font-size:12px;line-height:24px;color:var(--ink-2)}
+.jump span.on{background:var(--blue-tint);color:var(--blue);box-shadow:inset 0 0 0 1px rgba(30,90,140,.35);font-weight:700}
+.db{padding:14px 18px 18px}
+.gl{margin:0 0 8px;color:var(--ink-3);font-size:12px;font-weight:700}.gl small{margin-left:6px;font-weight:400}
+.card{border-radius:12px;background:var(--paper);box-shadow:0 1px 2px rgba(17,29,38,.06),0 0 0 1px var(--line)}
+.hd{display:flex;align-items:center;gap:12px;padding:14px 16px}
+.ic{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:8px;background:var(--paper-2);box-shadow:inset 0 0 0 1px var(--line)}
+.ic svg{width:18px;height:18px;fill:none;stroke:var(--ink-2);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tt{flex:1;min-width:0}.tt b{display:block;font-size:14px}.st{display:flex;align-items:center;gap:6px;color:var(--ok);font-size:12px}.st i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.sw{position:relative;flex:none;width:40px;height:22px;border-radius:999px;background:var(--ok)}.sw::after{content:"";position:absolute;right:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.sw.off{background:var(--line-2)}.sw.off::after{right:auto;left:3px}
+.sec{padding:12px 16px;border-top:1px solid var(--line)}
+.lab{margin:0 0 8px;color:var(--ink-3);font-size:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.tchip{height:26px;padding:0 10px;border-radius:999px;background:var(--paper);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink-2);font-size:12px;line-height:26px}
+.tchip.on{background:var(--blue-tint);color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue);font-weight:700}
+.opt{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:13px}
+.ck{display:grid;place-items:center;flex:none;width:16px;height:16px;border-radius:4px;background:var(--blue);color:#fff;font-size:11px;font-weight:700}
+.ck.lock{background:var(--line-2)}
+.opt em{margin-left:auto;color:var(--ink-3);font-size:11px;font-style:normal}
+.sel{margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 26px 0 10px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--line-2);font-size:12px;position:relative}
+.sel::after{content:"";position:absolute;right:10px;top:9px;width:5px;height:5px;border-right:1.5px solid var(--ink-2);border-bottom:1.5px solid var(--ink-2);transform:rotate(45deg)}
+.pre{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--ok)}.pre span::before{content:"✓ ";font-weight:700}
+.facts{margin:0;padding:10px 16px 12px;border-top:1px dashed var(--line);list-style:none;color:var(--ink-2);font-size:12px}
+.facts li{position:relative;padding-left:12px;margin:2px 0}.facts li::before{content:"";position:absolute;left:0;top:8px;width:4px;height:4px;border-radius:50%;background:var(--ink-3)}
+.miss{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--warn-tint);box-shadow:inset 0 0 0 1px var(--line-warn);color:var(--warn);font-size:12px}
+.miss b{color:#5e3a00}.miss .btn{margin-left:auto}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:30px;padding:0 12px;border:0;border-radius:8px;font:600 12px var(--font-ui);white-space:nowrap}
+.btn-line{background:var(--paper);box-shadow:inset 0 0 0 1px var(--line-2);color:var(--ink)}.btn-solid{background:var(--ink);color:#fff}
+/* 对话框 */
+.scrim{padding:26px 0;border-radius:12px;background:rgba(17,29,38,.38)}
+.dlg{width:372px;margin:0 auto;border-radius:14px;overflow:hidden;background:var(--paper);box-shadow:0 24px 64px rgba(17,29,38,.24)}
+.dlh{padding:16px 20px 14px;background:var(--dots),var(--board);color:var(--on-board)}
+.dlh h3{margin:0;padding-left:10px;border-left:3px solid var(--amber);font-size:18px}.dlh p{margin:4px 0 0;padding-left:13px;color:var(--on-board-2);font-size:12px}
+.dlb{padding:14px 20px 4px}.dlb ul{margin:0;padding:0;list-style:none}.dlb li{position:relative;padding:0 0 9px 18px;color:var(--ink-2);font-size:12.5px}
+.dlb li::before{content:"";position:absolute;left:2px;top:7px;width:6px;height:6px;border-radius:50%;background:var(--blue)}
+.dlb li b{color:var(--ink)}
+.dlf{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px 16px;border-top:1px solid var(--line)}
+/* 通知 + 计划栏 */
+.toast{border-radius:8px;background:#2b2b2b;color:#fff;box-shadow:0 12px 28px rgba(0,0,0,.28);padding:12px 14px}
+.toast .app{display:flex;align-items:center;gap:6px;color:#c8c8c8;font-size:11px}.toast .app i{width:12px;height:12px;border-radius:3px;background:var(--amber)}
+.toast b{display:block;margin:6px 0 2px;font-size:13px}.toast p{margin:0;color:#dedede;font-size:12px}
+.toast .acts{display:flex;gap:6px;margin-top:10px}.toast .acts span{flex:1;height:28px;border-radius:4px;background:#3d3d3d;text-align:center;line-height:28px;font-size:12px}
+.board{margin-top:18px;border-radius:12px;background:var(--dots),var(--board);color:var(--on-board);padding:14px}
+.bh{display:flex;justify-content:space-between;color:var(--on-board-2);font-size:11px;margin:0 0 6px}.bh b{color:var(--amber);font-family:var(--font-num);font-size:12px}
+.tk{display:flex;align-items:flex-start;gap:8px;padding:9px 10px;border-radius:8px;background:var(--board-2);box-shadow:inset 0 0 0 1px var(--board-line);margin-bottom:6px}
+.tk div{flex:1;min-width:0}.tk b{display:block;font-size:13px}.tk small{display:block;color:var(--on-board-2);font-size:11px}
+.rtag{display:inline-block;margin-top:4px;height:18px;padding:0 6px;border-radius:4px;background:rgba(255,176,32,.13);color:var(--amber);font-size:11px;font-weight:700;line-height:18px}
+.undo{flex:none;height:24px;padding:0 8px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--board-line-2);color:var(--on-board);font-size:11px;line-height:24px}
+.log{margin-top:14px;padding:8px 10px;border-radius:8px;background:var(--paper);box-shadow:0 0 0 1px var(--line);font:11px/1.6 Consolas,monospace;color:var(--ink-2)}
+.log i{display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:var(--ok)}
+.note{margin:10px 0 0;color:var(--ink-3);font-size:11px}
+.feishu{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--blue-tint);box-shadow:inset 0 0 0 1px rgba(30,90,140,.25);color:var(--blue);font-size:12px}.feishu .btn{margin-left:auto}
+</style>
+</head>
+<body><div class="page">
+
+<div>
+<p class="cap">① 设置 → 自动加入（已开启）</p>
+<div class="draw">
+<div class="dh"><h2>设置</h2><span style="color:var(--on-board-2)">×</span></div>
+<div class="jump"><span>高级功能</span><span class="on">自动加入</span><span>登录</span><span>程序</span></div>
+<div class="db">
+<p class="gl">自动加入<small>按你的规则，把新出现的活动加进报名计划</small></p>
+<div class="card">
+<div class="hd"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="4"/></svg></span><div class="tt"><b>按规则自动加入</b><span class="st"><i></i>已开启 · 今天自动加入了 1 场</span></div><span class="sw"></span></div>
+<div class="sec"><p class="lab">要哪些活动类型</p><div class="chips"><span class="tchip on">思想成长</span><span class="tchip on">实践学习</span><span class="tchip">就业创业</span><span class="tchip">宿舍文化</span><span class="tchip">其他</span></div></div>
+<div class="sec">
+<div class="opt"><span class="ck">✓</span>跳过“报后不可退”的活动</div>
+<div class="opt"><span class="ck lock">✓</span>跳过和已报名、计划里时间重叠的<em>必须开着</em></div>
+<div class="opt">每天最多自动加入<span class="sel">不限</span></div>
+<div class="opt">实践分至少<span class="sel">不限</span></div>
+</div>
+<div class="sec"><div class="pre"><span>已保存账号密码</span><span>验证码识别已启用</span><span>北京时间已校准</span></div></div>
+<ul class="facts">
+<li>离开放不到 10 分钟才发现的、已经开放的，只提醒你，不自动加。</li>
+<li>每加一场都会通知你，开放前随时能在计划栏或手机页撤掉。</li>
+<li>电脑和工具要一直开着、别让电脑睡眠，窗口最小化没关系。</li>
+</ul>
+</div>
+<div class="feishu"><span>建议先配好飞书提醒，人不在电脑前也能收到、来得及撤。</span><span class="btn btn-line">去配置</span></div>
+<div class="miss"><span><b>还差一步：</b>验证码识别还没启用。人不在时登录一失效，计划就白跑了。</span><span class="btn btn-line">去启用</span></div>
+<p class="note">蓝条只在没配飞书时出现，只是建议；黄条只在前提没满足时出现，这时开关不能打开（两条都是示意）。</p>
+</div>
+</div>
+</div>
+
+<div>
+<p class="cap">② 第一次打开开关时确认</p>
+<div class="scrim"><div class="dlg">
+<div class="dlh"><h3>打开自动加入？</h3><p>符合规则的新活动会自动报名</p></div>
+<div class="dlb"><ul>
+<li>列表里新出现<b>「思想成长」「实践学习」</b>类活动时，工具会把它加进报名计划，到点直接提交。</li>
+<li>每加一场都会通知你（电脑通知、飞书、手机页），<b>开放前随时能撤掉</b>。</li>
+<li>离开放不到 10 分钟才发现的、已经开放的，只提醒你，不自动报。</li>
+<li>现在列表里已有的活动不算新活动，不会被自动加。</li>
+<li>电脑和工具要一直开着、别睡眠才有效。</li>
+</ul></div>
+<div class="dlf"><span class="btn btn-line">先不打开</span><span class="btn btn-solid">打开自动加入</span></div>
+</div></div>
+</div>
+
+<div>
+<p class="cap">③ 自动加入以后</p>
+<div class="toast"><span class="app"><i></i>校园活动预报名工具</span><b>已按规则加入 1 场</b><p>「青年创新创业实训沙龙」11-08 14:00 开放。不想报就点撤掉。</p><div class="acts"><span>撤掉这场</span><span>查看计划</span></div></div>
+<div class="board">
+<div class="bh"><b>11-08 14:00:00</b><span>预报名 1 场</span></div>
+<div class="tk"><div><b>青年创新创业实训沙龙</b><small>举办 11-10 09:00–11:30</small><span class="rtag">规则加入 · 就业创业</span></div><span class="undo">撤掉这场</span></div>
+</div>
+<div class="log"><i></i>14:21:30 按规则加入「青年创新创业实训沙龙」（就业创业），11-08 14:00 开放</div>
+<p class="note">手机页的计划里也显示“规则加入”小标，并能撤掉；配了飞书机器人时同一条也发到飞书。</p>
+</div>
+
+</div></body></html>

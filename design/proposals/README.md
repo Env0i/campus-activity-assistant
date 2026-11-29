@@ -18,6 +18,7 @@
 |---|---|
 | [replayable-product-tour.md](replayable-product-tour.md) 可重播分步功能引导 | proposed（尚未实现） |
 | [auto-relogin-failure-notice.md](auto-relogin-failure-notice.md) 自动登录失败后怎么告知用户 | proposed（尚未实现） |
+| [auto-join-rules.md](auto-join-rules.md) 按规则自动加入报名计划（开放前可撤销） | proposed（已写入决策 019，待实现） |
 | [engineering-refactor.md](engineering-refactor.md) 代码工程化重构：状态机、单一规则与模块边界 | proposed（方向已定，1.2.2 发版后审计再定计划） |
 
 ## 生命周期

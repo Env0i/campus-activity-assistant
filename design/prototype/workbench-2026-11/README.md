@@ -1,4 +1,4 @@
-# 新工作台原型快照（2026-11-06，版本 33）
+# 新工作台原型快照（2026-11-28，版本 34）
 
 这是 [新工作台设计](../../../docs/superpowers/specs/2026-11-02-workbench-ui-redesign-design.md) 的原型源码快照（2026-11-02 已批准，待实现），给写代码的人对照状态规则和文案用。上一层目录是 2026-10-22 的旧原型，和这里无关。
 
@@ -14,6 +14,15 @@
 - 2026-11-15 设置抽屉「高级功能」组改成一项一行（图标、圆点加一句状态、一个主按钮、展开看详情），补组件检查中、检查超时、读不到、需要更新、坏了与重新安装失败，手机已断开、正在开启、正在停止，顶栏手机标识的转圈与慢闪；取消下载不再留话。新画板 13 张（AdvCheck 到 PhDownload），截图在 [design/evidence/2026-11-15/adv-visual/](../../evidence/2026-11-15/adv-visual/)。
 - 2026-11-24 界面翻新原型第一批（见[决策 017](../../decisions/017-workbench-refresh.md)）：① 桌面与手机活动列表改成竖线时间轴 + 固定四层卡片（`>=1040px` 第三层四格并排，中/窄档及手机页两行两格；「已报名」「已截止」排在时间轴下方）；② 第一层加活动类型标签，「更多筛选」加动态提取的活动类型多选（缺字段归「其他」）；③ 活动名旁加 `?` 按钮打开七字段详情浮层（点击不影响勾选，涵盖正常/长文/空/失败/窄屏）；④ 设置抽屉「登录」组改为「失效后自动登录 · 还差 N 步」步骤清单，「程序」组合成统一一张卡，设置内联反馈带关闭钮；⑤ 补齐 6 种列表加载/刷新形态、顶栏四类状态切换规则（180ms 淡入 / 1.5s 回退）和横幅「知道了 / 收起」规则；⑥ 按精简清单压短桌面与手机原型文案。本轮新增 26 张画板（`TimelineWide` 到 `BannerInlineClose`），截图在 [design/evidence/2026-11-24/ui-refresh/](../../evidence/2026-11-24/ui-refresh/)。
 - 2026-11-24 设置抽屉「程序」组新增「飞书提醒」一节（机器人地址、保存、发测试消息，说明写“建一个只有你自己的群”）：地址只存本机 config.json 的 feishu_webhook，报名结果和登录失效都发到这个群；画板仍是 Settings 一张，交互是本地演示，不发真请求。
+- 2026-11-28 C2 详情卡与窗口档位定稿（用户确认）：① 北京时间详情卡改成与登录、手机两张卡同一套深色头，时间用点阵显示，下面写日期；状态词、各行事实和按钮文字照代码（`state/clock.js`、`views/clock-pop.js`），不画代码没有的「电脑时钟」一行；失败三行只在有失败记录时出现，「上次退出」收进「时间来源」折叠，「不会修改电脑时间」并进说明句，去掉 ×。② 登录详情卡的按钮照代码叫“检查登录”，标签照代码写“登录状态”，说明句用“报名前还会再确认一次登录。”；三张卡的键值行改左对齐。③ 电脑窗口最小宽度从 1024 降到 720，让 1920×1080 屏贴半屏（100% 缩放 960 宽、125% 缩放 768 宽）时落进中档；窄档（<720）在电脑上到不了，`Narrow*` 画板只留作参考，不再打磨。④ 中档宽度不到 800 时顶栏品牌名只留标志，避免状态胶囊拉满时品牌名折行。新增中档画板 4 张（`MediumFull`、`MediumPop`、`MediumClock`、`MediumLogin`）。
+- 2026-11-28 C2 精细化（用户确认「照办，整体精细化」）：⑤ 计划栏的开始前提醒从底栏挪进主体、排在已选清单之后，合成一张分组卡（卡头“开始前提醒 / 只提醒，不拦你”，每条左侧色条、细线分隔），底栏只留一行可点的“有 N 条提醒，开始前先看一眼”，已选场次不再被挤掉（见 `PreWarn`）；⑥ 已选不到 3 场时清单末尾一个虚线空位“在左边继续勾选”；⑦ 已报名、已截止两组的行不再画灰色禁用勾选框，换成绿色对勾与灰色横杠记号（见 `TimelineWide` 滚到底）；⑧ 新增 `Polish` 画板：圆角五档、阴影三档、字号六档、按钮五种状态（含按下）、输入与下拉、分段与小标签、列表卡片状态、动效时长，代码样式按它收档。
+- 2026-11-28 筛选定稿为“胶囊条”（用户在 A、B 两版里选 B）：去掉“更多筛选”按钮和展开面板；搜索框下面常驻一行四个胶囊——开放时间（不限、今天、7 天内）、签到、签退、活动类型，点胶囊弹小菜单，单选的点一下即生效并收起，活动类型可多选、菜单底部有“清空”；生效的胶囊变蓝、直接写当前值并带 ×，行尾“全部清除”；排序不算筛选，挪到列表右上角“按开放时间 / 按活动名”一键切换。见 `Filters`（开放时间菜单）、`TimelineFilters`（类型多选菜单）、`FilterBar`（条件生效后）。
+- 2026-11-29 演示数据的活动类型换成学校现有的四类：思想成长、实践学习、就业创业、宿舍文化（用户提供）；缺类型的活动照旧显示“其他”。
+- 2026-11-29 用户真窗口验收发现：开放时刻带秒（演示数据如 11:24:59）时，代码在时间后面用小字接秒数，换成 Inter 后被时间轴圆点挡住。时间轴左栏由 4.25rem 调宽到 5rem（80px），按「时:分 + 小号秒」留足；原型自身不画秒数，只改列宽。
+- 2026-11-29 字体定为 E 套（用户选定）：正文微软雅黑 UI，英文与数字 Inter，品牌名与计划栏大标题得意黑；Main.dc.html 已换上，时间轴时间字收小一号、字距收紧，避免贴到圆点；手机页不换。
+- 2026-11-29 字体方案对比（已选 E）：`Fonts` 画板把同一段界面用六套字体各排一遍。候选的 Inter 与得意黑从官方 GitHub 发布页下载（SIL OFL 许可，许可证文本在 `fonts/` 目录），字体文件体积大、按本目录 `.gitignore` 只留在本机；思源黑体用本机已装的那份。
+- 2026-11-29 C2 审计后的原型修订：中档宽度不到 860 时顶栏不写“北京时间”字样（照代码现状，省出位置给状态胶囊）；生效胶囊里的条件名改用正蓝（原浅蓝对比度只有 3.61:1），已截止记号改用深一档的灰（原色对比度只有 1.87:1）。
+- 2026-11-28 提案原型（未进实现计划）：`AutoJoin` 画[design/proposals/auto-join-rules.md](../../proposals/auto-join-rules.md)的三块——设置里的“自动加入”组、第一次打开时的确认框、自动加入后的通知与计划栏“规则加入”小标和“撤掉这场”。提案转成决策前，这张画板不代表现有功能。
 - 2026-11-03 按[架构方案](../../../docs/superpowers/specs/2026-11-03-architecture-revision-design.md)回填：登录只显示上次校验时刻、计划等开放时原地重新登录、每场写明直接提交还是页面点击、名额已满单列、条款草案升到 r4。标志换成入场券（见 [design/brand/](../../brand/README.md)）。
 
 ## 在本机打开
@@ -168,7 +177,7 @@ python -m http.server 8790 --bind 127.0.0.1 --directory design/prototype/workben
 | CompAfter | 组件已装：位置与验证码识别未启用 | Main.dc.html | compafter | 1280×800 |
 | CompNoSize | 读不到发布页：大小以发布页为准 | Main.dc.html | compnosize | 1280×800 |
 | CredOcrOff | 登录恢复：验证码识别已装未启用 | Main.dc.html | credocroff | 1280×800 |
-| Filters | 更多筛选展开 | Main.dc.html | filters | 1280×800 |
+| Filters | 筛选：点开“开放时间”菜单 | Main.dc.html | filters | 1280×800 |
 | NoResult | 搜索没有结果 | Main.dc.html | noresult | 1280×800 |
 | Conflict | 时间重叠，保留原选择 | Main.dc.html | conflict | 1280×800 |
 | Policy | 修改尝试时长与次数 | Main.dc.html | policy | 1280×800 |
@@ -210,7 +219,7 @@ python -m http.server 8790 --bind 127.0.0.1 --directory design/prototype/workben
 | PhoneActPending | 手机页：举办时间待公布 | Phone.dc.html | actpending | 390×844 |
 | PhoneSignedActPending | 手机页：已报名活动缺举办时间 | Phone.dc.html | signedactpending | 390×844 |
 | TimelineWide | 时间轴活动列表（宽档） | Main.dc.html | tlwide | 1280×800 |
-| TimelineFilters | 时间轴筛选（含活动类型多选） | Main.dc.html | tlfilters | 1280×800 |
+| TimelineFilters | 筛选：活动类型多选菜单 | Main.dc.html | tlfilters | 1280×800 |
 | TimelineCompact | 时间轴活动列表（1040 宽边界） | Main.dc.html | tlwide | 1040×800 |
 | TimelineMed | 时间轴活动列表（中档） | Main.dc.html | tlwide | 900×800（medium） |
 | TimelineNarrow | 时间轴活动列表（窄档） | Main.dc.html | tlwide | 430×900（narrow） |
@@ -236,4 +245,12 @@ python -m http.server 8790 --bind 127.0.0.1 --directory design/prototype/workben
 | BannerNotice | 横幅：一次性提示（知道了） | Main.dc.html | bnotice | 1280×800 |
 | BannerCollapse | 横幅：持续告警收起留顶栏提示点 | Main.dc.html | bcollapse | 1280×800 |
 | BannerInlineClose | 横幅：设置内联反馈带关闭按钮 | Main.dc.html | binline | 1280×800 |
+| MediumFull | 中等宽度 720：状态拉满，品牌名只留标志 | Main.dc.html | medworst | 720×800（medium） |
+| MediumPop | 中等宽度 768：登录详情卡 | Main.dc.html | poplogin | 768×820（medium） |
+| MediumClock | 中等宽度 768：北京时间详情卡 | Main.dc.html | popclock | 768×820（medium） |
+| MediumLogin | 中等宽度 768：登录框 | Main.dc.html | login | 768×820（medium） |
+| FilterBar | 筛选：条件生效后的胶囊条 | Main.dc.html | fbar | 1280×800 |
+| AutoJoin | 提案：按规则自动加入（设置、首次确认、通知与撤掉） | AutoJoin.dc.html（静态页） | — | 1280×820 |
+| Fonts | 字体方案对比（待选） | Fonts.dc.html（静态页） | — | 1280×1560 |
+| Polish | 组件细节规范（精细化） | Polish.dc.html（静态页） | — | 1280×1480 |
 | ImplNotes | 实现备注 | ImplNotes.dc.html | — | 1280×2120 |
