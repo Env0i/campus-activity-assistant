@@ -35,8 +35,10 @@ function openStatusCard(kind, pinned) {
   if (S.statusCard && S.statusCard.kind !== kind) closeStatusCards(false);
   S.statusCard = { kind: kind, pinned: !!pinned };
   if (kind === "clock") {
-    /* 悬停打开不抢焦点；点击固定时才把焦点交给卡片（clock-pop 自己处理） */
+    /* 悬停打开不抢焦点；点击固定时才把焦点交给卡片（clock-pop 自己处理）。
+     * 时间卡每次重画都会重建页脚，提示要等重画完再写。 */
     if (!clockPopOpenNow()) toggleClockPop(!pinned);
+    paintStatusCardHint();
     return;
   }
   renderStatusCard(kind);
@@ -45,11 +47,13 @@ function openStatusCard(kind, pinned) {
   pop.hidden = false;
   $(spec.button).setAttribute("aria-expanded", "true");
   placeStatusCard(kind);
+  paintStatusCardHint();
 }
 
 function closeStatusCards(restoreFocus) {
   const current = S.statusCard;
   S.statusCard = null;
+  paintStatusCardHint();
   if (clockPopOpenNow()) closeClockPop(!!restoreFocus && !!current && current.kind === "clock");
   ["login", "phone"].forEach((kind) => {
     const spec = STATUS_CARDS[kind];
@@ -73,6 +77,27 @@ function placeStatusCard(kind) {
   pop.style.top = Math.round(rect.bottom + 8) + "px";
   pop.style.left = Math.round(Math.max(12,
     Math.min(window.innerWidth - pop.offsetWidth - 12, rect.right - pop.offsetWidth))) + "px";
+  paintCardCaret(pop, button);
+}
+
+/* 卡片顶边的小三角（样式 .pop-card::before 画）：对准触发按钮中心，横向夹在 [18, 卡宽−18]。
+ * 卡片自己是滚动容器，负坐标的绝对定位子元素会被裁掉，所以三角用 position:fixed 画、
+ * --caret-x/--caret-y 都是视口坐标：先在卡内夹好横向落点，再加上卡片左边写进去
+ * （fixed 元素的 left 按视口消费，写卡内坐标会整体左移一个卡片左边距）；
+ * 纵坐标 = 卡顶 − 6（方片转 45° 后中心正好压在卡顶边上，下半片藏在深色头后面）。
+ * 沙箱的 style 是普通对象，没有 setProperty，退回按名赋值；宽度不足 720 画不画由样式管。 */
+function paintCardCaret(pop, button) {
+  if (!pop.getBoundingClientRect || !button.getBoundingClientRect) return;
+  const b = button.getBoundingClientRect();
+  const p = pop.getBoundingClientRect();
+  const inCard = Math.max(18, Math.min(pop.offsetWidth - 18, (b.left + b.width / 2) - p.left));
+  const top = parseFloat(pop.style.top) || p.top;
+  const write = (name, value) => {
+    if (typeof pop.style.setProperty === "function") pop.style.setProperty(name, value);
+    else pop.style[name] = value;
+  };
+  write("--caret-x", Math.round(p.left + inCard) + "px");
+  write("--caret-y", Math.round(top - 6) + "px");
 }
 
 function renderStatusCard(kind) {
@@ -84,7 +109,18 @@ function renderStatusCard(kind) {
 function paintStatusCards() {
   const kind = statusCardOpen();
   if (kind === "login" || kind === "phone") renderStatusCard(kind);
+  paintStatusCardHint();
   paintPhoneBadge();
+}
+
+/* 页脚提示随开合方式换词：悬停打开提醒「点一下可以固定」，固定后提醒「Esc 关闭」。
+ * 三张卡同一来源（S.statusCard.pinned，时间卡也挂在它上面），收着时全部清空。 */
+function paintStatusCardHint() {
+  const text = S.statusCard ? (S.statusCard.pinned ? "Esc 关闭" : "点一下可以固定") : "";
+  ["#clock-pop-hint", "#login-pop-hint", "#phone-pop-hint"].forEach((sel) => {
+    const cell = $(sel);
+    if (cell) cell.textContent = text;
+  });
 }
 
 function cardRows(rows) {
@@ -129,6 +165,29 @@ function paintLoginCardActions(paused) {
   if (terms) terms.hidden = !paused;
 }
 
+/* 「失效以后」的账号事实：读与 features/plan/state-draft.js 的 autoLoginCredential 同一份快照
+ * （PhonePanel.state.advanced 优先，否则 S.advanced，取 credential）；那份模块不返回 staged，
+ * 这里就地读全 saved、staged、ocr_ready、paused，不改那份模块。 */
+function loginCredentialFacts() {
+  const adv = (typeof PhonePanel !== "undefined" && PhonePanel.state && PhonePanel.state.advanced)
+    || S.advanced || {};
+  const cred = adv.credential || {};
+  return { saved: !!cred.saved, staged: !!cred.staged, ocrReady: !!cred.ocr_ready, paused: !!cred.paused };
+}
+
+function loginAfterExpireText() {
+  const cred = loginCredentialFacts();
+  const hasAccount = (cred.saved || cred.staged) && !cred.paused;
+  if (!hasAccount) return "要重新登录";
+  return cred.ocrReady ? "电脑自动登录，计划不停" : "你输验证码就能重新登录";
+}
+
+/* 「手机重新登录」只在手机访问开着且有配对手机时讲：没人能去手机页点了，这行就是空话 */
+function phoneReloginReady() {
+  const state = phoneSnapshot();
+  return !!state.running && Number(state.paired_count || 0) > 0;
+}
+
 function renderLoginCard() {
   const view = S.login.view || { state: "none", text: "未登录", note: "" };
   const phaseLook = LOGIN_CARD_PHASES[view.phase];
@@ -152,11 +211,17 @@ function renderLoginCard() {
   $("#login-pop-sub").textContent = at
     ? "上次校验 " + at + (S.login.lastCheckState === "valid" ? "，学校确认有效" : "")
     : "还没有向学校校验过";
-  $("#login-pop-rows").innerHTML = cardRows([
+  const rows = [
     ["预计有效", loginEstimateText()],
     ["别处登录", "可能让这里失效，比如手机上的学校页面；以实际登录状态为准"],
-  ]);
-  $("#login-pop-note").textContent = view.note || "";
+  ];
+  if (view.state === "ok") rows.push(["失效以后", loginAfterExpireText()]);
+  if (view.state === "ok" && phoneReloginReady()) {
+    rows.push(["手机重新登录", "可以，在手机页点重新登录"]);
+  }
+  $("#login-pop-rows").innerHTML = cardRows(rows);
+  /* 有效态的说明换成下一步会发生什么；旧说明只复述「预计有效」那一行 */
+  $("#login-pop-note").textContent = view.state === "ok" ? "报名前还会再确认一次登录。" : (view.note || "");
 }
 
 /* 手机访问的快照挂在 features 里，由 legacy-globals 挂回 window 给普通脚本用；
@@ -296,6 +361,7 @@ function wireStatusCards() {
       }
       if (S.statusCard && S.statusCard.kind === kind) {
         S.statusCard.pinned = true;   /* 悬停打开后再点：就地固定，不闪一下 */
+        paintStatusCardHint();
         return;
       }
       openStatusCard(kind, true);

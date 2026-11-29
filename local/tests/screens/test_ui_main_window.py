@@ -18,6 +18,7 @@ from __future__ import annotations
 @author Author
 """
 
+import hashlib
 import sys
 import unittest
 from pathlib import Path
@@ -70,79 +71,95 @@ class HeaderMarkupTests(unittest.TestCase):
 
 
 class MoreFiltersMarkupTests(unittest.TestCase):
-    """LS06：筛选行 = 搜索 + 三段 + 「更多筛选」；四个下拉在展开面板里。"""
+    """筛选 = 搜索行下面常驻胶囊条（原型 FilterBar 画板）；四个胶囊各带小菜单；排序在计数行右侧。"""
 
     def test_selects_live_in_the_collapsible_panel(self):
         html = read("index.html")
+        self.assertNotIn("btn-more", html, "「更多筛选」按钮已删")
+        self.assertNotIn("more-filters", html, "折叠面板已删")
         filters_start = html.index('<div class="filters"')
-        more_start = html.index('id="more-filters"')
-        row = html[filters_start:more_start]
-        panel = html[more_start:html.index("</div>", more_start)]
-        self.assertIn('id="q"', row)
-        self.assertIn('id="chips"', row)
-        self.assertIn('id="btn-more"', row)
-        self.assertIn('aria-expanded="false"', row)
-        self.assertIn('aria-controls="more-filters"', row)
-        for key in ("time", "sort", "checkin", "checkout"):
-            self.assertNotIn('id="%s"' % key, row, "%s 下拉不再常驻筛选行" % key)
-            self.assertIn('id="%s"' % key, panel, "%s 下拉进了面板" % key)
-        self.assertIn("hidden", html[more_start - 40:more_start + 60], "面板默认收起")
+        bar_start = html.index('id="filter-bar"')
+        self.assertLess(filters_start, bar_start, "胶囊条常驻在筛选行之后")
+        menu_ids = {"time": "time", "checkin": "checkin", "checkout": "checkout", "types": "more-types"}
+        for key in ("time", "checkin", "checkout", "types"):
+            capsule = html[html.index('id="fc-%s"' % key):]
+            tag = capsule[:capsule.index(">")]
+            self.assertIn('aria-haspopup="menu"', tag, "%s 胶囊带菜单语义" % key)
+            self.assertIn('aria-expanded="false"', tag, "%s 胶囊默认收起" % key)
+            at = html.index('id="%s"' % menu_ids[key])
+            menu_tag = html[html.rindex("<", 0, at):html.index(">", at)]
+            self.assertIn("hidden", menu_tag, "%s 菜单容器默认隐藏" % key)
+        self.assertIn('id="fc-time-value"', html[bar_start:html.index('id="fbar-clear"')])
+        meta_start = html.index('class="meta"')
+        sort_at = html.index('id="sort"', meta_start)
+        self.assertGreater(sort_at, html.index('id="fresh"', meta_start), "排序按钮在计数与新鲜度后面")
+        self.assertLess(sort_at, html.index("</div>", meta_start), "排序按钮在筛选行内的计数段里")
         css = read("styles.css")
-        for selector in (".fbtn", ".more", ".fsel", '.banner[data-tone="note"]'):
+        for selector in (".fbar", ".fc", ".fmenu", '.banner[data-tone="note"]'):
             self.assertIn(selector, css)
+
+    def test_fmenu_hidden_gate_beats_the_flex_display(self):
+        """.fmenu 用 display:flex 布局，类选择器会盖过 UA 对 hidden 的隐藏；
+        四个菜单容器（time/checkin/checkout/more-types）共用一条 [hidden] 门禁兜住收起态。"""
+        css = read("styles.css")
+        self.assertIn(".fmenu[hidden]", css, "缺少 .fmenu[hidden] 门禁时收着的菜单会常显")
 
 
 class MoreFiltersBehaviorTests(unittest.TestCase):
-    """折叠按钮的计数、展开与收起、偏好记忆、清除筛选归零。"""
+    """胶囊值与生效态、全部清除、类型值拼法、单开一个菜单；排序不是筛选。"""
+
+    def test_filter_row_keeps_search_and_status_chips(self):
+        """搜索框、状态胶囊与筛选胶囊条仍在同一个筛选区里。"""
+        html = read("index.html")
+        start = html.index('id="timetable"')
+        end = html.index('id="rows"', start)
+        block = html[start:end]
+        for needed in ('id="q"', 'id="chips"', 'id="filter-bar"'):
+            self.assertIn(needed, block, "筛选区缺少 %s" % needed)
 
     def test_count_open_and_clear(self):
         out = run_js(SETUP + r"""
-const snap = () => ({
-  label: $("#more-label").textContent,
-  on: $("#btn-more").classList.contains("on"),
-  expanded: $("#btn-more").getAttribute("aria-expanded"),
-  hidden: $("#more-filters").hidden,
-});
+const cap = (id) => ({ on: $("#fc-" + id).classList.contains("on"), value: $("#fc-" + id + "-value").textContent,
+  xHidden: $("#fc-" + id + "-x").hidden });
+const snap = () => ({ time: cap("time"), checkin: cap("checkin"), checkout: cap("checkout"), types: cap("types"),
+  clearHidden: $("#fbar-clear").hidden, sort: $("#sort-label").textContent });
 load([mk("a1", "活动甲")]);
 const s0 = snap();
+/* 排序不算筛选：改排序不点亮任何胶囊，只换排序按钮的文字 */
 setFilter("sort", "name");
 const s1 = snap();
 setFilter("checkin", "yes");
 setFilter("time", "today");
 const s3 = snap();
-/* 搜索词和状态胶囊常驻筛选行，不算进「更多筛选」的计数 */
 setFilter("q", "甲");
 setFilter("status", "free");
 const sQ = snap();
-/* 值改回默认，计数跟着少 */
 setFilter("time", "all");
 const s2 = snap();
-setFilterOpen(true);
-const sOpen = snap();
-const savedOpen = S.savePending.filter_open;
-setFilterOpen(false);
-const sClosed = snap();
-const savedClosed = S.savePending.filter_open;
-setFilterOpen(true);
 clearFilters();
 const sClear = snap();
-out.push({ s0, s1, s3, sQ, s2, sOpen, savedOpen, sClosed, savedClosed, sClear,
+out.push({ s0, s1, s3, sQ, s2, sClear,
   filter: Object.assign({}, S.filter), savedFilter: S.savePending.filter });
 """)[0]
-        self.assertEqual(out["s0"], {"label": "更多筛选", "on": False, "expanded": "false", "hidden": True})
-        self.assertEqual(out["s1"]["label"], "更多筛选（1）")
-        self.assertTrue(out["s1"]["on"], "有非默认项时按钮加 on 样式")
-        self.assertEqual(out["s3"]["label"], "更多筛选（3）")
-        self.assertEqual(out["sQ"]["label"], "更多筛选（3）", "搜索词与状态胶囊不计数")
-        self.assertEqual(out["s2"]["label"], "更多筛选（2）")
-        self.assertEqual(out["sOpen"]["expanded"], "true", "aria-expanded 跟展开状态")
-        self.assertFalse(out["sOpen"]["hidden"])
-        self.assertIs(out["savedOpen"], True, "展开状态记进偏好 filter_open")
-        self.assertEqual(out["sClosed"]["expanded"], "false")
-        self.assertTrue(out["sClosed"]["hidden"])
-        self.assertIs(out["savedClosed"], False)
-        self.assertEqual(out["sClear"]["label"], "更多筛选", "清除筛选后计数归零")
-        self.assertEqual(out["sClear"]["expanded"], "true", "清除筛选不动展开状态")
+        for cap_id in ("time", "checkin", "checkout", "types"):
+            self.assertFalse(out["s0"][cap_id]["on"], "初始 %s 胶囊不生效" % cap_id)
+            self.assertTrue(out["s0"][cap_id]["xHidden"], "初始 %s 没有 ×" % cap_id)
+        self.assertTrue(out["s0"]["clearHidden"], "没有条件时没有「全部清除」")
+        self.assertEqual(out["s1"]["sort"], "按活动名")
+        self.assertFalse(out["s1"]["time"]["on"], "排序不点亮胶囊")
+        self.assertTrue(out["s1"]["clearHidden"], "排序不算筛选条件，没有「全部清除」")
+        self.assertTrue(out["s3"]["checkin"]["on"])
+        self.assertEqual(out["s3"]["checkin"]["value"], "需要")
+        self.assertTrue(out["s3"]["time"]["on"])
+        self.assertEqual(out["s3"]["time"]["value"], "今天")
+        self.assertFalse(out["s3"]["clearHidden"], "有条件时出现「全部清除」")
+        self.assertEqual(out["sQ"], out["s3"],
+                         "搜索词与状态分段不影响胶囊条（完整快照一致）")
+        self.assertEqual(out["s2"]["time"]["value"], "不限")
+        self.assertFalse(out["s2"]["time"]["on"])
+        self.assertEqual(out["sClear"]["time"]["value"], "不限")
+        self.assertEqual(out["sClear"]["sort"], "按开放时间", "清除筛选把排序也归零")
+        self.assertTrue(out["sClear"]["clearHidden"], "清除筛选后没有「全部清除」")
         self.assertEqual(out["filter"], {"q": "", "status": "all", "time": "all", "sort": "open",
                                          "checkin": "all", "checkout": "all", "types": []})
         self.assertEqual(out["savedFilter"]["sort"], "open")
@@ -164,10 +181,10 @@ const opts = availableTypes(S.items);
 const emptyPick = filtered().map((x) => x.id);
 setFilter("types", toggleTypeValue(S.filter.types, "其他"));
 const onlyOther = filtered().map((x) => x.id);
-const cntOne = $("#more-label").textContent;
+const cntOne = $("#fc-types-value").textContent;
 setFilter("types", toggleTypeValue(S.filter.types, "讲座"));
 const twoPick = filtered().map((x) => x.id);
-const cntTwo = $("#more-label").textContent;
+const cntTwo = $("#fc-types-value").textContent;
 clearFilters();
 document.createElement = origCreate;
 const chipLabels = $("#more-types")._children
@@ -179,9 +196,9 @@ out.push({ opts, emptyPick, onlyOther, cntOne, twoPick, cntTwo, cleared: S.filte
         self.assertEqual(out["opts"], ["讲座", "实践", "其他"], "按名称排序且其他置尾")
         self.assertEqual(sorted(out["emptyPick"]), ["a1", "a2", "a3", "a4"])
         self.assertEqual(sorted(out["onlyOther"]), ["a3", "a4"])
-        self.assertEqual(out["cntOne"], "更多筛选（1）")
+        self.assertEqual(out["cntOne"], "其他", "选 1 类时类型胶囊写类型名")
         self.assertEqual(sorted(out["twoPick"]), ["a1", "a3", "a4"])
-        self.assertEqual(out["cntTwo"], "更多筛选（1）")
+        self.assertEqual(out["cntTwo"], "其他 等 2 类", "选多类时写「第一个 等 N 类」")
         self.assertEqual(out["cleared"], [])
         self.assertEqual(sorted(out["afterClear"]), ["a1", "a2", "a3", "a4"])
         self.assertEqual(out["chipLabels"], ["讲座", "实践", "其他"])
@@ -289,26 +306,177 @@ out.push({ emptyView, missView, refreshes, retryDisabled, clamp, expanded,
 
     def test_open_state_and_count_come_back_from_prefs(self):
         out = run_js(SETUP + r"""
+/* 旧偏好里的 filter_open 是折叠面板的键：面板没了，读到要忽略且不报错 */
 applyPrefs({ filter_open: true, filter: { sort: "name", checkout: "no" } });
 render();
-const open = { label: $("#more-label").textContent, hidden: $("#more-filters").hidden };
+const cap = (id) => ({ on: $("#fc-" + id).classList.contains("on"), value: $("#fc-" + id + "-value").textContent });
+const open = { checkout: cap("checkout"), types: cap("types"),
+  sort: $("#sort-label").textContent, clearHidden: $("#fbar-clear").hidden };
 applyPrefs({ filter: {} });
 render();
-out.push({ open, closed: { label: $("#more-label").textContent, hidden: $("#more-filters").hidden } });
+out.push({ open, closed: { checkout: cap("checkout"), sort: $("#sort-label").textContent,
+  clearHidden: $("#fbar-clear").hidden } });
 """)[0]
-        self.assertEqual(out["open"], {"label": "更多筛选（2）", "hidden": False})
-        self.assertEqual(out["closed"], {"label": "更多筛选", "hidden": True})
+        self.assertTrue(out["open"]["checkout"]["on"], "偏好里的签退条件点亮胶囊")
+        self.assertEqual(out["open"]["checkout"]["value"], "无需")
+        self.assertFalse(out["open"]["types"]["on"])
+        self.assertEqual(out["open"]["sort"], "按活动名")
+        self.assertFalse(out["open"]["clearHidden"], "有生效条件时出现「全部清除」")
+        self.assertEqual(out["closed"]["checkout"]["value"], "全部")
+        self.assertFalse(out["closed"]["checkout"]["on"])
+        self.assertEqual(out["closed"]["sort"], "按开放时间")
+        self.assertTrue(out["closed"]["clearHidden"])
 
     def test_button_click_toggles_through_the_listener(self):
         out = run_js(SETUP + r"""
-const fire = () => $("#btn-more").listeners.click.forEach((fn) => fn({ target: $("#btn-more"), preventDefault() {} }));
-fire();
-const first = $("#more-filters").hidden;
-fire();
-out.push({ first, second: $("#more-filters").hidden });
+const fire = (sel, target) => $(sel).listeners.click.forEach((fn) => fn({ target: target || $(sel), preventDefault() {} }));
+fire("#fc-time");
+const opened = { hidden: $("#time").hidden, expanded: $("#fc-time").getAttribute("aria-expanded") };
+fire("#fc-time");
+const closed = { hidden: $("#time").hidden, expanded: $("#fc-time").getAttribute("aria-expanded") };
+fire("#fc-time");
+const today = { dataset: { value: "today" }, closest(sel) { return sel === "[data-value]" ? today : null; } };
+fire("#time", today);
+const picked = { time: S.filter.time, hidden: $("#time").hidden, saved: S.savePending.filter.time };
+fire("#fc-time");
+/* 真实键盘事件自带 stopPropagation（捕获层拦下 Esc 的冒泡链）；合成事件补上同一个方法 */
+__dispatchKey({ key: "Escape", stopPropagation() {} });
+out.push({ opened, closed, picked, escaped: { hidden: $("#time").hidden, expanded: $("#fc-time").getAttribute("aria-expanded"),
+  focusBack: focused.indexOf("#fc-time") >= 0 } });
 """)[0]
-        self.assertFalse(out["first"])
-        self.assertTrue(out["second"])
+        self.assertEqual(out["opened"], {"hidden": False, "expanded": "true"})
+        self.assertEqual(out["closed"], {"hidden": True, "expanded": "false"})
+        self.assertEqual(out["picked"]["time"], "today", "点「今天」选项即生效")
+        self.assertTrue(out["picked"]["hidden"], "单选选完菜单收起")
+        self.assertEqual(out["picked"]["saved"], "today", "选择写进偏好 filter")
+        self.assertEqual(out["escaped"]["hidden"], True, "Esc 收起菜单")
+        self.assertEqual(out["escaped"]["expanded"], "false")
+        self.assertTrue(out["escaped"]["focusBack"], "Esc 后焦点回到胶囊")
+
+    def test_capsule_x_resets_only_its_own_condition(self):
+        out = run_js(SETUP + r"""
+load([mk("a1", "活动甲")]);
+setFilter("time", "today");
+setFilter("checkin", "yes");
+setFilter("checkout", "no");
+setFilter("types", ["其他"]);
+$("#fc-time-x").listeners.click.forEach((fn) => fn({ target: $("#fc-time-x"), preventDefault() {} }));
+out.push({ time: S.filter.time, checkin: S.filter.checkin, checkout: S.filter.checkout, types: S.filter.types.slice(),
+  timeValue: $("#fc-time-value").textContent, timeOn: $("#fc-time").classList.contains("on"),
+  xHidden: $("#fc-time-x").hidden, clearHidden: $("#fbar-clear").hidden,
+  savedKeys: Object.keys(S.savePending) });
+""")[0]
+        self.assertEqual(out["time"], "all", "× 只把开放时间恢复默认")
+        self.assertEqual(out["timeValue"], "不限")
+        self.assertFalse(out["timeOn"])
+        self.assertTrue(out["xHidden"], "回到默认后 × 收起")
+        self.assertEqual(out["checkin"], "yes", "签到不受别胶囊 × 影响")
+        self.assertEqual(out["checkout"], "no")
+        self.assertEqual(out["types"], ["其他"])
+        self.assertFalse(out["clearHidden"], "还有别的条件，「全部清除」留着")
+        self.assertEqual(out["savedKeys"], ["filter"], "恢复默认照旧写 filter 偏好")
+
+    def test_clear_all_resets_the_four_and_keeps_search_status_sort(self):
+        out = run_js(SETUP + r"""
+load([mk("a1", "活动甲")]);
+setFilter("q", "甲");
+setFilter("status", "free");
+setFilter("sort", "name");
+setFilter("time", "today");
+setFilter("types", ["其他"]);
+$("#fbar-clear").listeners.click.forEach((fn) => fn({ target: $("#fbar-clear"), preventDefault() {} }));
+out.push({ q: S.filter.q, status: S.filter.status, sort: S.filter.sort,
+  time: S.filter.time, checkin: S.filter.checkin, checkout: S.filter.checkout, types: S.filter.types.slice(),
+  sortLabel: $("#sort-label").textContent,
+  clearHidden: $("#fbar-clear").hidden, savedKeys: Object.keys(S.savePending) });
+""")[0]
+        self.assertEqual(out["time"], "all")
+        self.assertEqual(out["checkin"], "all")
+        self.assertEqual(out["checkout"], "all")
+        self.assertEqual(out["types"], [])
+        self.assertEqual(out["q"], "甲", "搜索词不是筛选条件，不动")
+        self.assertEqual(out["status"], "free", "状态分段不动")
+        self.assertEqual(out["sort"], "name", "排序不是筛选，不动")
+        self.assertEqual(out["sortLabel"], "按活动名")
+        self.assertTrue(out["clearHidden"], "四个条件都默认后「全部清除」收起")
+        self.assertEqual(out["savedKeys"], ["filter"])
+
+    def test_types_capsule_value_first_type_and_count(self):
+        out = run_js(SETUP + r"""
+load([mk("a1", "甲活动", { type: "讲座" }), mk("a2", "乙活动", { type: "实践" })]);
+setFilter("types", ["实践", "讲座"]);
+const two = $("#fc-types-value").textContent;
+setFilter("types", ["讲座"]);
+const one = $("#fc-types-value").textContent;
+setFilter("types", []);
+const none = { value: $("#fc-types-value").textContent, on: $("#fc-types").classList.contains("on") };
+out.push({ two, one, none });
+""")[0]
+        self.assertEqual(out["two"], "实践 等 2 类", "选多类写「第一个 等 N 类」")
+        self.assertEqual(out["one"], "讲座", "选 1 类写类型名")
+        self.assertEqual(out["none"]["value"], "不限")
+        self.assertFalse(out["none"]["on"])
+
+    def test_only_one_menu_is_open_at_a_time(self):
+        out = run_js(SETUP + r"""
+load([mk("a1", "活动甲")]);
+/* 桩元素按需造、不解析标记：先照 index.html 的默认属性摆好，再点胶囊 */
+["#time", "#checkin", "#checkout", "#more-types"].forEach((sel) => { $(sel).hidden = true; });
+["#fc-time", "#fc-checkin", "#fc-checkout", "#fc-types"].forEach((sel) => {
+  $(sel).setAttribute("aria-expanded", "false");
+});
+const fire = (sel) => $(sel).listeners.click.forEach((fn) => fn({ target: $(sel), preventDefault() {} }));
+const snap = (key) => ({ hidden: $("#" + key).hidden,
+  expanded: $("#fc-" + key).getAttribute("aria-expanded") });
+fire("#fc-time");
+const first = { time: snap("time"), checkin: snap("checkin") };
+fire("#fc-checkin");
+const second = { time: snap("time"), checkin: snap("checkin") };
+fire("#fc-time");
+const third = { time: snap("time"), checkin: snap("checkin") };
+fire("#fc-time");
+const fourth = { time: snap("time"), checkin: snap("checkin") };
+out.push({ first, second, third, fourth });
+""")[0]
+        self.assertEqual(out["first"]["time"], {"hidden": False, "expanded": "true"})
+        self.assertEqual(out["first"]["checkin"], {"hidden": True, "expanded": "false"})
+        self.assertEqual(out["second"]["time"], {"hidden": True, "expanded": "false"}, "换胶囊时旧菜单收起")
+        self.assertEqual(out["second"]["checkin"], {"hidden": False, "expanded": "true"})
+        self.assertEqual(out["third"]["time"], {"hidden": False, "expanded": "true"})
+        self.assertEqual(out["third"]["checkin"], {"hidden": True, "expanded": "false"})
+        self.assertEqual(out["fourth"]["time"], {"hidden": True, "expanded": "false"}, "再点同一胶囊收起")
+
+    def test_repaint_never_flips_menu_visibility_types_menu_included(self):
+        """菜单显隐只归胶囊点击的开合记账：列表里有类型时，加载与重画都不得把收着的菜单翻开。
+
+        旧缺陷：paintTypesMenu 只要列表里有类型就把 #more-types 的 hidden 翻成 false，
+        页面一加载活动类型菜单就悬在胶囊条下，之后每次重画都会再弹出来。"""
+        out = run_js(SETUP + r"""
+/* 菜单选项经 createElement 造：沙箱按标签缓存桩，先换成逐个新造再重画 */
+const origCreate = document.createElement;
+document.createElement = (tag) => ({
+  tagName: String(tag).toUpperCase(), className: "", type: "", dataset: {}, textContent: "",
+  _attrs: {}, setAttribute(k, v) { this._attrs[k] = v; }, getAttribute(k) { return this._attrs[k]; },
+});
+/* 桩元素按需造、不解析标记：先照 index.html 的默认属性摆好四个菜单容器 */
+["#time", "#checkin", "#checkout", "#more-types"].forEach((sel) => { $(sel).hidden = true; });
+load([mk("a1", "演讲活动", { type: "讲座" }), mk("a2", "实验活动", { type: "实践" })]);
+const afterLoad = ["#time", "#checkin", "#checkout", "#more-types"].map((sel) => $(sel).hidden);
+/* 勾类型、换排序各触发一次整页重画，都不得碰菜单的 hidden */
+setFilter("types", toggleTypeValue(S.filter.types, "讲座"));
+setFilter("sort", "name");
+const afterRepaint = ["#time", "#checkin", "#checkout", "#more-types"].map((sel) => $(sel).hidden);
+/* 点类型胶囊才开：类型菜单翻开、其余三个仍收着，选项照常画进去 */
+$("#fc-types").listeners.click.forEach((fn) => fn({ target: $("#fc-types"), preventDefault() {} }));
+const afterClick = ["#time", "#checkin", "#checkout", "#more-types"].map((sel) => $(sel).hidden);
+document.createElement = origCreate;
+const options = $("#more-types")._children.filter((c) => c.dataset && c.dataset.type).map((c) => c.textContent);
+out.push({ afterLoad, afterRepaint, afterClick, options });
+""")[0]
+        self.assertEqual(out["afterLoad"], [True, True, True, True], "加载后四个菜单都收着")
+        self.assertEqual(out["afterRepaint"], [True, True, True, True], "重画不翻开任何菜单")
+        self.assertEqual(out["afterClick"], [True, True, True, False], "点胶囊只开类型菜单")
+        self.assertEqual(out["options"], ["讲座", "实践"], "点开后类型选项照常在菜单里")
 
 
 class GroupOrderAndEmptyStateTests(unittest.TestCase):
@@ -531,8 +699,9 @@ out.push({ html, named, none, unknownWindow, rows });
         self.assertEqual(out["none"], "电脑刚才睡眠了约 23 分钟。期间没有场次到开放时间。知道了")
         self.assertIn("要是睡过了开放时间", out["unknownWindow"])
         self.assertNotIn("期间没有场次", out["unknownWindow"])
-        # 横幅点名的和时刻表行上标「错过了」的是同一批（同一条 missedBySleep 判据）
-        self.assertIn("state-missed", out["rows"]["m1"])
+        # 横幅点名的和时刻表行红字（note-m）讲的是同一批（同一条 missedBySleep 判据）；
+        # 行上不再画「错过了」小标签，这件事由第四层红字说
+        self.assertNotIn("state-missed", out["rows"]["m1"])
         self.assertNotIn("state-missed", out["rows"]["ok"])
         self.assertNotIn("state-missed", out["rows"]["out"])
 
@@ -827,14 +996,16 @@ const rowTag = (id) => /state-missed/.test(rowHtml(findItem(id)));
 out.push({ counts, cells, statsHtml, total, tasks: S.plan.tasks.size,
            rowMissed: { m1: rowTag("m1"), m2: rowTag("m2"), ok: rowTag("ok"), out: rowTag("out"), fl: rowTag("fl") } });
 """)[0]
+        self.assertTrue(out["statsHtml"], "结果统计必须先画出来")
         self.assertEqual(out["counts"], {"ok": 1, "full": 1, "bad": 1, "missed": 2, "pending": 0, "canceled": 0})
         self.assertEqual(out["total"], out["tasks"], "每一场只落进一类，合计等于场数")
         # 原型顺序：已报名 / 名额已满 / 报名未成功 / 错过了 / 待核对 / 已取消
         self.assertEqual(out["cells"], "1已报名|1名额已满|1报名未成功|2错过了|")
         self.assertIn('<div data-tone="bad"><strong>2</strong><span>错过了</span></div>', out["statsHtml"],
                       "错过了是红色（原型 tone bad）")
-        # 时刻表行级与结果页是同一批：m1、m2 在睡眠窗口里没提交；睡眠之前的 out 不算
-        self.assertEqual(out["rowMissed"], {"m1": True, "m2": True, "ok": False, "out": False, "fl": False})
+        # 时刻表行级与结果页是同一批：m1、m2 在睡眠窗口里没提交；睡眠之前的 out 不算。
+        # 行级不再挂 state-missed 小标签（错过由第四层红字讲），这里只核结果页计数那批仍对
+        self.assertEqual(out["rowMissed"], {"m1": False, "m2": False, "ok": False, "out": False, "fl": False})
 
     def test_task_cards_use_the_missed_verb_and_the_prototype_reason(self):
         out = run_js(PLAN_SETUP + SLEEP_AND_PLAN + r"""
@@ -1761,7 +1932,7 @@ class RewardCssTests(unittest.TestCase):
         rw_c = self.rule(".c-main .rw-c")
         div = self.rule(".c-main .rw-c + .rw-c::before")
         self.assertIn("gap: 0", rw)
-        self.assertIn("border-radius: 4px", rw)
+        self.assertIn("border-radius: var(--r-xs)", rw)
         self.assertIn("box-shadow: inset 0 0 0 1px var(--line)", rw)
         self.assertIn("background: none", rw_c)
         self.assertIn("box-shadow: none", rw_c)
@@ -2599,6 +2770,238 @@ out.push({ before,
 """)[0]
         self.assertEqual(res["before"], [True, True, True])
         self.assertEqual(res["after"], [True, True, True])
+
+
+# ==================== 窗口出厂几何 ====================
+"""窗口几何的隔离测试。
+
+不 import app.py：顶层会 import webview 并经 runtime_paths 触碰数据根。
+照本文件已有的 ast 抽函数写法，把 _window_geometry 单独求值，盯住
+最小尺寸 720×680 与各主屏分辨率下的收敛结果。
+"""
+
+
+class WindowGeometryTests(unittest.TestCase):
+    """出厂几何与最小档位：ast 抽出 _window_geometry 单独求值，不 import app.py。"""
+
+    def test_min_size_and_screen_folding_follow_the_bands(self):
+        source = ast.unparse(_function_node("_window_geometry"))
+        namespace = {}
+        exec(compile(source, "<window-geometry>", "exec"), namespace)  # noqa: S102
+        geometry = namespace["_window_geometry"]
+        # (主屏分辨率, 期望的 (width, height, min_w, min_h))
+        cases = [
+            (None, (1280, 820, 720, 680)),          # 取不到屏幕：直接返回出厂值
+            ((1920, 1080), (1280, 820, 720, 680)),  # 1080p 全屏放得下目标值
+            ((1536, 864), (1280, 784, 720, 680)),   # 125% 缩放的全屏：高度先扣 80 再收敛
+            ((1280, 720), (1280, 680, 720, 680)),   # 屏高不足：托底到最小 680
+        ]
+        for screen, expected in cases:
+            got = geometry(screen)
+            self.assertEqual(
+                got, expected, "主屏 %r 应得 %r，实得 %r" % (screen, expected, got))
+
+
+class BrandNameCssTests(unittest.TestCase):
+    """顶栏品牌名：一行放下；宽度不到 800 视觉隐藏（读屏仍可读），只留标志。"""
+
+    css = (LOCAL / "ui" / "styles.css").read_text(encoding="utf-8")
+
+    def test_brand_name_never_wraps(self):
+        m = re.search(r"\.brand-name\s*\{([^}]*)\}", self.css)
+        self.assertIsNotNone(m, ".brand-name 的基本规则要在")
+        self.assertIn("white-space: nowrap", m.group(1))
+
+    def test_brand_name_hides_below_800_for_eyes_only(self):
+        m = re.search(r"@media\s*\(max-width:\s*799px\)\s*\{([^}]*)\}", self.css)
+        self.assertIsNotNone(m, "要有宽度上限 799px 的媒体查询把品牌名藏起来")
+        block = m.group(1)
+        self.assertIn(".brand-name", block)
+        # 照 .top > .btn .lbl 的视觉隐藏写法：眼睛看不见，读屏仍读得到
+        for part in ("position: absolute", "width: 1px", "height: 1px",
+                     "overflow: hidden", "clip: rect(0 0 0 0)"):
+            self.assertIn(part, block)
+
+
+class TimelineRowMarkTests(unittest.TestCase):
+    """已报名、已截止两组的第一层左格画状态记号，不再画灰色禁用勾选框；
+    待公布、不可加入这些行照旧是勾选框（禁用规则不变），可访问名称仍带活动名。"""
+
+    def test_signed_and_closed_rows_swap_the_checkbox_for_a_mark(self):
+        out = run_js(CONFLICT_SETUP + r"""
+const closedX = Object.assign({}, clashB, { id: "x1", name: "已截止的面试", sign_end: "2026-11-05 10:00:00" });
+load([signedA, closedX, clashB, noRefundC]);
+const cell = (id) => {
+  const html = rowHtml(findItem(id));
+  const mark = html.match(/<span class="c-sel c-mark ([^"]*)" aria-hidden="true">/);
+  const check = html.match(/<input class="row-check"([^>]*)>/);
+  return { mark: mark ? mark[1] : "", check: check ? check[1] : "" };
+};
+out.push({ signed: cell("s1"), closed: cell("x1"), clash: cell("b1"), free: cell("c1"),
+  signedHtml: rowHtml(findItem("s1")) });
+""")[0]
+        self.assertEqual(out["signed"]["mark"], "m-signed", "已报名行画绿描边圆加对勾的记号")
+        self.assertEqual(out["closed"]["mark"], "m-off", "已截止行画灰描边圆加横杠的记号")
+        self.assertEqual(out["signed"]["check"] + out["closed"]["check"], "", "两组都不再画勾选框")
+        self.assertTrue(out["clash"]["check"].strip(), "不可加入的行照旧画勾选框")
+        self.assertIn("disabled", out["clash"]["check"], "不可加入的行勾选框仍禁用")
+        self.assertNotIn("disabled", out["free"]["check"], "可报名的行照常可勾")
+        self.assertIn('aria-label="宿舍查寝"', out["signedHtml"], "行的可访问名称照旧含活动名")
+
+    def test_mark_colors_follow_the_prototype(self):
+        css = (LOCAL / "ui" / "styles.css").read_text(encoding="utf-8")
+        self.assertIn(".c-mark.m-signed svg { stroke: var(--ok); }", css)
+        self.assertIn(".c-mark.m-off svg { stroke: var(--ink-3); }", css)
+
+
+class SleepMissedRowTests(unittest.TestCase):
+    """睡过开放时刻的行：第二层不画「错过了」小标签，第四层红字（note-m）照旧说这件事。"""
+
+    def test_missed_row_keeps_the_red_text_without_the_tag(self):
+        out = run_js(SETUP + r"""
+const stamp = (text) => toTs(text);
+load([
+  mk("m1", "人工智能与未来职业", { sign_start: "2026-11-06 13:50:00", sign_end: "2026-11-06 18:00:00" }),
+  mk("w1", "明天开的"),
+]);
+const task = (id, activity, extra) => S.plan.tasks.set(id, Object.assign({ task_id: id, activity_id: activity, status: "waiting", attempts: 0 }, extra || {}));
+task("t1", "m1", { name: "人工智能与未来职业" });
+S.sleepGap = 23 * 60000 + 20000;
+S.sleepWindow = { from: stamp("2026-11-06 13:37:00"), to: stamp("2026-11-06 14:00:00") };
+const html = rowHtml(findItem("m1"));
+out.push({ hasTag: html.indexOf("state-missed") >= 0, hasRed: html.indexOf('class="note-m"') >= 0,
+  text: html.replace(/<[^>]*>/g, "") });
+""")[0]
+        self.assertFalse(out["hasTag"], "行上不再画「错过了」小标签")
+        self.assertTrue(out["hasRed"], "睡眠红字（第四层 note-m）还在")
+        self.assertIn("睡着了", out["text"], "红字内容不变")
+
+
+class LogCollapsedBarTests(unittest.TestCase):
+    """运行记录收起条：级别标签不进收起条，级别改由句前圆点的颜色讲；展开区仍是原话。"""
+
+    def test_collapsed_bar_strips_level_tag_and_dot_follows_row_color(self):
+        out = run_js(SETUP + r"""
+addLog("[OK] 活动列表已更新");
+const okLast = $("#log-last").textContent;
+addLog("[X] 复制没成功");
+const badLast = $("#log-last").textContent;
+const badK = $("#log-last-dot").dataset.k;
+addLog("中间有别的记录");
+out.push({ okLast, badLast, badK, plainK: $("#log-last-dot").dataset.k,
+  expanded: appended.slice(-3) });
+""")[0]
+        self.assertNotIn("[OK]", out["okLast"], "收起条不露级别标签")
+        self.assertIn("活动列表已更新", out["okLast"])
+        self.assertNotIn("[X]", out["badLast"], "收起条不露级别标签")
+        self.assertIn("复制没成功", out["badLast"])
+        self.assertEqual(out["badK"], "bad", "圆点颜色照展开行规则：[X] 红")
+        self.assertEqual(out["plainK"], "", "无级别的句子用中性圆点")
+        self.assertIn("[OK] 活动列表已更新", out["expanded"][0], "展开区保留原话")
+
+    def test_logbar_markup_keeps_the_dot_and_the_text_span(self):
+        html = read("index.html")
+        self.assertIn('id="log-last-dot"', html, "句前圆点是静态节点")
+        self.assertIn('id="log-last"', html, "句子照旧写在 #log-last，收起条文案来源不变")
+
+
+class ComponentPolishCssTests(unittest.TestCase):
+    """组件细节规范落在样式值上（原型 Polish 画板）：圆角、阴影、字号收档取变量，
+    主按钮变体有按下态，出现动效在系统「减少动画」时全部关掉。"""
+
+    css = (LOCAL / "ui" / "styles.css").read_text(encoding="utf-8")
+
+    def test_root_defines_tier_tokens(self):
+        m = re.search(r":root\s*\{([^}]*)\}", self.css)
+        self.assertIsNotNone(m, ":root 变量块要在文件头")
+        for token in ("--r-xs:", "--r-sm:", "--r-md:", "--r-lg:", "--r-xl:",
+                      "--sh-1:", "--sh-2:", "--sh-3:", "--line-ok:", "--line-warn:",
+                      "--line-bad:", "--board-line-2:", "--t-fast:", "--t-in:"):
+            self.assertIn(token, m.group(1), "%s 要在 :root 定义" % token)
+
+    def test_font_sizes_stay_on_the_seven_tiers(self):
+        # 非数字文字只用 11、12、13、14、16、18、20 七档；点阵、结果大数字等宽显示不受限
+        for size in ("font-size: 10px", "font-size: 15px", "font-size: 17px",
+                     "font-size: 19px", "font-size: 21px"):
+            self.assertNotIn(size, self.css, "字号档位之外：%s" % size)
+
+    def test_border_radius_values_stay_in_the_tiers(self):
+        bad = []
+        for m in re.finditer(r"border-radius:\s*([^;{}]+);", self.css):
+            value = m.group(1).strip()
+            for part in value.split():
+                if part.startswith("var(--r-") or part in ("50%", "999px", "0"):
+                    continue
+                bad.append(value)
+                break
+        self.assertEqual(bad, [], "圆角只剩五档变量、50%%、999px、0 及其组合，越档：%r" % bad)
+
+    def test_main_button_variants_have_press_states(self):
+        for selector in (".btn-solid", ".btn-line", ".bb-primary"):
+            m = re.search(re.escape(selector) + r":active[^{]*\{", self.css)
+            self.assertIsNotNone(m, "%s 要有 :active 按下态" % selector)
+
+    def test_reduced_motion_covers_the_new_entrances(self):
+        at = self.css.rindex("@media (prefers-reduced-motion: reduce)")
+        block = self.css[at:]
+        self.assertIn("::backdrop", block, "对话框遮罩的淡入也要被关掉")
+        for selector in (".pop", ".pop-card", ".draw", "dialog.dlg"):
+            self.assertIn(selector, block, "出现动效的减少动画兜底要点名 %s" % selector)
+
+
+FONT_FILES = {
+    "inter.woff2": "693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3",
+    "smiley-sans.woff2": "731f22973349404b15a88a99ef3b5dd4104c0965c23b7e485c1f11e84fea99e2",
+    "Inter-LICENSE.txt": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a",
+    "SmileySans-LICENSE.txt": "9401f4050f1b66c26b6ccdc8b0e14a3c1cc37aac122eda84386f25854a9bec72",
+}
+
+
+class FontBundleTests(unittest.TestCase):
+    """字体随程序附带：文件与许可证同目录、sha256 固定、只在指定两处用得意黑。"""
+
+    def _css(self):
+        return (LOCAL / "ui" / "styles.css").read_text(encoding="utf-8")
+
+    def test_font_files_and_licenses_are_bundled_with_expected_hashes(self):
+        folder = LOCAL / "ui" / "fonts"
+        for name, digest in FONT_FILES.items():
+            path = folder / name
+            self.assertTrue(path.is_file(), "缺少字体文件 %s" % name)
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), digest,
+                             "%s 的内容被改过" % name)
+        self.assertTrue((folder / "Inter-LICENSE.txt").is_file())
+        self.assertTrue((folder / "SmileySans-LICENSE.txt").is_file())
+
+    def test_font_faces_point_at_those_files(self):
+        css = self._css()
+        self.assertEqual(css.count("@font-face"), 2, "只声明 Inter 与得意黑两个字族")
+        self.assertIn('font-family: "Inter";', css)
+        self.assertIn('font-family: "Smiley Sans";', css)
+        self.assertIn('url("fonts/inter.woff2") format("woff2")', css)
+        self.assertIn('url("fonts/smiley-sans.woff2") format("woff2")', css)
+        self.assertIn("font-weight: 100 900;", css)
+        self.assertEqual(css.count("font-display: block;"), 2)
+
+    def test_title_font_only_on_brand_and_board_title(self):
+        css = self._css()
+        uses = [line.strip() for line in css.splitlines() if "var(--font-title)" in line]
+        self.assertEqual(len(uses), 2, "得意黑只许用在品牌名与计划栏大标题：%r" % uses)
+        for line in uses:
+            self.assertTrue(line.startswith(".brand-name {") or line.startswith(".b-title {"), line)
+            self.assertIn("font-weight: 400", line, "得意黑只有一个字重，不得再加粗")
+
+    def test_number_font_has_no_font_stretch(self):
+        css = self._css()
+        blocks = [block for block in css.split("}") if "var(--font-num)" in block]
+        self.assertTrue(blocks)
+        for block in blocks:
+            self.assertNotIn("font-stretch", block,
+                             "Inter 没有宽窄轴，这条规则还写着 font-stretch：%s"
+                             % block.split("{")[0].strip())
+        self.assertRegex(css, r"\.tl-t \{[^}]*font: 600 18px/1\.1 var\(--font-num\)")
+        self.assertRegex(css, r"\.tl-t \{[^}]*letter-spacing: -0\.025em")
+
 
 if __name__ == "__main__":
     unittest.main()

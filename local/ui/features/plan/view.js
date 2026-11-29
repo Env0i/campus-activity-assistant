@@ -206,7 +206,6 @@ export function boardMetaHtml(item) {
 export function paintBoardActions() {
   const actions = $("#route-actions");
   const quickPick = $("#btn-board-pick");
-  const checks = $("#plan-checks");
   const headed = $("#headed-label");
   const clear = $("#btn-clear-plan");
   const start = $("#btn-plan");
@@ -226,8 +225,9 @@ export function paintBoardActions() {
     return;
   }
   actions.hidden = false;
-  /* 主按钮一直在（禁用时下面写「还差一步」）；没登录由「还差一步：还没有登录」+「去登录」承担 */
-  [checks, headed, policyFor, policyMax, start].forEach((el) => { if (el) el.hidden = false; });
+  /* 主按钮一直在（禁用时下面写「还差一步」）；没登录由「还差一步：还没有登录」+「去登录」承担。
+   * 检查小签的显隐归 paintChecks：有提醒时它要让位给跳转按钮，这里不能一律放出来 */
+  [headed, policyFor, policyMax, start].forEach((el) => { if (el) el.hidden = false; });
   const restore = $("#btn-edit-restore");
   if (restore) restore.hidden = !S.editing;
   paintEditNote();

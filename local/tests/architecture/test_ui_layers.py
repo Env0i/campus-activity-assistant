@@ -294,26 +294,46 @@ out.push({ calls: window.__calls.length, state: $("#update-status").dataset.stat
                          {"calls": 1, "state": "current", "text": "已是最新正式版。"})
 
     def test_real_load_filter_toggle_saves_each_choice_once(self):
-        """真实模块按钮控制筛选面板，每次点击只保存一次。"""
+        """真实模块加载后：类型菜单里勾一个类型、再取消，各保存一次且只保存 filter；开合菜单不保存。"""
         report = _run_ui_modules()
         result = run_native_smoke(report["legacy_globals_attached"], after=r"""
 window.__calls = [];
 window.pywebview = { api: { save_prefs: (patch) => {
   window.__calls.push(patch); return Promise.resolve({ ok: true });
 } } };
-const snapshot = () => ({ hidden: $("#more-filters").hidden,
-  expanded: $("#btn-more").getAttribute("aria-expanded") });
-$("#btn-more").click();
+window.onBackend.activities({ ok: true, items: [
+  { id: "a1", name: "讲座活动", type: "讲座", sign_start: "2026-11-07 09:00:00", sign_end: "2026-11-08 09:00:00" },
+] });
+$("#fc-types").click();
+const opened = { hidden: $("#more-types").hidden,
+  expanded: $("#fc-types").getAttribute("aria-expanded") };
+const item = { dataset: { type: "讲座" }, closest(sel) { return sel === "[data-type]" ? item : null; } };
+const pick = () => $("#more-types").listeners.click.forEach((fn) => fn({ target: item, preventDefault() {} }));
+pick();
 await flushPrefs();
-const opened = snapshot();
-$("#btn-more").click();
+const picked = { types: S.filter.types.slice(), menuHidden: $("#more-types").hidden,
+  savedKeys: Object.keys(window.__calls[0] || {}),
+  savedTypes: ((window.__calls[0] || {}).filter || {}).types };
+pick();
 await flushPrefs();
-out.push({ opened, closed: snapshot(), saves: window.__calls });
+out.push({ opened, picked, untoggled: S.filter.types.slice(), saves: window.__calls,
+  untoggledSavedTypes: ((window.__calls[1] || {}).filter || {}).types });
 """)
         self.assertTrue(result["modulesReady"])
         self.assertEqual(result["after"][0]["opened"], {"hidden": False, "expanded": "true"})
-        self.assertEqual(result["after"][0]["closed"], {"hidden": True, "expanded": "false"})
-        self.assertEqual(result["after"][0]["saves"], [{"filter_open": True}, {"filter_open": False}])
+        self.assertEqual(result["after"][0]["picked"]["types"], ["讲座"])
+        self.assertEqual(result["after"][0]["picked"]["menuHidden"], False,
+                         "勾选生效且菜单保持打开")
+        self.assertEqual(result["after"][0]["picked"]["savedKeys"], ["filter"],
+                         "保存内容只有 filter")
+        self.assertEqual(result["after"][0]["picked"]["savedTypes"], ["讲座"],
+                         "保存的值必须就是刚勾的类型")
+        self.assertEqual(result["after"][0]["untoggled"], [])
+        self.assertEqual(result["after"][0]["untoggledSavedTypes"], [],
+                         "取消勾选后保存的空类型也要对上")
+        self.assertEqual(len(result["after"][0]["saves"]), 2, "两次勾选各保存一次，开合菜单不保存")
+        for patch in result["after"][0]["saves"]:
+            self.assertEqual(sorted(patch.keys()), ["filter"])
 
     def test_real_load_clock_sync_delegates_after_redraw(self):
         report = _run_ui_modules()

@@ -6,6 +6,16 @@ import { paintDock } from "./view-dock.js";
 import { paintWhy } from "./view-draft.js";
 import { paintBoardActions } from "./view.js";
 
+/* 提醒跳转按钮（原型 pw-jump 的 jumpPreWarn）：把主体里的提醒分组卡滚进可见区。
+ * 接线放一次就够，放 updateControls 里会随每次重画叠加监听器；
+ * 沙箱桩没有 scrollIntoView，按 view-help 同一写法先探再调。 */
+$("#btn-prewarn-jump").addEventListener("click", () => {
+  const card = $("#plan-prewarn-card");
+  if (card && typeof card.scrollIntoView === "function") {
+    card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+});
+
 export function updateControls() {
   const componentDown = !!S.runtime.error;
   /* 条款门禁（决策 013）：未同意时登录/刷新/开始全部禁用；离线演示不受限 */

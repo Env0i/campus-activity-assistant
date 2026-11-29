@@ -16,8 +16,8 @@ function paintClosePref() {
 }
 
 /* 条款与隐私：同意了哪一版、什么时候；没同意时写清停用了什么。计划运行中不能撤回。
- * 已同意句照原型（TM10，Main:2490）：「你在 MM-DD HH:mm 同意了 <版本> 版。用户协议、隐私政策
- * 和开源许可的全文都可以在这里查看。」，句尾跟句内链接钮「撤回同意」（TM10，Main:2492）。 */
+ * 已同意句照原型（TM10，Main:3110）：有同意时间写「已在 MM-DD HH:mm 同意 <版本> 版。」，
+ * 没有时间写「已同意 <版本> 版。」；句尾跟句内链接钮「撤回同意」（TM10，Main:2492）。 */
 /* 确认条开合的唯一位：点「撤回同意」置真、点「先不撤回」/「确认撤回」/关抽屉置假。
  * paintTermsRow 只读它——展开时藏句内链接钮（TM10，原型 canWithdraw 含 !termsWAsk，Main:2491），
  * 避免句子还挂着「撤回同意」、下面却已展开确认条的两处状态打架。 */
@@ -25,7 +25,7 @@ let termsWithdrawAskOpen = false;
 
 /* 同意时间拼「MM-DD HH:mm」（TM10，格式同 views/update.js 的 formatCheckedAt，UP03 定的连字符）。
  * 后端存的是「YYYY-MM-DD HH:MM:SS」文本（ui.json terms_accepted_at），直接截取月日时分，
- * 不 new Date 解析；格式对不上时退回原文，为空再退「之前」。 */
+ * 不 new Date 解析；格式对不上按没有时间处理，句子写「已同意 <版本> 版。」。 */
 function formatAcceptedAt(stamp) {
   const s = String(stamp || "");
   return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(s) ? s.slice(5, 16) : "";
@@ -42,8 +42,9 @@ function paintTermsRow() {
   const sumText = $("#terms-summary-text");
   if (sumText) sumText.textContent = accepted ? "已同意当前条款" : "还没有同意当前条款";
   line.textContent = accepted
-    ? "你在 " + (formatAcceptedAt(terms.acceptedAt) || terms.acceptedAt || "之前")
-      + " 同意了 " + terms.version + " 版，全文都能在这里看。"
+    ? (formatAcceptedAt(terms.acceptedAt)
+      ? "已在 " + formatAcceptedAt(terms.acceptedAt) + " 同意 " + terms.version + " 版。"
+      : "已同意 " + terms.version + " 版。")
     : "还没有同意这一版：登录、登录检查、自动登录、刷新活动和开始计划都已停用。";
   withdraw.hidden = !accepted || termsWithdrawAskOpen;
   withdraw.disabled = !!S.busy;

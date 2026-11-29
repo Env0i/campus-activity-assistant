@@ -6,12 +6,13 @@ import { paintChecks } from "../plan/view-draft.js";
 import { paintRoute, paintLed } from "../plan/view-led.js";
 import { paintBanners } from "./view-banners.js";
 import { updateControls } from "../plan/view-controls.js";
+import { paintTypeFilters } from "../list/view-types.js";
 
 export function render() {
   paintList();
   /* 活动列表异步回填后同步更新状态胶囊计数，避免真实数据已到但仍显示初始化的 0。 */
   paintChips();
-  paintMoreFilters();
+  paintTypeFilters();
   paintRail();
   paintSelected();
   paintBoardState();

@@ -18,18 +18,34 @@ export function paintChecks() {
   const warns = preStartWarnings();
   S.preWarnCount = warns.length;
   paintPrewarn(warns);
+  paintPrewarnJump(warns.length);
   if (S.busy) {
     box.innerHTML = "";
     return;
   }
+  /* 有提醒时底栏只摆跳转按钮（原型 pw-jump），检查小签让位；没提醒才照旧摆小签 */
+  box.hidden = warns.length > 0;
   box.innerHTML = planCheckList(warns.length).map((c) => '<span class="chk" data-tone="' + (c.ok ? "ok" : "no")
     + '"><i aria-hidden="true">' + (c.ok ? "✓" : "!") + "</i>" + esc(c.text) + "</span>").join("");
+}
+
+/* 底栏的提醒跳转按钮：条数与显隐跟着提醒走；点击滚动在 view-controls 接线 */
+export function paintPrewarnJump(count) {
+  const btn = $("#btn-prewarn-jump");
+  const text = $("#prewarn-jump-text");
+  if (!btn || !text) return;
+  btn.hidden = !(count > 0);
+  text.textContent = "有 " + count + " 条提醒，开始前先看一眼";
 }
 
 export function paintPrewarn(warns) {
   const box = $("#plan-prewarn");
   if (!box) return;
-  box.hidden = !warns.length;
+  /* 分组卡挪进了主体：结果页不放上一轮的提醒（运行中提醒本来就为空），只在草稿有提醒时出现 */
+  const show = warns.length > 0 && !resultMode();
+  const card = $("#plan-prewarn-card");
+  if (card) card.hidden = !show;
+  box.hidden = !show;
   box.innerHTML = warns.map((w) => '<li data-tone="' + w.tone + '"><span>' + esc(w.text) + "</span>"
     + (w.act ? '<button type="button" data-act="' + w.act + '">' + esc(w.label) + "</button>" : "") + "</li>").join("");
 }
@@ -100,6 +116,9 @@ export function paintTickets() {
   const box = $("#plan-tickets");
   if (!box) return;
   const items = S.busy || resultMode() ? [] : selectedItems();
+  /* 选了但不足 3 场时，清单末尾一个虚线空位提示去左边继续勾（原型 tk-more）；修改中不给 */
+  const more = $("#plan-tickets-more");
+  if (more) more.hidden = !items.length || items.length >= 3 || !!S.editing;
   if (!items.length) {
     box.innerHTML = "";
     return;

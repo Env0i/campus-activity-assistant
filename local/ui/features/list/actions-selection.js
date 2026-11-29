@@ -70,9 +70,6 @@ export function tipGoSigned() {
   if (!filtered().some((it) => String(it.id) === id)) {
     S.filter = Object.assign({}, S.filter, { q: "", status: "all", time: "all", checkin: "all", checkout: "all", types: [] });
     $("#q").value = "";
-    $("#time").value = "all";
-    $("#checkin").value = "all";
-    $("#checkout").value = "all";
     paintChips();
     savePrefs({ filter: Object.assign({}, S.filter) });
   }

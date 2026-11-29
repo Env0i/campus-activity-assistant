@@ -16,11 +16,8 @@ function tick() {
   paintFreshness();
   /* 顶栏时间只认业务北京时间：未知显示待校准，绝不拿系统时间顶上 */
   paintClockStatus();
-  const popTime = $("#clock-pop-time");
-  if (popTime && clockPopOpenNow()) {
-    const bn = businessNowMs();
-    popTime.textContent = (bn === null ? "--:--:--" : clockParts(bn).time);
-  }
+  /* 详情卡每秒走字：文本与点阵同一份时间（clock-pop.js） */
+  if (clockPopOpenNow()) paintClockPopTime();
   /* 胶囊每秒重画一次（自动登录中、条款门等状态随事件变化；不再显示剩余时间） */
   paintLogin();
   /* 某一行跨过边界（开放了、截止了）才整表重画；平时只改倒计时文字 */

@@ -42,18 +42,17 @@ export function cardStateHtml(item, state, armed) {
     return '<span class="state-tag state-clash" tabindex="0" aria-describedby="cx-tip">不可加入'
       + '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6h.01"/></svg></span>';
   }
-  const missedTag = missedBySleep(item) ? '<span class="state-tag state-missed">错过了</span>' : "";
   if (state === "waiting") {
     const left = leftOf(item);
     const soon = isSoonCountdown(item, left);
     const isNext = String(item.id) === String(nextOpen().bestId);
-    return missedTag + '<span class="left' + (soon ? " is-soon" : "") + '">' + esc(leftTextOf(item)) + "</span>"
+    return '<span class="left' + (soon ? " is-soon" : "") + '">' + esc(leftTextOf(item)) + "</span>"
       + (isNext ? '<span class="state-tag state-next">下一场</span>' : "");
   }
   if (state === "open") {
     const left = leftOf(item);
     const ago = left === null ? "已开放" : "已开放 " + durText(-left);
-    return missedTag + '<span class="state-tag state-open">开放中</span><span class="small" data-ago>' + esc(ago) + "</span>";
+    return '<span class="state-tag state-open">开放中</span><span class="small" data-ago>' + esc(ago) + "</span>";
   }
   if (state === "signed") {
     /* 可取消（qxbm 为 1 且业务北京时间在报名窗口内）才有「可取消至」和取消按钮 */
@@ -61,7 +60,7 @@ export function cardStateHtml(item, state, armed) {
       + (canCancelNow(item) ? '<span class="cx-until">' + esc(cardCancelUntilText(item)) + "</span>" + cancelButtonHtml(item) : "");
   }
   if (state === "closed") {
-    return missedTag + '<span class="state-tag state-closed">已截止</span>';
+    return '<span class="state-tag state-closed">已截止</span>';
   }
   /* 还不知道开放时刻就写「待公布」（原型 Main.dc.html:1944），不拿 --:-- 冒充一个时刻 */
   return '<span class="state-tag state-unknown">' + (signStartKnown(item) ? "待校准" : "待公布") + "</span>";
@@ -122,6 +121,7 @@ function cardLayer4Html(item, state, conflict, clash) {
   /* 行内只留与已选的那一句；与已报名的冲突改由「不可加入」标签 + 气泡讲 */
   const partner = !clash && conflict ? selectedClash(item) : null;
   const warnHtml = partner ? '<div class="note-w">与已选的「' + esc(partner.name) + "」时间重叠</div>" : "";
+  /* 睡过开放时刻只在这里说一遍红字（与手机页一致）：第二层不再挂「错过了」小标签 */
   const missHtml = missedBySleep(item) ? '<div class="note-m">' + esc(missedLayer4Text(item, state)) + "</div>" : "";
   /* 学校列表还没同步回 signed=true：说清「已确认，只是列表在同步」，
    * 不把这场重新画成可报名。 */
@@ -132,6 +132,22 @@ function cardLayer4Html(item, state, conflict, clash) {
   return '<div class="l4">' + warnHtml + missHtml + syncHtml + rxHtml + "</div>";
 }
 
+/* 第一层左格：已报名、已截止画状态记号（原型 TimelineWide 滚到底的 .c-mark），
+ * 其余状态照旧画勾选框（不可勾的行置灰） */
+function selCellHtml(item, state, selected, disabled) {
+  if (state === "signed" || state === "closed") {
+    /* 那两组本来就不能勾，灰色禁用勾选框看着像「没勾上」；记号纯展示（aria-hidden），
+     * 状态照旧由第二层标签与行的可访问名称讲 */
+    const cls = state === "signed" ? "m-signed" : "m-off";
+    return '<span class="c-sel c-mark ' + cls + '" aria-hidden="true"><svg viewBox="0 0 16 16">'
+      + '<circle cx="8" cy="8" r="7"></circle>'
+      + '<path class="ok" d="M4.8 8.2l2.2 2.2 4.2-4.4"></path>'
+      + '<path class="na" d="M5 8h6"></path></svg></span>';
+  }
+  return '<div class="c-sel"><input class="row-check" type="checkbox" data-id="' + esc(String(item.id)) + '"'
+    + (selected ? " checked" : "") + (disabled ? " disabled" : "") + ' aria-label="选择' + esc(item.name) + '"></div>';
+}
+
 export function buildCardHtml(item) {
   const id = String(item.id);
   const state = stateOf(item);
@@ -140,7 +156,7 @@ export function buildCardHtml(item) {
   const conflict = conflictIds().has(id);
   const armed = armedTaskByActivity(id);
   const clash = clashOfItem(item, armed);
-  /* 已截止活动保留在列表里查看，但复选框禁用；已报名同理 */
+  /* 不能勾的行（待公布、与已报名重叠等）复选框置灰；已报名、已截止两组不画勾选框（selCellHtml） */
   /* 条款未同意时与登录/刷新/开始同一道门：勾选也算学校动作的前置，不能漏拦。 */
   /* 与已报名活动时间重叠的直接禁选（决策 004 的外部占用基线）；
    * 原因不写在行内：状态格只留「不可加入」，悬停或聚焦弹气泡（20261107-conflict-cancel U1） */
@@ -149,8 +165,7 @@ export function buildCardHtml(item) {
   const disabled = S.busy || S.starting || termsLocked() || !isEligibleForPlan(item) || !!signedClash(item) || signStartPending(item);
   const cls = cardClasses(item, state, selected, invalid, conflict, clash, armed);
   /* D3 四层卡片将奖励统一放进第一层右侧 .l1-r（宽窄同源，取代旧 .sub 内 rwInline） */
-  const l1 = '<div class="l1"><div class="c-sel"><input class="row-check" type="checkbox" data-id="' + esc(id) + '"'
-    + (selected ? " checked" : "") + (disabled ? " disabled" : "") + ' aria-label="选择' + esc(item.name) + '"></div>'
+  const l1 = '<div class="l1">' + selCellHtml(item, state, selected, disabled)
     + '<div class="c-main nl"><div class="nl-title"><div class="name" title="' + esc(item.name) + '">' + esc(item.name) + "</div>"
     + '<button class="desc-btn" type="button" data-desc="' + esc(id) + '" aria-label="查看活动简介" title="查看活动简介">?</button></div>'
     + '<div class="l1-r">' + rewardChips(item) + "</div></div></div>";

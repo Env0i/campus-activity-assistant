@@ -35,16 +35,17 @@
         <div class="filters" data-tour-target="filters">
           <label class="search"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" placeholder="搜活动名或地点" autocomplete="off" aria-label="搜活动名或地点"></label>
           <div class="seg" id="chips" role="group" aria-label="报名状态"><button class="chip" type="button" data-status="free" aria-pressed="false">可报名</button><button class="chip" type="button" data-status="signed" aria-pressed="false">已报名</button><button class="chip" type="button" data-status="all" aria-pressed="true">全部</button></div>
-          <button class="fbtn" id="btn-more" type="button" aria-expanded="false" aria-controls="more-filters"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span id="more-label">更多筛选</span></button>
-          <span class="meta"><span id="count"></span> <span class="fresh" id="fresh" hidden></span></span>
+          <span class="meta"><span id="count"></span> <span class="fresh" id="fresh" hidden></span><button class="sortb" id="sort" type="button" title="点一下切换排序"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10M5 13l-2.5-2.5M5 13l2.5-2.5M11 13V3M11 3L8.5 5.5M11 3l2.5 2.5"/></svg><span id="sort-label">按开放时间</span></button></span>
         </div>
-        <!-- LS06（原型 Main.dc.html 的 .more）：四个下拉平时收起，展开在筛选行下面；折叠按钮带非默认项个数 -->
-        <div class="more" id="more-filters" hidden>
-          <label class="fsel">开放<select id="time" aria-label="开放时间"><option value="all">不限</option><option value="today">今天</option><option value="week">7 天内</option></select></label>
-          <label class="fsel">排序<select id="sort" aria-label="排序方式"><option value="open">按开放时间</option><option value="name">按活动名</option></select></label>
-          <label class="fsel">签到<select id="checkin" aria-label="签到要求"><option value="all">全部</option><option value="yes">需要</option><option value="no">无需</option></select></label>
-          <label class="fsel">签退<select id="checkout" aria-label="签退要求"><option value="all">全部</option><option value="yes">需要</option><option value="no">无需</option></select></label>
-          <div class="more-types" id="more-types" role="group" aria-label="活动类型" hidden></div>
+        <!-- 常驻筛选胶囊条（原型 FilterBar 画板）：四个胶囊各点开一个小菜单，选项点一下即生效；
+             生效的胶囊变蓝并带 ×，行尾出现「全部清除」。排序不算筛选，在上一行计数右侧切换；
+             菜单容器沿用原下拉的 id（time / checkin / checkout / more-types），默认都收起 -->
+        <div class="fbar" id="filter-bar" role="group" aria-label="筛选">
+          <span class="fc-w" data-menu="time"><button class="fc" id="fc-time" type="button" aria-haspopup="menu" aria-expanded="false"><span class="k">开放时间</span><b id="fc-time-value">不限</b><svg class="cv" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 4l2.5 2.5L7.5 4"/></svg></button><button class="fc-x" id="fc-time-x" type="button" hidden><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3L3 9"/></svg></button><div class="fmenu" id="time" role="menu" aria-label="开放时间" hidden><button type="button" role="menuitemradio" aria-checked="true" data-value="all">不限</button><button type="button" role="menuitemradio" aria-checked="false" data-value="today">今天</button><button type="button" role="menuitemradio" aria-checked="false" data-value="week">7 天内</button></div></span>
+          <span class="fc-w" data-menu="checkin"><button class="fc" id="fc-checkin" type="button" aria-haspopup="menu" aria-expanded="false"><span class="k">签到</span><b id="fc-checkin-value">全部</b><svg class="cv" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 4l2.5 2.5L7.5 4"/></svg></button><button class="fc-x" id="fc-checkin-x" type="button" hidden><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3L3 9"/></svg></button><div class="fmenu" id="checkin" role="menu" aria-label="签到要求" hidden><button type="button" role="menuitemradio" aria-checked="true" data-value="all">全部</button><button type="button" role="menuitemradio" aria-checked="false" data-value="yes">需要</button><button type="button" role="menuitemradio" aria-checked="false" data-value="no">无需</button></div></span>
+          <span class="fc-w" data-menu="checkout"><button class="fc" id="fc-checkout" type="button" aria-haspopup="menu" aria-expanded="false"><span class="k">签退</span><b id="fc-checkout-value">全部</b><svg class="cv" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 4l2.5 2.5L7.5 4"/></svg></button><button class="fc-x" id="fc-checkout-x" type="button" hidden><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3L3 9"/></svg></button><div class="fmenu" id="checkout" role="menu" aria-label="签退要求" hidden><button type="button" role="menuitemradio" aria-checked="true" data-value="all">全部</button><button type="button" role="menuitemradio" aria-checked="false" data-value="yes">需要</button><button type="button" role="menuitemradio" aria-checked="false" data-value="no">无需</button></div></span>
+          <span class="fc-w" data-menu="types"><button class="fc" id="fc-types" type="button" aria-haspopup="menu" aria-expanded="false"><span class="k">活动类型</span><b id="fc-types-value">不限</b><svg class="cv" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 4l2.5 2.5L7.5 4"/></svg></button><button class="fc-x" id="fc-types-x" type="button" hidden><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3L3 9"/></svg></button><div class="fmenu" id="more-types" role="menu" aria-label="活动类型" hidden></div></span>
+          <button class="fbar-clear" id="fbar-clear" type="button" hidden>全部清除</button>
         </div>
         <div class="rf-bar" id="list-refresh-bar" role="progressbar" aria-label="正在刷新活动列表" hidden></div>
         <p class="lnote" id="list-refresh-fail" role="status" hidden><span id="list-refresh-fail-text"></span><button class="ph-link" id="btn-list-refresh-retry" type="button">重试</button></p>
@@ -70,6 +71,10 @@
           <div class="b-metrics" hidden><span><b>最近开放</b><strong class="num" id="countdown">待选</strong></span><span><b>列表</b><strong id="metric-total">—</strong></span><span><b>可报名</b><strong id="metric-free">—</strong></span></div>
           <div id="plan-conflicts" class="plan-conflicts" role="alert" hidden></div>
           <div id="plan-tickets" class="plan-tickets" aria-label="已选场次"></div>
+          <div class="tk-more" id="plan-tickets-more" aria-hidden="true" hidden>在左边继续勾选</div>
+          <!-- 开始前提醒分组卡（原型 PreWarn 的 .prew-g）：挪进主体滚动区，不再挤占底栏；
+               显隐由 paintPrewarn 按提醒条数翻转，ul 的 id 保持不变 -->
+          <section class="prew-g" id="plan-prewarn-card" role="status" aria-label="开始前提醒" hidden><header><b>开始前提醒</b><span>只提醒，不拦你</span></header><ul class="prew" id="plan-prewarn" hidden></ul></section>
           <button id="btn-board-pick" class="bb bb-ghost board-quick" type="button" hidden>选这一场</button>
           <div class="policy" id="policy-line"><span id="policy-text">尝试 2 分钟，不限次数</span><button class="b-link" id="btn-policy" type="button" aria-expanded="false" aria-controls="policy-edit">修改</button></div>
           <div class="pol-e" id="policy-edit" hidden>
@@ -86,7 +91,7 @@
         </div>
         <div class="b-foot">
           <div class="route-actions" id="route-actions" data-tour-target="start">
-            <ul class="prew" id="plan-prewarn" aria-label="开始前提醒" hidden></ul>
+            <button class="pw-jump" id="btn-prewarn-jump" type="button" hidden><i aria-hidden="true">!</i><span id="prewarn-jump-text">有 0 条提醒，开始前先看一眼</span></button>
             <div class="b-checks" id="plan-checks" aria-label="加入计划前的检查"></div>
             <button id="btn-plan" class="bb bb-primary bb-lg" type="button" aria-describedby="plan-why" disabled>开始报名计划</button>
             <div class="why" id="plan-why" hidden></div>
@@ -105,7 +110,7 @@
     <div class="dock" id="plan-dock" hidden><div class="dock-t"><b id="dock-title">还没选活动</b><small id="dock-sub"></small></div><button class="bb bb-ghost" id="btn-dock-open" type="button">查看计划</button><button class="bb bb-primary" id="btn-dock-start" type="button" hidden>开始</button></div>
 
     <footer class="logbar log-card" id="logbar" data-open="false">
-      <div class="logbar-head"><span class="logbar-title">运行记录</span><span class="logbar-last" id="log-last">还没有记录</span><div class="logbar-tools"><button class="btn btn-ghost when-open" type="button" id="btn-log-copy"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>复制</button><button class="btn btn-ghost when-open" type="button" id="btn-log-clear"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>清空</button><button class="btn btn-ghost when-open" type="button" id="btn-log-folder" title="grab.log、登录态都存在数据目录里"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>打开数据目录</button><button class="btn btn-ghost" type="button" id="btn-log-toggle" aria-expanded="false" aria-controls="log">展开</button></div></div>
+      <div class="logbar-head"><span class="logbar-title">运行记录</span><span class="logbar-last"><i class="lg-dot" id="log-last-dot" aria-hidden="true"></i><span id="log-last">还没有记录</span></span><div class="logbar-tools"><button class="btn btn-ghost when-open" type="button" id="btn-log-copy"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>复制</button><button class="btn btn-ghost when-open" type="button" id="btn-log-clear"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>清空</button><button class="btn btn-ghost when-open" type="button" id="btn-log-folder" title="grab.log、登录态都存在数据目录里"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>打开数据目录</button><button class="btn btn-ghost" type="button" id="btn-log-toggle" aria-expanded="false" aria-controls="log">展开</button></div></div>
       <div class="logbody log" id="log" role="log" aria-label="运行记录"></div>
     </footer>
   </div>
@@ -220,7 +225,7 @@
        Main:1828；更新框无勾选门，照原型脚部）。 -->
   <dialog class="dlg dlg-tu" id="dlg-terms-update" aria-labelledby="dlg-terms-update-title" aria-describedby="dlg-terms-update-sub">
     <div class="dlg-head">
-      <h2 id="dlg-terms-update-title">使用条款更新了</h2>
+      <h2 id="dlg-terms-update-title" tabindex="-1">使用条款更新了</h2>
       <p id="dlg-terms-update-sub">新版 <b id="terms-update-version">—</b>，你之前同意的是 <b id="terms-update-from">—</b>。同意新版后才能继续登录和报名。</p>
     </div>
     <div class="dlg-body">
@@ -239,7 +244,7 @@
   <!-- 一个帮助面板承载使用与辅助操作；报名状态与更新状态彼此独立。 -->
   <dialog class="dlg dlg-help" id="help" aria-labelledby="help-title">
     <div class="dlg-head help-head">
-      <div><h2 id="help-title">使用帮助</h2><p id="help-sub">三步完成一次报名</p></div>
+      <div><h2 id="help-title" tabindex="-1">使用帮助</h2><p id="help-sub">三步完成一次报名</p></div>
     </div>
     <div class="dlg-body">
       <!-- 与原型 Main.dc.html:796 对齐：三步不再另起分节标题，说明区直接用 ol.steps；
@@ -411,7 +416,7 @@
         <div class="help-tool-row set-update">
           <div class="adv-h">
             <span class="adv-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></span>
-            <div class="adv-t"><b>版本与更新 <span class="help-current">当前 <b id="help-version">—</b></span></b><span class="adv-s" id="update-summary-row"><i></i><span id="update-status" role="status" aria-live="polite">只有点“检查更新”才联网，下载前会再问你。</span><span class="help-checked up-at" id="update-checked-at" hidden></span></span></div>
+            <div class="adv-t"><b>版本与更新 <b id="help-version">—</b></b><span class="adv-s" id="update-summary-row"><i></i><span id="update-status" role="status" aria-live="polite">只有点“检查更新”才联网，下载前会再问你。</span><span class="help-checked up-at" id="update-checked-at" hidden></span></span></div>
             <div class="help-actions update-actions"><span class="update-flow" id="update-flow" hidden><button class="btn btn-solid" id="btn-update-install" type="button" hidden>下载并安装</button><button class="btn btn-solid" id="btn-update-confirm" type="button" hidden>确认下载</button><button class="btn btn-solid" id="btn-update-launch" type="button" hidden>启动安装程序</button><button class="btn btn-line" id="btn-update-cancel" type="button" hidden>取消</button><button class="btn btn-line" id="btn-update-close" type="button" hidden>关闭本工具…</button></span><button class="btn btn-line" id="btn-update-check" type="button">检查更新</button></div>
             <button class="adv-x" id="btn-update-row-toggle" type="button" aria-expanded="false" aria-label="展开或收起更新详情"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
           </div>
@@ -479,28 +484,28 @@
       </div>
     </div>
   </div>
-  <!-- 时间详情浮层：一个入口承载当前时间、状态、误差与重新校准 -->
-  <div class="pop" id="clock-pop" role="dialog" aria-label="北京时间详情" hidden></div>
+  <!-- 时间详情浮层：一个入口承载当前时间、状态、误差与重新校准；tabindex=-1 供点击固定时收焦点 -->
+  <div class="pop pop-card" id="clock-pop" role="dialog" aria-label="北京时间详情" tabindex="-1" hidden></div>
   <!-- 登录详情卡：只写登录有效与否和上次校验时刻，不显示剩余时间（学校不公布，工具不估算） -->
   <div class="pop pop-card" id="login-pop" role="dialog" aria-label="登录详情" hidden>
     <div class="sc-h"><div class="sc-top"><span class="sc-chip" id="login-pop-chip"><i></i><span id="login-pop-chip-text">登录</span></span><span class="sc-cap">登录状态</span></div><div class="sc-big" id="login-pop-big">—</div><p class="sc-sub" id="login-pop-sub"></p></div>
     <dl class="sc-rows" id="login-pop-rows"></dl>
     <p class="sc-note" id="login-pop-note"></p>
-    <div class="sc-f"><span class="sc-hint">Esc 关闭</span><button class="btn btn-line" id="btn-login-check" type="button">检查登录</button><button class="btn btn-solid" id="btn-login" type="button"><span class="lbl" id="btn-login-text">登录</span></button><button class="btn btn-solid" id="btn-login-terms" type="button" hidden>查看条款</button></div>
+    <div class="sc-f"><span class="sc-hint" id="login-pop-hint"></span><button class="btn btn-line" id="btn-login-check" type="button">检查登录</button><button class="btn btn-solid" id="btn-login" type="button"><span class="lbl" id="btn-login-text">登录</span></button><button class="btn btn-solid" id="btn-login-terms" type="button" hidden>查看条款</button></div>
   </div>
   <!-- 手机访问详情卡：只在手机访问开启时有入口 -->
   <div class="pop pop-card" id="phone-pop" role="dialog" aria-label="手机访问详情" hidden>
     <div class="sc-h"><div class="sc-top"><span class="sc-chip" id="phone-pop-chip"><i></i><span id="phone-pop-chip-text">手机访问</span></span><span class="sc-cap" id="phone-pop-cap">长期地址</span></div><div class="sc-big" id="phone-pop-big">—</div><p class="sc-sub" id="phone-pop-sub"></p></div>
     <dl class="sc-rows" id="phone-pop-rows"></dl>
     <p class="sc-note" id="phone-pop-note"></p>
-    <div class="sc-f"><span class="sc-hint">Esc 关闭</span><button class="btn btn-line" id="btn-phone-manage" type="button">管理手机访问</button></div>
+    <div class="sc-f"><span class="sc-hint" id="phone-pop-hint"></span><button class="btn btn-line" id="btn-phone-manage" type="button">管理手机访问</button></div>
   </div>
   <!-- 重新登录（设计 9.3，原型 Main.dc.html:826-854）：五种情况各走一步，外壳、标题和按钮位置照原型——
        黑色站牌头（标题 + 一行副句）、白纸正文、按钮全在底部一行。原型的右上角 × 没有照搬：
        原生 dialog 里 Esc 仍然关，底部留着「取消」，不多给一个角标。
        验证码图与进度来自后端 phone_relogin 事件，和手机同一场流程 -->
   <dialog class="dlg dlg-relogin" id="dlg-relogin" aria-labelledby="dlg-relogin-title">
-    <div class="dlg-head"><h2 id="dlg-relogin-title">重新登录</h2><p id="rl-sub" hidden></p></div>
+    <div class="dlg-head"><h2 id="dlg-relogin-title" tabindex="-1">重新登录</h2><p id="rl-sub" hidden></p></div>
     <div class="dlg-body">
       <!-- 错误条固定在正文最上面（原型 10-外框）：换步骤时同一条横幅继续用，不跟着表单跑 -->
       <p class="dlg-err" id="rl-err" role="alert" hidden></p>
@@ -571,7 +576,7 @@
        真正关不关由这里决定。卡内数字由关闭流程按 BE1 载荷填写。 -->
   <dialog class="dlg dlg-close" id="dlg-close" aria-labelledby="dlg-close-title">
     <div class="dlg-head">
-      <h2 id="dlg-close-title">要关闭窗口吗？</h2>
+      <h2 id="dlg-close-title" tabindex="-1">要关闭窗口吗？</h2>
       <p id="dlg-close-body">选一个关闭方式。Esc 先不关。</p>
     </div>
     <div class="dlg-body">
@@ -604,7 +609,7 @@
        选完文件立刻自检（没有单独的「自检」按钮）。设置里的一键下载会联网，这里仍只接收用户亲自选的 ZIP，程序不替他选文件。 -->
   <dialog class="dlg dlg-components" id="dlg-components" aria-labelledby="dlg-components-title">
     <div class="dlg-head">
-      <h2 id="dlg-components-title">导入验证码识别组件</h2>
+      <h2 id="dlg-components-title" tabindex="-1">导入验证码识别组件</h2>
       <p>选一个下好的组件包 ZIP，选完马上自检。</p>
     </div>
     <div class="comp-rows">

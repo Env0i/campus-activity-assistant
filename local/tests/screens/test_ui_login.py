@@ -1851,5 +1851,155 @@ out.push({ missLabel, expandedOnMissing, offLabel, enabledKey, headBeforeEnable,
         self.assertEqual(res["headBeforeEnable"], "还差 1 步")
         self.assertEqual(res["headAfter"], "已就绪")
 
+# 登录详情卡有效态补的两行、说明句与三张卡共用的页脚提示（原型 Main.dc.html 的 loginCard）。
+# 账号事实与 features/plan/state-draft.js 的 autoLoginCredential 读同一份快照：
+# window.PhonePanel.state.advanced 优先，否则 S.advanced，取 credential。
+LOGIN_ROW_PRELUDE = r"""
+S.terms.version = "v1"; S.terms.acceptedVersion = "v1";
+S.online = true; S.demo = false; S.busy = false; S.stopping = false; S.autoLogin = false;
+setBusinessNow(Date.UTC(2026, 10, 6, 6, 0, 0));
+const setValidLogin = () => {
+  S.login = { ok: true, present: true, checking: false, loginPending: false,
+    result: "valid", handoff: false, expireAt: null, estimateReason: null,
+    hours: null, lastCheckAt: "", lastCheckState: "valid", view: {},
+    auto: { state: "idle", block: "", retryInS: null, at: 0 } };
+};
+const setCred = (fields) => {
+  S.advanced = { credential: fields };
+  if (window.PhonePanel && window.PhonePanel.state) window.PhonePanel.state.advanced = { credential: fields };
+};
+const paintValidCard = (cred, running, paired) => {
+  setValidLogin();
+  setCred(cred || {});
+  if (window.PhonePanel && window.PhonePanel.state) {
+    window.PhonePanel.state.running = !!running;
+    window.PhonePanel.state.paired_count = paired || 0;
+  }
+  paintLogin();
+  renderLoginCard();
+  return { rows: $("#login-pop-rows").textContent, note: $("#login-pop-note").textContent,
+    detail: $("#status-detail").textContent };
+};
+const readRow = (text, label) => {
+  const at = text.indexOf(label);
+  return at < 0 ? "" : text.slice(at + label.length);
+};
+"""
+
+
+class LoginCardAfterExpireTests(unittest.TestCase):
+    """有效态下「失效以后」「手机重新登录」两行只读现有快照，说明句换成下一步会发生什么。"""
+
+    def test_after_expire_row_wording_follows_the_credential_facts(self):
+        """四种账号组合对应「失效以后」的三种写法：有账号看识别装没装，没账号直接说重新登录。"""
+        cases = run_js(LOGIN_ROW_PRELUDE + r"""
+out.push([
+  readRow(paintValidCard({ saved: true, ocr_ready: true }, false, 0).rows, "失效以后"),
+  readRow(paintValidCard({ saved: true }, false, 0).rows, "失效以后"),
+  readRow(paintValidCard({ staged: true, ocr_ready: true }, false, 0).rows, "失效以后"),
+  readRow(paintValidCard({ saved: true, paused: true }, false, 0).rows, "失效以后"),
+  readRow(paintValidCard({ saved: true, staged: false, ocr_ready: true }, false, 0).rows, "失效以后"),
+  readRow(paintValidCard({ saved: false, staged: true }, false, 0).rows, "失效以后"),
+]);
+""")[0]
+        self.assertEqual(cases[:4], ["电脑自动登录，计划不停", "你输验证码就能重新登录",
+                                     "电脑自动登录，计划不停", "要重新登录"])
+        self.assertEqual(cases[4], "电脑自动登录，计划不停",
+                         "saved 为真、staged 为假时按有账号算")
+        self.assertEqual(cases[5], "你输验证码就能重新登录",
+                         "staged 为真、saved 为假时同样算有账号：两者没有优先级")
+
+    def test_phone_relogin_row_needs_running_and_a_paired_phone(self):
+        """手机访问开着且有配对手机才有「手机重新登录」，差一个条件就不写。"""
+        data = run_js(LOGIN_ROW_PRELUDE + r"""
+out.push([
+  paintValidCard({ saved: true }, true, 1).rows,
+  paintValidCard({ saved: true }, true, 0).rows,
+  paintValidCard({ saved: true }, false, 1).rows,
+]);
+""")[0]
+        self.assertIn("手机重新登录", data[0])
+        self.assertIn("可以，在手机页点重新登录", data[0])
+        self.assertNotIn("手机重新登录", data[1], "没有配对手机时这行是空话")
+        self.assertNotIn("手机重新登录", data[2], "手机访问没开时这行是空话")
+
+    def test_valid_note_points_at_the_pre_start_recheck(self):
+        """有效态说明句换成「报名前还会再确认一次登录。」，胶囊旁的 #status-detail 照旧。"""
+        data = run_js(LOGIN_ROW_PRELUDE + r"""
+out.push(paintValidCard({ saved: true }, false, 0));
+""")[0]
+        self.assertEqual(data["note"], "报名前还会再确认一次登录。")
+        self.assertEqual(data["detail"], "学校确认登录有效")
+
+    def test_footer_hint_says_pin_on_hover_and_esc_when_pinned(self):
+        """悬停打开页脚写「点一下可以固定」，就地固定后写「Esc 关闭」；三张卡共用同一句来源。"""
+        data = run_js(LOGIN_ROW_PRELUDE + r"""
+setValidLogin(); setCred({ saved: true });
+paintLogin();
+openStatusCard("login", false);
+const hover = $("#login-pop-hint").textContent;
+const clockHover = $("#clock-pop-hint").textContent;
+$("#pill").listeners.click.forEach((fn) => fn({ target: $("#pill"), stopPropagation() {} }));
+const pinned = $("#login-pop-hint").textContent;
+out.push([hover, clockHover, pinned]);
+""")[0]
+        self.assertEqual(data[0], "点一下可以固定")
+        self.assertEqual(data[1], "点一下可以固定", "时间卡与登录卡写同一个提示来源")
+        self.assertEqual(data[2], "Esc 关闭")
+
+
+class LoginCardCaretTests(unittest.TestCase):
+    """详情卡小三角（.pop-card::before）用 position:fixed 画：--caret-x/--caret-y 必须是视口坐标。
+
+    旧缺陷：paintCardCaret 写进 --caret-x 的是「按钮中心 − 卡片左边」的卡内坐标，
+    fixed 的 left 按视口消费，卡片不在视口左缘时三角整体左移一个卡片左边距。"""
+
+    GEOMETRY = r"""
+const rect = (left, top, width) => ({ top: top, left: left, right: left + width, bottom: top + 40,
+  width: width, height: 40 });
+/* 照证据截图摆几何：登录卡在 x≈497、顶在按钮底(140)+8=148，触发按钮中心在 x≈751 */
+$("#login-pop").getBoundingClientRect = () => rect(497, 148, 360);
+$("#pill").getBoundingClientRect = () => rect(731, 100, 40);
+"""
+
+    def test_caret_x_is_a_viewport_coordinate_on_the_button_center(self):
+        data = run_js(LOGIN_ROW_PRELUDE + self.GEOMETRY + r"""
+setValidLogin(); setCred({ saved: true });
+paintLogin();
+openStatusCard("login", false);
+out.push({ x: $("#login-pop").style["--caret-x"], y: $("#login-pop").style["--caret-y"],
+  top: $("#login-pop").style.top });
+""")[0]
+        self.assertEqual(data["x"], "751px", "三角横坐标 = 视口坐标下的按钮中心（卡内夹好再加卡片左边）")
+        self.assertEqual(data["y"], "142px", "纵坐标 = 卡顶(148) − 6，本来就是视口坐标")
+
+    def test_caret_x_clamps_inside_the_card_in_viewport_space(self):
+        """按钮中心落在卡外时仍夹在 [卡左+18, 卡右−18]，夹完是视口坐标不是卡内坐标。"""
+        data = run_js(LOGIN_ROW_PRELUDE + r"""
+const rect = (left, top, width) => ({ top: top, left: left, right: left + width, bottom: top + 40,
+  width: width, height: 40 });
+$("#login-pop").getBoundingClientRect = () => rect(497, 200, 360);
+$("#pill").getBoundingClientRect = () => rect(100, 100, 40);
+setValidLogin(); setCred({ saved: true });
+paintLogin();
+openStatusCard("login", false);
+out.push($("#login-pop").style["--caret-x"]);
+""")[0]
+        self.assertEqual(data, "515px", "卡左(497) + 18 = 515，不写 18 那个卡内值")
+
+    def test_clock_card_place_shares_the_viewport_caret(self):
+        """placeClockPop 与登录/手机卡共用 paintCardCaret：一处修复三张卡同语义。"""
+        data = run_js(LOGIN_ROW_PRELUDE + r"""
+const rect = (left, top, width) => ({ top: top, left: left, right: left + width, bottom: top + 40,
+  width: width, height: 40 });
+$("#clock-pop").getBoundingClientRect = () => rect(497, 200, 360);
+$("#clock").getBoundingClientRect = () => rect(700, 100, 60);
+placeClockPop();
+out.push({ x: $("#clock-pop").style["--caret-x"], y: $("#clock-pop").style["--caret-y"] });
+""")[0]
+        self.assertEqual(data["x"], "730px", "时间按钮中心 730，视口坐标")
+        self.assertEqual(data["y"], "142px", "卡顶(148) − 6")
+
+
 if __name__ == "__main__":
     unittest.main()

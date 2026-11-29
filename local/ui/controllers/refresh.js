@@ -12,7 +12,8 @@ function applyPrefs(prefs) {
     types: normalizeTypeFilter(filter.types),
   };
   S.logOpen = !!S.prefs.log_open;
-  S.filterOpen = !!S.prefs.filter_open;
+  /* 旧偏好里的 filter_open 是「更多筛选」折叠面板的键：面板已改成常驻胶囊条，
+   * 读到就忽略——不报错、不删键，存着的偏好原样保留。 */
   /* 重试策略偏好：只认白名单值，脏数据回落默认（120 秒 / 不限）。
    * 白名单与默认值来自 bootstrap 的权威选项（桌面/手机同源），不各写一套。 */
   const policy = S.prefs.retry_policy || {};
@@ -23,10 +24,8 @@ function applyPrefs(prefs) {
     max_attempts: Number.isInteger(policy.max_attempts) && policy.max_attempts >= 0 ? policy.max_attempts : 0,
   };
   $("#q").value = S.filter.q;
-  $("#time").value = S.filter.time;
-  $("#sort").value = S.filter.sort;
-  $("#checkin").value = S.filter.checkin;
-  $("#checkout").value = S.filter.checkout;
+  /* 胶囊值、生效态、菜单勾选与排序按钮统一走同一个绘制函数（view-types.js） */
+  paintTypeFilters();
   $("#headed").checked = !!S.prefs.headed;
   $("#retry-for").value = String(S.retryPolicy.retry_for_s);
   $("#max-attempts").value = String(S.retryPolicy.max_attempts);
@@ -40,10 +39,7 @@ function applyPrefs(prefs) {
 function clearFilters() {
   S.filter = { q: "", status: "all", time: "all", sort: "open", checkin: "all", checkout: "all", types: [] };
   $("#q").value = S.filter.q;
-  $("#time").value = S.filter.time;
-  $("#sort").value = S.filter.sort;
-  $("#checkin").value = S.filter.checkin;
-  $("#checkout").value = S.filter.checkout;
+  paintTypeFilters();
   paintChips();
   /* 只写过滤器差量：savePrefs 按 key 合并，其他偏好原样保留 */
   savePrefs({ filter: Object.assign({}, S.filter) });

@@ -101,8 +101,6 @@ const S = {
    * migrationDismissed 记本次运行内点过 MG01「知道了」——只存内存，不写偏好。 */
   migration: null,
   migrationDismissed: false,
-  /* LS06 更多筛选面板是否展开；记在偏好 filter_open 里，applyPrefs 读回 */
-  filterOpen: false,
   busy: false,
   stopping: false,
   /* 后端 bootstrap 的 demo 标记：演示模式不要求登录校验 valid 即可开始计划 */

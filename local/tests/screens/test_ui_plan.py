@@ -1938,5 +1938,184 @@ out.push({ armedMs, afterTimeout, armedCount, afterDoneCount });
         self.assertEqual(data["armedCount"], 1)
         self.assertEqual(data["afterDoneCount"], 0)
 
+# ==================== 计划栏草稿段：提醒分组卡、继续勾选空位与竖排路线图 ====================
+"""计划栏草稿段的分组卡行为：提醒卡位置、底栏跳转按钮、虚线空位与路线站行。
+
+结构断言读 index.html 的计划栏片段（沙箱桩没有真实层级）；行为断言走整页沙箱，
+开始前提醒的触发数据用「断网 + 1 小时后开放」凑出两条，不碰真实网络。
+
+@author Author
+"""
+
+
+TESTS = Path(__file__).resolve().parents[1]
+if str(TESTS) not in sys.path:
+    sys.path.insert(0, str(TESTS))
+
+
+PANEL_PRELUDE = r'''
+setBusinessNow(Date.UTC(2026, 10, 6, 6, 0, 0));
+S.terms.version = "v1"; S.terms.acceptedVersion = "v1"; S.demo = true; S.online = true;
+const mk = (id, name, extra) => Object.assign({ id: id, name: name,
+  place: "学生公寓", signed: false, checkin_required: false, checkout_required: false,
+  sign_start: "2026-11-07 09:00:00", sign_end: "2026-11-08 09:00:00",
+  act_start: "2026-11-09 09:00:00", act_end: "2026-11-09 11:00:00" }, extra || {});
+const load = (items) => window.onBackend.activities({ ok: true, items: items });
+'''
+
+
+class PlanDraftPrewarnCardTests(unittest.TestCase):
+    def _board_slices(self):
+        """计划栏主体与底栏的 index.html 片段：结构断言用（沙箱桩没有层级）。"""
+        html = (TESTS.parent / "ui" / "index.html").read_text(encoding="utf-8")
+        body_at = html.index('<div class="b-body">')
+        foot_at = html.index('<div class="b-foot">', body_at)
+        return html[body_at:foot_at], html[foot_at:]
+
+    # 两条提醒时分组卡要在主体里、排在尝试时长之前；底栏只有跳转按钮且数字随提醒走。
+    def test_two_warnings_put_the_card_in_the_body_and_wire_the_jump(self):
+        data = run_js(PANEL_PRELUDE + r'''
+load([mk("a1", "活动甲")]);
+S.online = false;
+S.selected.add("a1"); render();
+const look = { cardHidden: $("#plan-prewarn-card").hidden, ulHidden: $("#plan-prewarn").hidden,
+  ul: $("#plan-prewarn").innerHTML, jumpHidden: $("#btn-prewarn-jump").hidden,
+  jumpText: $("#prewarn-jump-text").textContent, checksHidden: $("#plan-checks").hidden };
+const card = $("#plan-prewarn-card");
+const scrolls = [];
+card.scrollIntoView = (opts) => scrolls.push(opts);
+$("#btn-prewarn-jump").click();
+out.push({ look: look, scrolls: scrolls });
+''')[0]
+        look = data["look"]
+        self.assertEqual(data["scrolls"], [{"block": "nearest", "behavior": "smooth"}],
+                         "点了跳转按钮要把提醒卡滚进可见区")
+        self.assertFalse(look["cardHidden"], "有提醒时分组卡要展开")
+        self.assertFalse(look["ulHidden"])
+        self.assertIn('data-tone="bad"', look["ul"])
+        self.assertIn('data-tone="warn"', look["ul"])
+        self.assertFalse(look["jumpHidden"], "有提醒时底栏摆跳转按钮")
+        self.assertIn("有 2 条提醒", look["jumpText"])
+        self.assertTrue(look["checksHidden"], "有提醒时检查小签让位")
+        body, foot = self._board_slices()
+        self.assertIn('id="plan-prewarn"', body)
+        self.assertNotIn("plan-prewarn", foot, "底栏不再放开始前提醒")
+        order = [body.index('id="plan-conflicts"'), body.index('id="plan-tickets"'),
+                 body.index('id="plan-prewarn-card"'), body.index('id="policy-line"')]
+        self.assertEqual(order, sorted(order), "提醒分组卡要排在已选清单之后、尝试时长之前")
+        self.assertIn('id="btn-prewarn-jump"', foot)
+        self.assertLess(foot.index('id="btn-prewarn-jump"'), foot.index('id="btn-plan"'))
+
+    # 没有提醒时跳转按钮收起，检查小签照旧摆出来。
+    def test_no_warnings_keep_the_check_chips_instead_of_the_jump(self):
+        data = run_js(PANEL_PRELUDE + r'''
+load([mk("a1", "活动甲", { sign_start: "2026-11-06 14:30:00" })]);
+S.selected.add("a1"); render();
+out.push({ jumpHidden: $("#btn-prewarn-jump").hidden, cardHidden: $("#plan-prewarn-card").hidden,
+  checksHidden: $("#plan-checks").hidden, chips: $("#plan-checks").textContent });
+''')[0]
+        self.assertTrue(data["jumpHidden"], "没有提醒时跳转按钮要收起")
+        self.assertTrue(data["cardHidden"])
+        self.assertFalse(data["checksHidden"], "没有提醒时检查小签照旧")
+        self.assertIn("都没问题", data["chips"])
+
+    # 已选不足 3 场时空位出现，3 场或修改中收起；空位只展示，aria-hidden 不是控件。
+    def test_placeholder_slot_follows_the_selected_count(self):
+        data = run_js(PANEL_PRELUDE + r'''
+load([mk("a1", "活动甲", { sign_start: "2026-11-06 14:30:00" }),
+  mk("a2", "活动乙", { sign_start: "2026-11-06 14:30:00" }),
+  mk("a3", "活动丙", { sign_start: "2026-11-06 14:30:00" })]);
+S.selected.add("a1"); render();
+const one = { hidden: $("#plan-tickets-more").hidden, text: $("#plan-tickets-more").textContent };
+S.selected.add("a2"); S.selected.add("a3"); render();
+const three = { hidden: $("#plan-tickets-more").hidden };
+S.selected.delete("a2"); S.selected.delete("a3"); S.editing = { ids: ["a1"], doneN: 0 }; render();
+const editing = { hidden: $("#plan-tickets-more").hidden };
+out.push({ one: one, three: three, editing: editing });
+''')[0]
+        self.assertFalse(data["one"]["hidden"], "已选 1 场时要在清单末尾给空位")
+        self.assertTrue(data["three"]["hidden"], "已选满 3 场时空位收起")
+        self.assertTrue(data["editing"]["hidden"], "修改中不给空位")
+        body, _ = self._board_slices()
+        slot_at = body.index('id="plan-tickets-more"')
+        tag_at = body.rindex("<div", 0, slot_at)
+        tag = body[tag_at:body.index(">", tag_at)]
+        self.assertIn("在左边继续勾选", body[slot_at:body.index("</div>", slot_at)])
+        self.assertIn('aria-hidden="true"', tag)
+
+    # 竖排路线图每站都同时有站名和时间，样式不再把站名截成省略号。
+    def test_route_rows_carry_name_and_time_without_truncation(self):
+        data = run_js(PANEL_PRELUDE + r'''
+load([mk("a1", "未来活动")]);
+S.busy = true; S.plan = { id: "p1", status: "running", tasks: new Map() };
+S.plan.tasks.set("t1", { task_id: "t1", activity_id: "a1", name: "未来活动",
+  status: "waiting", sign_start: "2026-11-07 09:00:00", attempts: 0 });
+render();
+const html = $("#route").innerHTML;
+const pick = (re) => { const got = []; let m; while ((m = re.exec(html)) !== null) got.push(m[1]); return got; };
+out.push({ rows: (html.match(/class="stn" data-s=/g) || []).length,
+  names: pick(/class="stn-name">([^<]+)<\/span>/g), times: pick(/class="stn-time">([^<]+)<\/span>/g) });
+''')[0]
+        self.assertEqual(data["rows"], 5)
+        self.assertEqual(len(data["names"]), 5, "每站都要有站名")
+        self.assertEqual(len(data["times"]), 5, "每站都要有时间")
+        for text in data["names"] + data["times"]:
+            self.assertTrue(text, "站名与时间都不许是空串")
+        css = (TESTS.parent / "ui" / "styles.css").read_text(encoding="utf-8")
+        route_css = css[css.index(".route {"):css.index(".bb {")]
+        self.assertNotIn("text-overflow", route_css, "路线图的站名与时间不再截成省略号")
+
+
+class AppendedTaskMergeTests(unittest.TestCase):
+    """同一计划的 plan 事件多带一场新任务时，合并与列表标签照常。"""
+
+    def test_appended_task_is_merged_drawn_and_updated(self):
+        data = run_js(FLOW_PRELUDE + r'''
+load([mk("a1", "活动甲"),
+      mk("a2", "活动乙", { sign_start: "2026-11-08 09:00:00",
+                           sign_end: "2026-11-09 09:00:00" })]);
+S.busy = true;
+const first = { task_id: "t1", activity_id: "a1", name: "活动甲", status: "waiting",
+  signup_mode: "pre_register", sign_start: "2026-11-07 09:00:00" };
+const added = { task_id: "t2", activity_id: "a2", name: "活动乙", status: "waiting",
+  signup_mode: "pre_register", sign_start: "2026-11-08 09:00:00" };
+window.onBackend.plan({ plan_id: "p1", plan_generation: 1, status: "running",
+  tasks: [first] });
+const before = { tasks: Array.from(S.plan.tasks.keys()), busy: S.busy,
+  resultOpen: S.resultOpen === true };
+window.onBackend.plan({ plan_id: "p1", plan_generation: 1, status: "running",
+  tasks: [first, added] });
+const after = { tasks: Array.from(S.plan.tasks.keys()), busy: S.busy,
+  resultOpen: S.resultOpen === true, column: $("#plan-tasks").textContent,
+  rows: $("#rows").innerHTML,
+  label: taskDisplayLabel(S.plan.tasks.get("t2")),
+  label1: taskDisplayLabel(S.plan.tasks.get("t1")),
+  armed: armedTaskByActivity("a2") };
+window.onBackend.task({ plan_id: "p1", plan_generation: 1, task_id: "t2",
+  activity_id: "a2", name: "活动乙", status: "submitting",
+  signup_mode: "pre_register", sign_start: "2026-11-08 09:00:00" });
+const updated = { status: S.plan.tasks.get("t2").status,
+  column: $("#plan-tasks").textContent,
+  label: taskDisplayLabel(S.plan.tasks.get("t2")),
+  armed: armedTaskByActivity("a2") ? armedTaskByActivity("a2").status : null };
+out.push({ before, after, updated });
+''')[0]
+        self.assertEqual(data["before"]["tasks"], ["t1"])
+        self.assertEqual(data["after"]["tasks"], ["t1", "t2"],
+                         "同一计划的 plan 事件必须合并新出现的任务")
+        self.assertTrue(data["after"]["busy"], "追加不改变忙态")
+        self.assertFalse(data["after"]["resultOpen"], "追加不打开结果页")
+        self.assertIn("活动甲", data["after"]["column"], "计划栏照常画原有场次")
+        self.assertIn("活动乙", data["after"]["column"], "计划栏要画出追加场")
+        self.assertIn('data-id="a2"', data["after"]["rows"], "列表要画出追加场的行")
+        self.assertEqual(data["after"]["label"], "等待开放", "追加场和其他场次一样等开放")
+        self.assertEqual(data["after"]["label"], data["after"]["label1"])
+        self.assertIsNone(data["after"]["armed"], "等开放时列表不冒充正在提交")
+        self.assertEqual(data["updated"]["status"], "submitting", "后续 task 事件照常更新它")
+        self.assertIn("活动乙", data["updated"]["column"])
+        self.assertEqual(data["updated"]["armed"], "submitting", "列表行跟着任务状态走")
+        self.assertEqual(data["updated"]["label"], "等待开放", "开放前仍是等开放")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -18,12 +18,16 @@
   --mono: Consolas, "Cascadia Mono", monospace;
   --dots: radial-gradient(circle at 1.5px 1.5px, rgba(255, 255, 255, .045) 1px, transparent 1.4px) 0 0/6px 6px;
   --font-ui: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  /* 圆角档位与过渡时长跟桌面同一套（照原型 Polish 画板）：组件按档取值，
+   * 按下态是触屏上唯一的点击反馈，过渡统一 120ms。 */
+  --r-xs: 4px; --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --r-xl: 14px;
+  --t-fast: 120ms;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; padding: 0; }
 body {
-  font: 15px/1.6 var(--font-ui);
+  font: 14px/1.6 var(--font-ui);
   color: var(--ink);
   background: var(--hall);
   overflow-x: hidden;
@@ -73,7 +77,7 @@ body {
   height: 2.75rem;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: transparent;
 }
 .ic:active { background: rgba(26, 31, 36, .08); }
@@ -83,10 +87,10 @@ body {
 .card {
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-lg);
   padding: 14px;
 }
-h1 { font-size: 20px; margin: 0 0 8px; }
+h1 { font-size: 18px; margin: 0 0 8px; }
 h2 { font-size: 16px; margin: 0 0 10px; }
 h3 { font-size: 14px; margin: 0 0 8px; color: var(--ink-2); }
 .hint { color: var(--ink-2); font-size: 13px; margin: 6px 0; overflow-wrap: anywhere; }
@@ -102,7 +106,7 @@ h3 { font-size: 14px; margin: 0 0 8px; color: var(--ink-2); }
   align-items: center;
   gap: .5rem;
   padding: .5rem .5rem .5rem .75rem;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--warn-tint);
   color: #6b4100;
   box-shadow: inset 0 0 0 1px #e9c98a;
@@ -128,7 +132,7 @@ h3 { font-size: 14px; margin: 0 0 8px; color: var(--ink-2); }
   flex: none;
   min-height: 2.25rem;
   padding: 0 .625rem;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--paper);
   box-shadow: inset 0 0 0 1px var(--line-2);
   font-size: .8125rem;
@@ -141,7 +145,7 @@ h3 { font-size: 14px; margin: 0 0 8px; color: var(--ink-2); }
   padding: 10px 12px;
   font-size: 16px;             /* 防 iOS 聚焦缩放 */
   border: 1px solid var(--line-2);
-  border-radius: 10px;
+  border-radius: var(--r-sm);
   background: var(--paper);
   color: var(--ink);
 }
@@ -155,17 +159,24 @@ button {
   min-height: 44px;
   min-width: 44px;
   padding: 10px 16px;
-  font-size: 15px;
-  border-radius: 10px;
+  font-size: 14px;
+  border-radius: var(--r-md);
   border: 1px solid transparent;
   cursor: pointer;
+  /* 触屏没有悬停：底色、描边、文字色的 120ms 过渡留给按下态反馈 */
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast), box-shadow var(--t-fast);
 }
+/* 按下态（照 Polish 画板的「按下」一列取色）：裸按钮走幽灵按下档，各色按钮再深一级 */
+button:active:not(:disabled) { background: rgba(26, 31, 36, .08); }
 button.primary { background: var(--blue); color: #fff; }
+button.primary:active:not(:disabled) { background: var(--blue-2); }
 button.ghost { background: var(--paper); color: var(--blue); border-color: #b9c6d8; }
+button.ghost:active:not(:disabled) { background: #e9edf1; }
 button.danger { background: var(--paper); color: var(--bad); border-color: #e6bdb8; }
+button.danger:active:not(:disabled) { background: var(--bad-tint); }
 button:disabled { opacity: .5; cursor: not-allowed; }
 /* 文案小项：focus 圈随桌面端补 6px 圆角（原型 .m :focus-visible，Phone.dc.html:20） */
-:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 6px; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: var(--r-sm); }
 /* G12 原型 .b 按钮族（数值照抄 Phone.dc.html）：琥珀只在深色底当主钮（决策 014 第 14 条） */
 .b {
   display: inline-flex;
@@ -174,16 +185,20 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   min-height: 2.75rem;
   padding: 0 1rem;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   font-weight: 700;
   white-space: nowrap;
 }
 .b:disabled { opacity: .45; cursor: not-allowed; }
 .b-amber { background: var(--amber); color: #1d1505; }
-.b-amber:active:not(:disabled) { background: #e89b0c; }
+/* 深色底主钮按下：再深一级并带一点内阴影（照 Polish 画板深色面板主钮的按下列） */
+.b-amber:active:not(:disabled) { background: #eea213; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .25); }
 .b-ghost { background: transparent; color: var(--on); box-shadow: inset 0 0 0 1px #4b544d; }
+.b-ghost:active:not(:disabled) { background: rgba(255, 255, 255, .12); }
 .b-line { background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-2); }
+.b-line:active:not(:disabled) { background: #e9edf1; box-shadow: inset 0 0 0 1px #a9b3bc, inset 0 1px 2px rgba(17, 29, 38, .08); }
 .b-stop { background: var(--bad); color: #fff; }
+.b-stop:active:not(:disabled) { background: #82231b; }
 .b-wide { width: 100%; }
 /* G02 底部操作条（原型 .bar / Phone:155）：深色点阵底、左标题两行 + 右主按钮，固定吸底 */
 .bar {
@@ -223,7 +238,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   max-width: 430px;
   max-height: 88%;
   overflow: hidden;
-  border-radius: 16px 16px 0 0;
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
   background: var(--paper);
   color: var(--ink);
   animation: rise .18s ease-out;
@@ -238,9 +253,9 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   background: var(--dots), var(--board);
   color: var(--on);
 }
-.sh-h h2 { margin: 0; padding-left: .625rem; border-left: 3px solid var(--amber); font-size: 1.0625rem; line-height: 1.3; }
+.sh-h h2 { margin: 0; padding-left: .625rem; border-left: 3px solid var(--amber); font-size: 1rem; line-height: 1.3; }
 .sh-b { flex: 1; min-height: 0; overflow-y: auto; padding: .875rem 1rem; }
-.sh-err { margin: 0 0 .625rem; padding: .5rem .625rem; border-radius: 8px; background: var(--bad-tint); color: #7e2119; font-size: .8125rem; }
+.sh-err { margin: 0 0 .625rem; padding: .5rem .625rem; border-radius: var(--r-md); background: var(--bad-tint); color: #7e2119; font-size: .8125rem; }
 /* RW03/SH03/SH04 确认槽（原型 isConfirm 的 .sh-b 文案 + .sh-f.two 双钮，Phone:311-314/874-879）：
    槽在 .sh-b 内，双钮布局照 .sh-f.two（左取消右红钮），不带页脚内距 */
 .confirm-text { margin: 0; color: var(--ink-2); font-size: .8125rem; line-height: 1.5; }
@@ -252,20 +267,20 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .bh { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; margin: .75rem 0 .25rem; color: var(--ink-2); font-size: .75rem; }
 .bh:first-child { margin-top: 0; }
 .bh b { color: var(--warn); font: 600 .875rem var(--n); font-variant-numeric: tabular-nums; }
-.tk { display: grid; grid-template-columns: minmax(0, 1fr) 2.75rem; align-items: center; padding: .25rem 0 .25rem .75rem; border-radius: 8px; background: var(--paper-2); }
+.tk { display: grid; grid-template-columns: minmax(0, 1fr) 2.75rem; align-items: center; padding: .25rem 0 .25rem .75rem; border-radius: var(--r-md); background: var(--paper-2); }
 .tk + .tk { margin-top: .25rem; }
 .tk b { display: block; font-weight: 600; }
 .tk small { display: block; color: var(--ink-2); font-size: .75rem; }
 /* SH01 尝试设置字段行（照抄 .fld/.fhint 187-190）：标签与控件两端对齐 */
 .fld { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 3rem; border-bottom: 1px solid var(--line); color: var(--ink-2); font-size: .8125rem; }
-.fld select, .fld input { height: 2.25rem; padding: 0 .375rem; border: 0; border-radius: 8px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink); font-size: 1rem; }
+.fld select, .fld input { height: 2.25rem; padding: 0 .375rem; border: 0; border-radius: var(--r-md); background: var(--paper); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink); font-size: 1rem; }
 .fld input { width: 4rem; text-align: right; font-family: var(--n); }
 .fhint { margin: .375rem 0 0; color: var(--warn); font-size: .75rem; }
 /* SEC-P3-1：#retry-panel 的外距从 index.html 的内联 style 移入（CSP style-src 'self'） */
 #retry-panel { margin-top: .5rem; }
 /* SH02 开始前提醒（照抄 .pw 217-218）。.pw 本条单行书写（剔除清单口径同 .tk） */
 .pw { display: grid; gap: .375rem; margin: .75rem 0 0; padding: 0; list-style: none; }
-.pw li { padding: .5rem .625rem; border-radius: 8px; background: var(--warn-tint); color: #6b4100; font-size: .8125rem; line-height: 1.5; }
+.pw li { padding: .5rem .625rem; border-radius: var(--r-md); background: var(--warn-tint); color: #6b4100; font-size: .8125rem; line-height: 1.5; }
 /* SH05 更多面板分节（照抄 .sec/.chips 191-196）：节序＝开放时间/登录/电脑窗口/运行记录 */
 .sec { padding: .75rem 0; border-bottom: 1px solid var(--line); }
 .sec:first-child { padding-top: 0; }
@@ -275,6 +290,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .sec .b { margin-top: .5rem; }
 .chips { display: flex; gap: .375rem; }
 .chips button { min-height: 2.25rem; padding: 0 .75rem; border: 0; border-radius: 999px; background: var(--paper-2); color: var(--ink-2); font-size: .8125rem; box-shadow: inset 0 0 0 1px var(--line); }
+.chips button:active:not(:disabled) { background: #e9edf1; }
 /* 选中档：原型 .chips button.on（Phone:196）；本页档位由 aria-pressed 承载，两选择器同效 */
 .chips button.on, .chips button[aria-pressed="true"] { background: var(--blue-tint); color: var(--blue); font-weight: 700; box-shadow: inset 0 0 0 1px #b7cfe4; }
 @keyframes rise { from { transform: translateY(1.5rem); opacity: .4; } to { transform: none; opacity: 1; } }
@@ -285,7 +301,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .board {
   margin: 0 .75rem;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   background: var(--dots), var(--board);
   color: var(--on);
   box-shadow: inset 0 0 0 1px var(--board-line);
@@ -309,7 +325,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   gap: .375rem;
   height: 1.375rem;
   padding: 0 .5rem;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: rgba(255, 176, 32, .13);
   color: var(--amber);
   font-size: .75rem;
@@ -376,12 +392,12 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .b-tag.off { background: rgba(255, 255, 255, .06); color: var(--on-2); }
 .b-now { color: var(--on-2); font-size: .75rem; }
 .b-now b { margin-left: .25rem; color: var(--on); font: 400 .875rem var(--n); font-variant-numeric: tabular-nums; }
-.b-title { margin: .625rem 0 0; font-size: 1.0625rem; font-weight: 700; line-height: 1.35; }
+.b-title { margin: .625rem 0 0; font-size: 1rem; font-weight: 700; line-height: 1.35; }
 .b-sub { margin: .125rem 0 0; color: var(--on-2); font-size: .8125rem; overflow-wrap: anywhere; }
 .pick { width: 100%; margin-top: .625rem; }
 /* G10 任务卡（数值照抄 Phone.dc.html 的 .tasks/.task/.ts/.t-cancel 145-153）：
    状态词色档 run/ok/bad/ask 照原型 card() 的 map；.task 本条单行书写（同 .rail 的剔除清单口径） */
-.tasks { margin: .5rem .75rem 0; overflow: hidden; border-radius: 10px; background: var(--paper); box-shadow: 0 0 0 1px var(--line); }
+.tasks { margin: .5rem .75rem 0; overflow: hidden; border-radius: var(--r-lg); background: var(--paper); box-shadow: 0 0 0 1px var(--line); }
 .task { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .125rem .5rem; align-items: baseline; padding: .625rem .75rem; border-bottom: 1px solid var(--line); }
 .task:last-child { border-bottom: 0; }
 .task b { font-weight: 600; overflow-wrap: anywhere; }
@@ -391,13 +407,13 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .ts.ok { color: var(--ok); }
 .ts.bad { color: var(--bad); }
 .ts.ask { color: var(--warn); }
-.t-cancel { grid-column: 1 / -1; justify-self: start; min-height: 2.25rem; margin-top: .25rem; padding: 0 .625rem; border: 0; border-radius: 8px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink-2); font-size: .8125rem; }
+.t-cancel { grid-column: 1 / -1; justify-self: start; min-height: 2.25rem; margin-top: .25rem; padding: 0 .625rem; border: 0; border-radius: var(--r-md); background: var(--paper); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink-2); font-size: .8125rem; }
 /* RW01 列表开合钮（原型 .lnk 154）：左对齐文字钮，随 .board/.tasks 的 .75rem 边距 */
 .lnk { display: block; min-height: 2.75rem; margin: 0 .75rem; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--blue); font-size: .8125rem; text-align: left; }
 /* 配对屏与说明（原型 199-208）：pair-in 是铺在点阵屏上的透明输入层，点屏即聚焦 */
 .pair-v { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -12px; padding-bottom: 1rem; }
 .pair-b { position: relative; }
-.pair-led { position: relative; margin: .25rem 0 .5rem; border-radius: 8px; }
+.pair-led { position: relative; margin: .25rem 0 .5rem; border-radius: var(--r-md); }
 .pair-led:focus-within { box-shadow: 0 0 0 2px var(--amber); outline-offset: 4px; }
 .pair-in {
   position: absolute;
@@ -413,13 +429,13 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 }
 .pair-cap { margin: 0 0 .75rem; color: var(--on-2); font-size: .8125rem; }
 .pair-t { margin: 1rem 1.25rem 0; }
-.pair-t h1 { margin: 0; font-size: 1.25rem; font-weight: 800; }
+.pair-t h1 { margin: 0; font-size: 1.125rem; font-weight: 800; }
 .pair-t p { margin: .375rem 0 0; color: var(--ink-2); font-size: .8125rem; }
 /* EX03/EX04 配对错误条（原型 .pair-err 208） */
 .pair-err {
   margin: .625rem .75rem 0;
   padding: .5rem .625rem;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--bad-tint);
   color: #7e2119;
   font-size: .8125rem;
@@ -459,8 +475,10 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   padding: .25rem .25rem .25rem .75rem;
   background: var(--hall);
 }
-.seg { display: flex; flex: 1; gap: 2px; padding: 3px; border-radius: 8px; background: #dfe4e8; }
-.seg button { flex: 1; min-height: 2.25rem; padding: 0 .25rem; border: 0; border-radius: 6px; background: transparent; color: var(--ink-2); font-size: .8125rem; white-space: nowrap; }
+.seg { display: flex; flex: 1; gap: 2px; padding: 3px; border-radius: var(--r-md); background: #dfe4e8; }
+/* 分段项按下取幽灵按下档；选中项保持白底不翻转 */
+.seg button { flex: 1; min-height: 2.25rem; padding: 0 .25rem; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink-2); font-size: .8125rem; white-space: nowrap; }
+.seg button:active:not([aria-pressed="true"]) { background: rgba(26, 31, 36, .12); color: var(--ink); }
 .seg button[aria-pressed="true"] { background: var(--paper); color: var(--blue); font-weight: 700; box-shadow: 0 1px 3px rgba(31, 50, 65, .12); }
 .seg small { margin-left: .25rem; color: var(--ink-3); font: .75rem var(--n); }
 .search {
@@ -470,16 +488,16 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   margin: 0 0 .5rem;
   padding: 0 .625rem;
   min-height: 2.75rem;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--paper);
   box-shadow: inset 0 0 0 1px var(--line-2);
   color: var(--ink-3);
 }
 .search input { flex: 1; min-width: 0; height: 2.5rem; border: 0; background: transparent; color: var(--ink); font-size: 1rem; }
 /* LD04 勾选冲突提示条（原型 .notice 87） */
-.notice { margin: 0 0 .5rem; padding: .5rem .625rem; border-radius: 8px; background: var(--warn-tint); color: #6b4100; font-size: .8125rem; }
+.notice { margin: 0 0 .5rem; padding: .5rem .625rem; border-radius: var(--r-md); background: var(--warn-tint); color: #6b4100; font-size: .8125rem; }
 /* ---- G07 分组列表（数值照抄 Phone.dc.html 的 .lst/.grp/.nowline/.nowchip 88-97）---- */
-.lst { overflow: hidden; border-radius: 10px; background: var(--paper); box-shadow: 0 0 0 1px var(--line); }
+.lst { overflow: hidden; border-radius: var(--r-lg); background: var(--paper); box-shadow: 0 0 0 1px var(--line); }
 /* 区内既有的两句空态提示（G09 保留）：原型没有此元素，只补内距让它不贴圆角边 */
 .lst > .hint { padding: 10px .75rem; }
 .grp {
@@ -500,7 +518,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .nowline { position: relative; display: flex; align-items: center; height: 1.75rem; padding: 0 .75rem 0 1.5rem; background: var(--paper); border-bottom: 1px solid var(--line); }
 .nowline::before { content: ""; position: absolute; right: .75rem; left: .6875rem; top: 50%; border-top: 1.5px solid #e07b12; }
 .nowline::after { content: ""; position: absolute; left: .6875rem; top: 50%; width: .5rem; height: .5rem; margin: -.25rem 0 0 -.25rem; border-radius: 50%; background: #e07b12; box-shadow: 0 0 0 3px rgba(224, 123, 18, .2); }
-.nowchip { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: .375rem; height: 1.25rem; padding: 0 .5rem; border-radius: 4px; background: #fff4e6; color: #8f4a00; box-shadow: inset 0 0 0 1px #f2c58f; font-size: .75rem; }
+.nowchip { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: .375rem; height: 1.25rem; padding: 0 .5rem; border-radius: var(--r-xs); background: #fff4e6; color: #8f4a00; box-shadow: inset 0 0 0 1px #f2c58f; font-size: .75rem; }
 .nowchip::before { content: ""; width: .375rem; height: .375rem; border-radius: 50%; background: #e07b12; }
 .nowchip b { font-family: var(--n); font-variant-numeric: tabular-nums; font-weight: 600; }
 /* ---- D9 手机页时间轴与四层卡片（源自 G05 Phone.dc.html .row 系，单列 flex 排布；.row .l2/.l3 已替代旧 .row .sub，SH05 已独立用 .sec）---- */
@@ -511,7 +529,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .tl-t { font: 600 1rem/1.05 var(--n); font-stretch: 85%; font-variant-numeric: tabular-nums; color: var(--ink); }
 .tl-t.txt { font: 500 .75rem/1.25 var(--font-ui); color: var(--ink-3); }
 .tl-day { color: var(--ink-3); font-size: .6875rem; white-space: nowrap; }
-.tl-batch { display: inline-block; width: fit-content; padding: 0 .25rem; border-radius: 4px; background: var(--warn-tint); color: var(--warn); font-size: .625rem; font-weight: 700; line-height: 1.3; white-space: nowrap; }
+.tl-batch { display: inline-block; width: fit-content; padding: 0 .25rem; border-radius: var(--r-xs); background: var(--warn-tint); color: var(--warn); font-size: .6875rem; font-weight: 700; line-height: 1.3; white-space: nowrap; }
 .tl-dot { position: absolute; left: .375rem; top: .75rem; width: .6875rem; height: .6875rem; margin: 0; border-radius: 50%; flex: none; background: var(--paper); border: 2px solid var(--ink-3); }
 .tl-dot.open { background: #d96b00; border-color: #d96b00; }
 .tl-dot.next { background: var(--amber); border-color: var(--amber); box-shadow: 0 0 0 3.5px rgba(255, 176, 32, .28); }
@@ -520,10 +538,11 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .tl-cards, .tl-below { display: flex; flex-direction: column; gap: .4375rem; min-width: 0; }
 .tl-below { padding: .5rem; background: var(--paper); border-bottom: 1px solid var(--line); }
 #signed-items { display: flex; flex-direction: column; gap: .4375rem; }
-.row { position: relative; display: flex; flex-direction: column; gap: .3125rem; padding: .5rem .5625rem; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); cursor: pointer; }
-.row:active { background: #f5f8fa; }
+.row { position: relative; display: flex; flex-direction: column; gap: .3125rem; padding: .5rem .5625rem; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--paper); cursor: pointer; transition: background var(--t-fast), border-color var(--t-fast); }
+/* 列表卡按下底色再深一点（照 Polish 画板列表卡按下列）；触屏上这是唯一反馈 */
+.row:active { background: #f1f5f8; }
 .row.sel, .row.sel:active { background: var(--blue-tint); border-color: #9dc0de; }
-.row.sel::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; border-radius: 8px 0 0 8px; background: var(--blue); }
+.row.sel::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; border-radius: var(--r-md) 0 0 var(--r-md); background: var(--blue); }
 .row.off { cursor: default; }
 .row.off:active { background: var(--paper); }
 .row.dim { background: #fafbfc; }
@@ -540,11 +559,11 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .l2-l > .sign-end { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .l2-r { display: flex; flex-wrap: nowrap; align-items: center; gap: .25rem; margin-left: auto; flex: none; white-space: nowrap; }
 .type-tag { display: inline-flex; align-items: center; gap: .3125rem; min-width: 0; max-width: 6.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); font-size: .6875rem; line-height: 1.25rem; }
-.type-tag::before { content: ""; flex: none; width: .4375rem; height: .4375rem; border-radius: 2px; background: #8a96a1; }
+.type-tag::before { content: ""; flex: none; width: .4375rem; height: .4375rem; border-radius: var(--r-xs); background: #8a96a1; }
 .sign-end { color: var(--ink-3); font-size: .6875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .left { color: var(--ink-2); font: .8125rem var(--n); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .left.soon { color: var(--warn); font-weight: 700; }
-.l3 { display: flex; flex-direction: column; gap: .1875rem; padding: .3125rem .4375rem; border-radius: 6px; background: var(--paper-2); color: var(--ink-2); font-size: .6875rem; line-height: 1.35; }
+.l3 { display: flex; flex-direction: column; gap: .1875rem; padding: .3125rem .4375rem; border-radius: var(--r-sm); background: var(--paper-2); color: var(--ink-2); font-size: .6875rem; line-height: 1.35; }
 .row.sel .l3 { background: rgba(255, 255, 255, .72); }
 .l3-r { display: flex; align-items: baseline; gap: .125rem .5625rem; min-width: 0; }
 .l3-c { flex: 1 1 0; display: flex; align-items: baseline; gap: .1875rem; min-width: 0; overflow: hidden; }
@@ -555,7 +574,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .l4 { display: flex; flex-direction: column; gap: .1875rem; }
 .note-m { display: block; color: var(--bad); font-size: .75rem; overflow-wrap: anywhere; }
 .note-s { display: block; color: var(--ok); font-size: .75rem; overflow-wrap: anywhere; }
-.flag { padding: 1px .3125rem; border-radius: 4px; background: var(--blue-tint); color: var(--blue); font-size: .6875rem; line-height: 1.35; white-space: nowrap; }
+.flag { padding: 1px .3125rem; border-radius: var(--r-xs); background: var(--blue-tint); color: var(--blue); font-size: .6875rem; line-height: 1.35; white-space: nowrap; }
 .row.sel .flag { background: #fff; }
 .flag.warn, .row.sel .flag.warn { background: var(--warn-tint); color: var(--warn); }
 .flag.next { display: none; }
@@ -571,7 +590,7 @@ details.card > summary {
   align-items: center;
   gap: 6px;
   cursor: pointer;
-  font-size: 15px;
+  font-size: 14px;
   color: var(--ink);
   list-style: none;
 }
@@ -582,7 +601,7 @@ details.card[open] > summary::before { content: "▾"; }
    的 meta 行 .row .sub（原型 Phone.dc.html:111 的 .sub 无边框无外距，间距只有 margin-top:.125rem）；
    列表行 meta 由上面带作用域的 .row .sub 承担 */
 /* UI-F10 运行记录（原型 .logs，Phone:197 照抄）：等宽字体、纸底、内框、去序号 */
-.logs { margin: 0; padding: .5rem .625rem; max-height: 220px; overflow-y: auto; border-radius: 8px; background: #fbfcfd; box-shadow: inset 0 0 0 1px var(--line); color: #53616b; font: .6875rem/1.6 var(--mono); list-style: none; }
+.logs { margin: 0; padding: .5rem .625rem; max-height: 220px; overflow-y: auto; border-radius: var(--r-md); background: #fbfcfd; box-shadow: inset 0 0 0 1px var(--line); color: #53616b; font: .6875rem/1.6 var(--mono); list-style: none; }
 .logs li { overflow-wrap: anywhere; }
 
 /* ---- RL01–RL08/G11 重新登录 sheet（数值照抄 Phone.dc.html 的 .sh-f 174-175、
@@ -595,13 +614,13 @@ details.card[open] > summary::before { content: "▾"; }
 .rel-lead { margin: 0 0 .75rem; color: var(--ink-2); font-size: .8125rem; line-height: 1.5; overflow-wrap: anywhere; }
 .fld2 { display: block; margin-bottom: .625rem; }
 .lb { display: block; margin-bottom: .25rem; color: var(--ink-2); font-size: .75rem; }
-.txt-in { display: block; width: 100%; height: 2.75rem; padding: 0 .75rem; border: 0; border-radius: 8px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink); font-size: 1rem; }
+.txt-in { display: block; width: 100%; height: 2.75rem; padding: 0 .75rem; border: 0; border-radius: var(--r-md); background: var(--paper); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink); font-size: 1rem; }
 .txt-in:focus { box-shadow: inset 0 0 0 2px var(--blue); }
-.captcha { position: relative; display: flex; align-items: center; justify-content: center; height: 4.25rem; margin-bottom: .625rem; overflow: hidden; border-radius: 8px; background: #fff; box-shadow: inset 0 0 0 1px var(--line-2); user-select: none; }
+.captcha { position: relative; display: flex; align-items: center; justify-content: center; height: 4.25rem; margin-bottom: .625rem; overflow: hidden; border-radius: var(--r-md); background: #fff; box-shadow: inset 0 0 0 1px var(--line-2); user-select: none; }
 #captcha { width: 100%; height: 100%; object-fit: contain; display: block; }
-.code-in { display: block; width: 100%; height: 3rem; padding: 0 .75rem; border: 0; border-radius: 8px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink); font: 600 1.25rem var(--n); letter-spacing: .3em; text-align: center; }
+.code-in { display: block; width: 100%; height: 3rem; padding: 0 .75rem; border: 0; border-radius: var(--r-md); background: var(--paper); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--ink); font: 600 1.25rem var(--n); letter-spacing: .3em; text-align: center; }
 .code-in:focus { box-shadow: inset 0 0 0 2px var(--blue); }
-.rel-auto { display: flex; align-items: center; gap: .5rem; margin: 0 0 .625rem; padding: .5rem .625rem; border-radius: 8px; background: var(--ok-tint); color: var(--ok); font-size: .8125rem; }
+.rel-auto { display: flex; align-items: center; gap: .5rem; margin: 0 0 .625rem; padding: .5rem .625rem; border-radius: var(--r-md); background: var(--ok-tint); color: var(--ok); font-size: .8125rem; }
 .chk { display: flex; align-items: flex-start; gap: .625rem; margin-top: .75rem; cursor: pointer; }
 .chk input { flex: none; width: 1.25rem; height: 1.25rem; margin: .125rem 0 0; accent-color: var(--blue); }
 .chk b { display: block; font-weight: 600; }
@@ -627,7 +646,7 @@ details.card[open] > summary::before { content: "▾"; }
 
 /* 冲突原因、跨天时段、报后可退、可取消至（20261107-conflict-cancel；照原型 Phone.dc.html 的 .flag.clash / .why / .tl-* / .rf / .cx-n，
  * 色值沿用本文件 token，rem 按 16px 换算）。G05 行重构后行内元素改挂 .row 三列网格 */
-.flag.clash { display: inline-flex; align-items: center; gap: 3px; padding: 0 4px 0 5px; border: 1px dashed var(--ink-3); border-radius: 4px; background: transparent; color: var(--ink-2); font-size: 11px; line-height: 20px; }
+.flag.clash { display: inline-flex; align-items: center; gap: 3px; padding: 0 4px 0 5px; border: 1px dashed var(--ink-3); border-radius: var(--r-xs); background: transparent; color: var(--ink-2); font-size: 11px; line-height: 20px; }
 /* UI-F11（原型 Phone:288 的 svg 感叹号圆圈）：圆内字形由字母 i 改感叹号 */
 .flag.clash::after { content: "!"; display: inline-flex; align-items: center; justify-content: center; width: 12px; height: 12px; border: 1.5px solid currentColor; border-radius: 50%; font: 700 9px/1 var(--font-ui); }
 .row.clash, .row.clash:active { cursor: pointer; }
@@ -638,13 +657,13 @@ details.card[open] > summary::before { content: "▾"; }
 .rf.no { color: var(--warn); font-weight: 600; }
 /* 奖励徽标（实践分 · 虚拟工资，D9 在第一层 .l1-r 右侧呈现，取代原型 Phone.dc.html 的 .sub .rw）：
  * 同步中只换色不画底，拿到详情才是纸色小标签；0 分也照实显示「0 分」 */
-.rw { display: inline-block; padding: 0 .3125rem; border-radius: 4px; background: var(--paper-2); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font-size: .6875rem; line-height: 1.25rem; white-space: nowrap; }
+.rw { display: inline-block; padding: 0 .3125rem; border-radius: var(--r-xs); background: var(--paper-2); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font-size: .6875rem; line-height: 1.25rem; white-space: nowrap; }
 .rw.p { background: transparent; box-shadow: none; color: var(--warn); }
 .row.sel .rw:not(.p) { background: #fff; }
 /* 已报名行注「可取消至 …」（原型 .cx-n 126） */
 .cx-n { display: block; margin-top: .125rem; color: var(--ink-2); font-size: .75rem; overflow-wrap: anywhere; }
 /* 原因面板在卡片内占满全宽（原型 .why 127 占满整行宽度） */
-.why { display: block; width: 100%; margin-top: 8px; padding: 10px 12px 12px; border-radius: 8px; background: var(--paper-2); box-shadow: inset 0 0 0 1px var(--line); font-size: 12px; line-height: 1.5; cursor: default; }
+.why { display: block; width: 100%; margin-top: 8px; padding: 10px 12px 12px; border-radius: var(--r-md); background: var(--paper-2); box-shadow: inset 0 0 0 1px var(--line); font-size: 12px; line-height: 1.5; cursor: default; }
 .why-t { display: block; margin: 0 0 6px; font-size: 13px; font-weight: 700; }
 .why-r { margin: 0; }
 .why-row { display: flex; gap: 10px; margin-bottom: 2px; }
@@ -652,17 +671,17 @@ details.card[open] > summary::before { content: "▾"; }
 .why-r dd { flex: 1; min-width: 0; margin: 0; color: var(--ink-2); overflow-wrap: anywhere; }
 .why-r dd b { color: var(--ink); font-weight: 600; }
 .tl { display: block; margin: 8px 0; }
-.tl-track { position: relative; display: block; height: 34px; border-radius: 4px; background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); }
+.tl-track { position: relative; display: block; height: 34px; border-radius: var(--r-xs); background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); }
 .tl-track i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line-2); }
 .tl-ov { position: absolute; top: 0; bottom: 0; background: rgba(182, 50, 39, .2); border-left: 1.5px dashed var(--bad); border-right: 1.5px dashed var(--bad); }
-.tl-bar { position: absolute; height: 9px; border-radius: 2px; }
+.tl-bar { position: absolute; height: 9px; border-radius: var(--r-xs); }
 .tl-bar.bar-a { top: 6px; background: #d98a00; }
 .tl-bar.bar-b { bottom: 6px; background: var(--blue); }
 /* 文案小项：日标签字体随原型（Phone.dc.html:138）用数字字体 */
 .tl-d { display: flex; margin-top: 3px; color: var(--ink-3); font-size: 11px; font-family: var(--n); }
 .tl-d span { flex: 1; min-width: 0; text-align: center; }
 .tl-k { display: flex; gap: 12px; margin-top: 4px; color: var(--ink-2); font-size: 11px; }
-.tl-k span::before { content: ""; display: inline-block; width: 10px; height: 6px; margin-right: 4px; border-radius: 2px; vertical-align: 1px; }
+.tl-k span::before { content: ""; display: inline-block; width: 10px; height: 6px; margin-right: 4px; border-radius: var(--r-xs); vertical-align: 1px; }
 .tl-k .k-a::before { background: #d98a00; }
 .tl-k .k-b::before { background: var(--blue); }
 .tl-k .k-o::before { background: rgba(182, 50, 39, .2); box-shadow: inset 1.5px 0 0 var(--bad), inset -1.5px 0 0 var(--bad); }

@@ -47,7 +47,7 @@ export function paintRoute() {
     { name: "向学校核对", time: terminal ? "已核对" : "结束时", done: terminal },
   ];
   const currentIndex = terminal ? stations.length : stations.findIndex((station) => !station.done);
-  box.innerHTML = '<div class="route" style="--n:' + stations.length + '" aria-label="这次报名的时间点">' +
+  box.innerHTML = '<div class="route" aria-label="这次报名的时间点">' +
     stations.map((station, i) => {
       const state = station.done ? "done" : i === currentIndex ? (station.hot ? "hot" : "now") : "todo";
       return '<div class="stn" data-s="' + state + '"><i class="stn-dot"></i><span class="stn-name">' + esc(station.name) +

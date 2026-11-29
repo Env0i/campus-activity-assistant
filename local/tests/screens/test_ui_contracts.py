@@ -358,6 +358,100 @@ out.push({ ui: clockUiState(), hint: clockRetryText(), due: clockRetryDueText(),
         self.assertIn("clock-retry-hint", top_js)
         self.assertIn('[data-state="retrying"]', styles)
 
+
+class ClockPopCardTests(unittest.TestCase):
+    """时间详情卡换深色头点阵卡后的结构契约（原型 Main.dc.html popclock 场景）。
+
+    沙箱不加载 led.js，也不解析 innerHTML 成子节点：点阵用替身、
+    动态子元素的文字从渲染出的 html 串里取。"""
+
+
+    def test_ready_card_drops_close_and_moves_life_row(self):
+        res = run_js(r"""
+setBusinessNow(Date.now());
+S.clockPopOpen = true;
+renderClockPop();
+const html = document.querySelector("#clock-pop").innerHTML;
+const detailsAt = html.indexOf("<details");
+out.push({ html, detailsAt });
+""")
+        html = res[0]["html"]
+        self.assertNotIn("clock-pop-close", html, "深色卡没有右上角 ×，Esc 与点击外部负责关闭")
+        self.assertIn('<span class="sc-chip" data-tone="ok"><i></i>'
+                      '<span id="clock-pop-chip-text">已校准</span></span>', html)
+        self.assertNotIn("上次退出", html[:res[0]["detailsAt"]],
+                         "「上次退出」收进「时间来源」折叠，主明细不再出现")
+        self.assertIn("<dt>上次退出</dt>", html[res[0]["detailsAt"]:])
+
+    def test_failure_rows_only_appear_with_records(self):
+        res = run_js(r"""
+setBusinessNow(Date.now());
+S.clockPopOpen = true;
+renderClockPop();
+const clean = document.querySelector("#clock-pop").innerHTML;
+ingestBusinessClock({ schema: 1, owner_id: "harness-clock", generation: (S.businessClock.gen || 0) + 1,
+  state: "unavailable", epoch_s: Date.now() / 1000, tick_s: 0, sampled_tick_s: 0,
+  uncertainty_s: 0, source: "qa", age_s: 0, retry_in_s: 10, retry_attempt: 2,
+  last_failure_source: "ntp.aliyun.com", last_failure_reason: "timeout", reason: "测试注入" });
+renderClockPop();
+const failed = document.querySelector("#clock-pop").innerHTML;
+out.push({ clean, failed, due: clockRetryDueText(), source: clockFailureSourceText(),
+  reason: clockFailureReasonText() });
+""")
+        clean = res[0]["clean"]
+        for label in ("下一次重试", "最近失败来源", "最近失败原因"):
+            self.assertNotIn(label, clean, "没有失败记录时主明细不画失败三行")
+        failed = res[0]["failed"]
+        self.assertIn("<dt>下一次重试</dt><dd>" + res[0]["due"] + "</dd>", failed)
+        self.assertIn("<dt>最近失败来源</dt><dd>" + res[0]["source"] + "</dd>", failed)
+        self.assertIn("<dt>最近失败原因</dt><dd>" + res[0]["reason"] + "</dd>", failed)
+
+    def test_led_paints_and_falls_back_to_text(self):
+        res = run_js(r"""
+const ledCalls = [];
+window.LED_UI = {
+  renderLed: (el, text, tone) => { el.dataset.tone = tone; ledCalls.push([text, tone]); },
+  clearLed: (el) => { delete el.dataset.tone; },
+};
+S.clockPopOpen = true;
+renderClockPop();
+const readyTime = $("#clock-pop-time").textContent;
+ingestBusinessClock({ schema: 1, owner_id: "harness-clock", generation: (S.businessClock.gen || 0) + 1,
+  state: "unavailable", epoch_s: Date.now() / 1000, tick_s: 0, sampled_tick_s: 0,
+  uncertainty_s: 0, source: "qa", age_s: 0, reason: "测试注入" });
+renderClockPop();
+delete window.LED_UI;
+renderClockPop();
+const fallbackTime = $("#clock-pop-time").textContent;
+out.push({ ledCalls, readyTime, fallbackTime });
+""")
+        calls = res[0]["ledCalls"]
+        self.assertGreaterEqual(len(calls), 2, "点阵替身至少在 ready 与不可用两态各收到一次绘制")
+        self.assertRegex(calls[0][0], r"^\d{2}:\d{2}:\d{2}$")
+        self.assertEqual(calls[0][1], "amber", "ready 态点阵用琥珀")
+        self.assertEqual(calls[-1][0], "--:--:--")
+        self.assertEqual(calls[-1][1], "off", "取不到时间点阵画 --:--:-- 用灭点")
+        self.assertRegex(res[0]["readyTime"], r"^\d{2}:\d{2}:\d{2}$")
+        self.assertEqual(res[0]["fallbackTime"], "--:--:--",
+                         "LED_UI 缺席时渲染不报错，回退文本仍写着时间串")
+
+    def test_tick_repaints_the_open_clock_card(self):
+        """时间卡开着时，业务时钟走过几秒后一次 tick 就要刷新走字。"""
+        res = run_js(r"""
+setBusinessNow(Date.UTC(2026, 10, 6, 6, 0, 0));
+S.clockPopOpen = true;
+renderClockPop();
+const before = $("#clock-pop-time").textContent;
+__advanceMono(7000);
+tick();
+const after = $("#clock-pop-time").textContent;
+out.push({ before, after });
+""")
+        before, after = res[0]["before"], res[0]["after"]
+        self.assertRegex(before, r"^\d{2}:\d{2}:\d{2}$")
+        self.assertRegex(after, r"^\d{2}:\d{2}:\d{2}$")
+        self.assertNotEqual(after, before, "业务时钟走过后 tick 必须重画时间卡走字")
+
 # ==================== 源自 test_ui_contract_components.py ====================
 """界面契约：渠道安装、高级组件弹窗与文档同步。"""
 
@@ -1203,18 +1297,20 @@ sys.path.insert(0, str(TESTS))
 
 
 class FilterControlTests(unittest.TestCase):
-    """两个筛选控件：全部/需要/无需 三态都必须存在。"""
+    """两个筛选菜单（筛选胶囊条，原型 FilterBar 画板）：全部/需要/无需 三态都必须存在。"""
 
     def test_index_has_checkin_and_checkout_selects(self):
         html = read("ui/index.html")
         for key in ("checkin", "checkout"):
-            self.assertIn('id="%s"' % key, html, "index.html 缺少 #%s 筛选控件" % key)
+            self.assertIn('id="%s"' % key, html, "index.html 缺少 #%s 筛选菜单" % key)
             self.assertIn('aria-label="%s要求"' % ("签到" if key == "checkin" else "签退"), html,
                           "#%s 需要 aria 名称，状态不能只靠位置表达" % key)
         for key in ("checkin", "checkout"):
+            menu_start = html.index('id="%s"' % key)
+            menu = html[menu_start:html.index("</div>", menu_start)]
             for value, label in (("all", "全部"), ("yes", "需要"), ("no", "无需")):
-                self.assertIn('<option value="%s">%s</option>' % (value, label), html,
-                              "#%s 缺少「%s」选项（%s）" % (key, label, value))
+                self.assertIn('data-value="%s">%s</button>' % (value, label), menu,
+                              "#%s 菜单缺少「%s」选项（%s）" % (key, label, value))
 
     def test_app_js_keeps_filter_prefs(self):
         js = read("ui/app.js")
@@ -8964,7 +9060,7 @@ class WithdrawRowPrototypeTests(unittest.TestCase):
                          "黄底旧确认条类名已换 .ph-confirm，样式规则一并删除")
 
     def test_row_sentence_uses_real_version_and_hyphen_time(self):
-        """TM10：已同意句照原型 Main:2490——时间 MM-DD HH:mm（连字符，秒丢弃）、
+        """TM10：已同意句照原型 Main:3110——时间 MM-DD HH:mm（连字符，秒丢弃）、
         版本读真实数据；未同意句保留现有文案，链接钮未同意时隐藏。"""
         res = run_js(r"""
 S.terms = { version: "r9", acceptedVersion: "r9", acceptedAt: "2026-11-08 09:12:33" };
@@ -8980,8 +9076,8 @@ out.push({ acceptedText, linkShown,
 """)
         row = res[0]
         self.assertEqual(row["acceptedText"],
-                         "你在 11-08 09:12 同意了 r9 版，全文都能在这里看。",
-                         "D8 精简文案：连字符时间＋真实版本")
+                         "已在 11-08 09:12 同意 r9 版。",
+                         "精简文案：连字符时间＋真实版本")
         self.assertTrue(row["linkShown"], "已同意且确认条未展开时显示句内「撤回同意」")
         self.assertEqual(row["deniedText"],
                          "还没有同意这一版：登录、登录检查、自动登录、刷新活动和开始计划都已停用。",
@@ -9412,12 +9508,13 @@ out.push({ rejected, threw: { state: S.update.state, text: S.update.result.text 
     def test_ready_clock_popover_does_not_repeat_pc_time_disclaimer(self):
         """已校准时钟弹层不在说明和页脚同时复读「不会修改电脑时间」。"""
         res = run_js(r"""
+setBusinessNow(Date.now());
 renderClockPop();
 const html = document.querySelector("#clock-pop").innerHTML;
-out.push({ html, totalMentions: (html.match(/电脑时间|电脑的时间/g) || []).length });
+const note = (html.match(/id="clock-pop-note">([^<]*)</) || [])[1] || "";
+out.push({ html, note, totalMentions: (html.match(/电脑时间|电脑的时间/g) || []).length });
 """)
-        self.assertIn('<p class="pop-explain">报名按这个时间执行。</p>', res[0]["html"])
-        self.assertIn('<span class="pop-note">不会修改电脑时间</span>', res[0]["html"])
+        self.assertEqual(res[0]["note"], "报名按这个时间执行。不会修改电脑时间。")
         self.assertEqual(res[0]["totalMentions"], 1)
 
 
@@ -10045,6 +10142,28 @@ out.push({
         self.assertEqual(r["inst"]["note"], "完整安装包 92.4 MB，下载后先校验，再由你决定什么时候安\u2060装")
         self.assertEqual(r["fallback"], r["inst"])
         self.assertEqual(r["instBare"]["note"], "")
+
+
+class TermsAcceptedSentenceTests(unittest.TestCase):
+    """条款已同意句照原型（TM10，Main:3110）：有同意时间写「已在 MM-DD HH:mm 同意 <版本> 版。」，
+    没有时间写「已同意 <版本> 版。」；两种都仍带真实版本号。"""
+
+    def test_accepted_sentence_with_and_without_time(self):
+        res = run_js(r"""
+S.terms = { version: "r9", acceptedVersion: "r9", acceptedAt: "" };
+paintTermsRow();
+const noTime = document.querySelector("#settings-terms-state").textContent;
+S.terms.acceptedAt = "2026-11-08 09:12:33";
+paintTermsRow();
+const withTime = document.querySelector("#settings-terms-state").textContent;
+out.push({ noTime, withTime });
+""")
+        r = res[0]
+        self.assertEqual(r["noTime"], "已同意 r9 版。", "没有同意时间就不再拼时间")
+        self.assertIn("已在", r["withTime"])
+        self.assertIn("同意", r["withTime"])
+        self.assertIn("11-08 09:12", r["withTime"], "时间仍是 MM-DD HH:mm（连字符，秒丢弃）")
+        self.assertIn("r9", r["withTime"], "版本读真实数据")
 
 
 if __name__ == "__main__":

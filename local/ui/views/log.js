@@ -43,9 +43,14 @@ function addLog(line) {
   box.appendChild(row);
   while (box.childElementCount > 500) box.removeChild(box.firstChild);
   box.scrollTop = box.scrollHeight;
-  /* 收起时顶栏显示最新一句 */
+  /* 收起条只露最新一句：开头的级别标签（[OK]、[!]、[X]、▶ 及其后空格）不进收起条，
+   * 级别改由句前小圆点的颜色讲（配色照上面展开行的着色规则）；展开区的行仍保留原话。 */
   const last = $("#log-last");
-  if (last && text.trim()) last.textContent = stamp + "  " + text.trim();
+  if (last && text.trim()) {
+    const dot = $("#log-last-dot");
+    if (dot) dot.dataset.k = kind;
+    last.textContent = stamp + "  " + text.replace(/^(?:\[(?:OK|!|X)\]|▶)[ \t]*/, "").trim();
+  }
   requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
 }
 
