@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import io
+import linecache
 import sys
 import tempfile
 import threading
@@ -1803,6 +1804,359 @@ class CoordinatorLockOrderTests(unittest.TestCase):
         self.assertEqual(events.count("plan_done"), 1, "恰好一次 plan_done")
         self.assertEqual(coord.published_status(), "completed")
         self.assertTrue(coord._emit_errors, "回调异常必须留下可审阅记录")
+
+
+class PlanAppendTests(unittest.TestCase):
+    """决策 019：计划运行中可以追加场次；收尾与追加在同一把锁里判定。"""
+
+    START = 1793100000.0
+
+    def _activity(self, aid, sign_ts):
+        return {"id": aid, "name": aid,
+                "sign_start": school_time_text(sign_ts),
+                "sign_end": school_time_text(sign_ts + 86400),
+                "act_start": "2099-01-03 09:00:00",
+                "act_end": "2099-01-03 11:00:00",
+                "signed": False}
+
+    def _spec(self, aid, task_id, sign_ts, now):
+        return TaskSpec.from_activity(self._activity(aid, sign_ts), task_id, now=now)
+
+    @staticmethod
+    def _manual_clock(start):
+        """不自动推进的假时钟：只有用例显式改 clock["t"] 才走时间。"""
+        clock = {"t": start}
+        return clock, lambda: clock["t"], lambda seconds: time.sleep(0)
+
+    def _join(self, coord, timeout=5.0):
+        coord._thread.join(timeout)
+        self.assertFalse(coord._thread.is_alive(), "调度线程必须收尾")
+
+    def test_appended_earlier_task_launches_before_original(self):
+        clock, now, sleep = self._manual_clock(self.START)
+        original = self._spec("late", "task-01-late", self.START + 3600, now())
+        appended = self._spec("early", "task-02-early", self.START + 1800, now())
+        launched = []
+        early_done, late_done = threading.Event(), threading.Event()
+
+        def runner(spec, cancel_event, status):
+            launched.append(spec.task_id)
+            (early_done if spec.task_id == "task-02-early" else late_done).set()
+            return {"status": "success"}
+
+        coord = PlanCoordinator("p-append", [original], runner, lambda *a: None,
+                                now=now, sleep=sleep)
+        coord.start()
+        self.assertTrue(coord.add_tasks([appended]))
+        clock["t"] = self.START + 1800 - 100
+        self.assertTrue(early_done.wait(5), "追加的更早场次必须到点先跑")
+        self.assertEqual(launched, ["task-02-early"])
+        clock["t"] = self.START + 3600 - 100
+        self.assertTrue(late_done.wait(5), "原有场次必须在自己准备时刻开跑")
+        self._join(coord)
+        self.assertEqual(launched, ["task-02-early", "task-01-late"])
+
+    def test_append_while_submitting_runs_and_plan_done_is_single(self):
+        clock, now, sleep = self._manual_clock(self.START)
+        entered, gate, later_done = threading.Event(), threading.Event(), threading.Event()
+        events = []
+
+        def emit(kind, payload):
+            events.append((kind, payload))
+
+        original = self._spec("open", "task-01-open", self.START - 10, now())
+        appended = self._spec("later", "task-02-later", self.START + 400, now())
+
+        def runner(spec, cancel_event, status):
+            if spec.task_id == "task-01-open":
+                entered.set()
+                gate.wait(5)
+                return {"status": "success"}
+            later_done.set()
+            return {"status": "success"}
+
+        coord = PlanCoordinator("p-running", [original], runner, emit, now=now, sleep=sleep)
+        coord.start()
+        self.assertTrue(entered.wait(5))
+        self.assertTrue(coord.add_tasks([appended]), "提交中追加必须被接纳")
+        clock["t"] = self.START + 400 - 100
+        self.assertTrue(later_done.wait(5), "追加场必须照常到点启动")
+        gate.set()
+        self._join(coord)
+        kinds = [kind for kind, _ in events]
+        dones = [payload for kind, payload in events if kind == "plan_done"]
+        self.assertEqual(len(dones), 1, "plan_done 只发一次")
+        self.assertEqual(dones[0]["summary"]["total"], 2, "summary 必须含追加场")
+        self.assertEqual(kinds.index("plan_done"), len(kinds) - 1,
+                         "plan_done 必须在追加场结束之后")
+
+    def test_add_tasks_rejects_after_stop_done_and_clock_loss(self):
+        clock, now, sleep = self._manual_clock(self.START)
+        spec = self._spec("a", "task-01-a", self.START + 3600, now())
+        coord = PlanCoordinator("p-stop", [spec], lambda *a: {"status": "success"},
+                                lambda *a: None, now=now, sleep=sleep)
+        coord.start()
+        self.assertTrue(coord.stop())
+        self.assertFalse(coord.add_tasks([self._spec("b", "task-02-b", self.START + 3600, now())]))
+        self._join(coord)
+
+        spec = self._spec("a", "task-01-a", self.START - 10, now())
+        coord = PlanCoordinator("p-done", [spec], lambda *a: {"status": "success"},
+                                lambda *a: None, now=now, sleep=sleep)
+        coord.start()
+        self._join(coord)
+        self.assertFalse(coord.add_tasks([self._spec("b", "task-02-b", self.START + 3600, now())]))
+
+        calls = {"n": 0}
+
+        def flaky():
+            calls["n"] += 1
+            if calls["n"] > 1:
+                raise ClockUnavailable("锚点过期")
+            return self.START
+
+        spec = self._spec("a", "task-01-a", self.START + 3600, self.START)
+        coord = PlanCoordinator("p-clock", [spec], lambda *a: {"status": "success"},
+                                lambda *a: None, now=flaky, sleep=lambda seconds: None)
+        coord.start()
+        self._join(coord)
+        self.assertFalse(coord.add_tasks([self._spec("b", "task-02-b", self.START + 3600, self.START)]))
+
+    def test_duplicate_task_id_rejects_whole_batch(self):
+        clock, now, sleep = self._manual_clock(self.START)
+        first = self._spec("a", "task-01-a", self.START + 3600, now())
+        dup = self._spec("b", "task-01-a", self.START + 3600, now())
+        extra = self._spec("c", "task-02-c", self.START + 3600, now())
+        coord = PlanCoordinator("p-dup", [first], lambda *a: {"status": "success"},
+                                lambda *a: None, now=now, sleep=sleep)
+        self.assertFalse(coord.add_tasks([extra, dup]), "重复编号必须整批拒绝")
+        self.assertEqual([t["task_id"] for t in coord.snapshot()["tasks"]], ["task-01-a"])
+        self.assertFalse(coord.add_tasks([extra, extra]), "批内重复也必须整批拒绝")
+        self.assertEqual([t["task_id"] for t in coord.snapshot()["tasks"]], ["task-01-a"])
+
+    def test_append_in_finishing_window_runs_or_is_rejected(self):
+        """追加与收尾共用一把锁：返回 True 的追加场必须真的启动。
+
+        用行级跟踪把调度线程停在「锁外置位收尾标记」那一行（正确实现不会停在
+        那里——标记在锁内）；停顿处再调 add_tasks，模拟两个动作同时发生。
+        """
+        clock, now, sleep = self._manual_clock(self.START)
+        gate, entered, appended_ran = threading.Event(), threading.Event(), threading.Event()
+        paused, release = threading.Event(), threading.Event()
+        original = self._spec("a", "task-01-a", self.START - 10, now())
+        appended = self._spec("b", "task-02-b", self.START - 5, now())
+
+        def runner(spec, cancel_event, status):
+            if spec.task_id == "task-01-a":
+                entered.set()
+                gate.wait(5)
+            else:
+                appended_ran.set()
+            return {"status": "success"}
+
+        coord = PlanCoordinator("p-race", [original], runner, lambda *a: None,
+                                now=now, sleep=sleep)
+
+        def trace(frame, event, arg):
+            if event == "line" and frame.f_code.co_name == "_run":
+                source = linecache.getline(frame.f_code.co_filename, frame.f_lineno).strip()
+                if source == "self._finished = True" and not coord._lock._is_owned():
+                    paused.set()
+                    release.wait(5)
+            return trace
+
+        threading.settrace(trace)
+        self.addCleanup(threading.settrace, None)
+        coord.start()
+        self.assertTrue(entered.wait(5))
+        gate.set()
+        accepted = False
+        if paused.wait(0.5):
+            accepted = coord.add_tasks([appended])
+            release.set()
+        self._join(coord)
+        if accepted:
+            self.assertTrue(appended_ran.wait(2), "返回 True 的追加场必须真的启动")
+        self.assertFalse(coord.add_tasks([self._spec("c", "task-03-c", self.START, now())]),
+                         "收尾之后必须拒绝")
+
+    def test_add_tasks_publishes_plan_then_waiting_events_outside_lock(self):
+        clock, now, sleep = self._manual_clock(self.START)
+        events, locked = [], []
+        coord = PlanCoordinator("p-events", [], lambda *a: {"status": "success"},
+                                lambda kind, payload: None, now=now, sleep=sleep)
+
+        def emit(kind, payload):
+            events.append((kind, payload))
+            # RLock 的持有者只可能是当前线程：事件在锁内发布时这里会是 True
+            locked.append(coord._lock._is_owned())
+
+        coord.emit = emit
+        spec = self._spec("a", "task-01-a", self.START + 3600, now())
+        self.assertTrue(coord.add_tasks([spec]))
+        self.assertEqual([kind for kind, _ in events], ["plan", "task"])
+        self.assertEqual([t["task_id"] for t in events[0][1]["tasks"]], ["task-01-a"])
+        self.assertEqual(events[0][1]["status"], "running")
+        self.assertEqual(events[1][1]["status"], "waiting")
+        self.assertEqual(events[1][1]["task_id"], "task-01-a")
+        self.assertEqual(locked, [False, False], "事件必须在状态锁外发布（P2-1）")
+        coord.stop()
+
+    def test_next_prepare_epoch_counts_appended_tasks(self):
+        clock, now, sleep = self._manual_clock(self.START)
+        original = self._spec("late", "task-01-late", self.START + 3600, now())
+        appended = self._spec("early", "task-02-early", self.START + 1800, now())
+        coord = PlanCoordinator("p-next", [original], lambda *a: {"status": "success"},
+                                lambda *a: None, now=now, sleep=sleep)
+        self.assertTrue(coord.add_tasks([appended]))
+        self.assertEqual(coord.next_prepare_epoch(), self.START + 1800 - 100)
+
+    def test_appended_instant_uses_append_moment(self):
+        clock, now, sleep = self._manual_clock(self.START)
+        entered, gate, appended_done = threading.Event(), threading.Event(), threading.Event()
+        launches = {}
+        original = self._spec("future", "task-01-future", self.START + 3600, now())
+
+        def runner(spec, cancel_event, status):
+            launches[spec.task_id] = now()
+            entered.set()
+            gate.wait(5)
+            appended_done.set()
+            return {"status": "success"}
+
+        coord = PlanCoordinator("p-instant", [original], runner, lambda *a: None,
+                                now=now, sleep=sleep)
+        coord.start()
+        clock["t"] = self.START + 100
+        appended = self._spec("late-open", "task-02-late", self.START + 50, now())
+        self.assertTrue(coord.add_tasks([appended]))
+        self.assertTrue(entered.wait(5), "追加的立即场必须马上启动")
+        self.assertEqual(launches["task-02-late"], self.START + 100)
+        # 准备时刻本身也必须是追加时刻：父层按它安排校时重校。
+        # 改回计划启动时刻（START）时这里会变成过去的时间。
+        self.assertEqual(coord.next_prepare_epoch(), self.START + 100,
+                         "追加的立即场以追加时刻为准备时刻")
+        gate.set()
+        self.assertTrue(appended_done.wait(5))
+        coord.stop()          # 未来场还等着，收尾要靠停止
+        self._join(coord)
+
+    def test_clock_loss_does_not_cancel_a_submitting_task(self):
+        clock = {"t": self.START}
+
+        def now():
+            if clock["t"] is None:
+                raise ClockUnavailable("锚点过期")
+            return clock["t"]
+
+        entered, gate, lost = threading.Event(), threading.Event(), threading.Event()
+        result = {}
+
+        def runner(spec, cancel_event, status):
+            if spec.task_id == "task-01-open":
+                entered.set()
+                gate.wait(5)
+                result["cancel_set"] = cancel_event.is_set()
+                result["status"] = "success"
+                return {"status": "success"}
+            return {"status": "canceled"}
+
+        def emit(kind, payload):
+            if kind == "task" and payload.get("status") == "canceled":
+                lost.set()
+
+        open_spec = self._spec("open", "task-01-open", self.START - 10, self.START)
+        future = self._spec("future", "task-02-future", self.START + 3600, self.START)
+        coord = PlanCoordinator("p-lost", [open_spec, future], runner, emit,
+                                now=now, sleep=lambda seconds: time.sleep(0))
+        coord.start()
+        self.assertTrue(entered.wait(5))
+        clock["t"] = None
+        self.assertTrue(lost.wait(5), "未启动场次必须按校时失效收尾")
+        self.assertFalse(gate.is_set())
+        gate.set()
+        self._join(coord)
+        self.assertFalse(result.get("cancel_set"), "已启动场次的取消信号不得被置上")
+        self.assertEqual(result.get("status"), "success", "已启动场次照常按 runner 结果收尾")
+        self.assertFalse(coord.add_tasks([self._spec("later", "task-03-later", self.START - 5, self.START)]))
+
+
+class AppendCheckTests(unittest.TestCase):
+    """追加校验纯函数：只报与新活动相关的重复、冲突与错误。"""
+
+    NOW = 1793100000.0
+
+    def _row(self, aid, act_start, act_end, signed=False):
+        return {"id": aid, "name": aid,
+                "sign_start": "2026-10-23 10:00:00",
+                "sign_end": "2099-01-02 09:00:00",
+                "act_start": act_start, "act_end": act_end, "signed": signed}
+
+    def test_rejections_only_mention_the_new_activities(self):
+        from local.domain.plan.plan_rules import append_check
+        from local.signup_plan import validate_plan
+        cases = [
+            {
+                "name": "计划里已有同一活动",
+                "plan": [self._row("a", "2026-10-23 12:00:00", "2026-10-23 13:00:00")],
+                "new": [self._row("a", "2026-10-23 14:00:00", "2026-10-23 15:00:00")],
+                "error": "already_in_plan", "kind": None,
+            },
+            {
+                "name": "与计划内场次时间重叠",
+                "plan": [self._row("p", "2026-10-23 12:00:00", "2026-10-23 13:00:00")],
+                "new": [self._row("b", "2026-10-23 12:30:00", "2026-10-23 14:00:00")],
+                "error": "conflict", "kind": "activity_overlap",
+            },
+            {
+                "name": "与已报名重叠只列新活动",
+                "plan": [self._row("p", "2026-10-23 18:00:00", "2026-10-23 19:00:00")],
+                "new": [self._row("b", "2026-10-23 19:00:00", "2026-10-23 21:00:00")],
+                "signed": [self._row("s", "2026-10-23 18:00:00", "2026-10-23 20:00:00",
+                                     signed=True)],
+                "error": "conflict", "kind": "signed_activity_overlap",
+            },
+        ]
+        for case in cases:
+            with self.subTest(case=case["name"]):
+                got = append_check(case["new"], case["plan"], case.get("signed") or [],
+                                   self.NOW, validate_plan)
+                self.assertFalse(got["ok"], got)
+                self.assertEqual(got["error"], case["error"], got)
+                if case["error"] == "already_in_plan":
+                    self.assertEqual(got["activity_ids"], ["a"])
+                    continue
+                kinds = [error["kind"] for error in got["errors"]]
+                self.assertIn(case["kind"], kinds)
+                if case["kind"] == "activity_overlap":
+                    ids = set()
+                    for error in got["errors"]:
+                        if error["kind"] != "activity_overlap":
+                            continue
+                        for conflict in error["conflicts"]:
+                            ids.update((conflict["left"]["activity_id"],
+                                        conflict["right"]["activity_id"]))
+                    self.assertIn("b", ids, "冲突必须指向要追加的活动")
+                else:
+                    overlap = next(error for error in got["errors"]
+                                   if error["kind"] == "signed_activity_overlap")
+                    self.assertEqual([item["activity_id"] for item in overlap["overlaps"]],
+                                     ["b"], "只保留与新活动有关的已报名冲突")
+
+    def test_original_rows_own_problems_do_not_block_append(self):
+        from local.domain.plan.plan_rules import append_check
+        from local.signup_plan import validate_plan
+        good = self._row("b", "2026-10-23 14:00:00", "2026-10-23 15:00:00")
+        cases = [
+            ("原有场次自带的错误", [self._row("p", "", "")], True),
+            ("首尾相接不算重叠",
+             [self._row("p", "2026-10-23 13:00:00", "2026-10-23 14:00:00")], True),
+            ("已取消/已失败不占时段", [], True),
+        ]
+        for name, plan_rows, expected in cases:
+            with self.subTest(case=name):
+                got = append_check([good], plan_rows, [], self.NOW, validate_plan)
+                self.assertEqual(got["ok"], expected, got)
 
 
 if __name__ == "__main__":

@@ -9,7 +9,6 @@
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
 from datetime import datetime
 import threading
 import time
@@ -34,6 +33,12 @@ try:
 except ImportError:  # pragma: no cover
     from .domain.plan.plan_validation import signed_occupancy as _signed_occupancy
     from .domain.plan.plan_validation import validate_plan_rows
+# TaskSpec 已搬到 signup_task_spec.py：字段 lead_s: int = 100 与 as_dict 里的
+# "lead_s": self.lead_s 随类一起搬走，这里只保留导入名。
+try:
+    from signup_task_spec import TaskSpec
+except ImportError:  # pragma: no cover - 取决于导入方式
+    from .signup_task_spec import TaskSpec
 
 
 TERMINAL_TASK_STATES = {"success", "already_signed", "failed", "canceled"}
@@ -84,85 +89,6 @@ def intervals_overlap(start_a: datetime, end_a: datetime,
                       start_b: datetime, end_b: datetime) -> bool:
     """按半开区间判断举办时间是否重叠，首尾相接不算冲突。"""
     return start_a < end_b and start_b < end_a
-
-
-@dataclass(frozen=True)
-class TaskSpec:
-    """协调器需要的最小活动快照，避免后续列表刷新改变任务目标。
-
-    sign_end / retry_for_s / max_attempts 是计划级重试策略：
-    同一计划里每场共用策略，sign_end 仍按活动各自的截止时间截断。
-    这四个字段（含 retry_started_at）在接纳时刻冻结，重载不丢、批间不改；
-    黄金风暴 404 自适应扩窗只放宽当前 worker 的有效 deadline，绝不回写
-    本快照、不改计划批次、不越过 sign_end 硬截止，也不改变用户停止语义。
-    """
-
-    task_id: str
-    activity_id: str
-    name: str
-    sign_start: str
-    act_start: str
-    act_end: str
-    headed: bool = False
-    sign_end: str = ""
-    retry_for_s: int = 120
-    max_attempts: int = 0
-    # 报名模式在计划创建时定格：之后时间推移不改写快照里的模式与文案
-    signup_mode: str = ""
-    # 预报名提前准备窗口（秒）：协调器在 sign_start-lead_s 启动 worker，
-    # worker 先打开详情页、开放前 5 秒进入盯按钮；快照携带，重载不丢
-    lead_s: int = 100
-    # 计划接纳时冻结的重试窗口起点（epoch 秒）：未来场=原定开放，
-    # 已开放场=接纳时刻。worker 用它当 --retry-start——鉴权、解包、页面加载
-    # 花掉的时间都消耗这段预算，慢页面不得把截止整体后移（R04）
-    retry_started_at: float = 0.0
-
-    @classmethod
-    def from_activity(cls, activity: dict, task_id: str, headed: bool = False,
-                      retry_for_s: int = 120, max_attempts: int = 0,
-                      now: float | None = None, lead_s: int = 100) -> "TaskSpec":
-        sign_start = str(activity.get("sign_start") or "")
-        sign_end = str(activity.get("sign_end") or "")
-        # 接纳时刻只取一次：同一计划里所有场次共用同一个 accepted_at，
-        # 不能每场各取一次 time.time()（那会让先构建的场次窗口更长）
-        accepted = float(default_now() if now is None else now)
-        mode = classify_signup_mode(sign_start, sign_end, accepted)
-        start_epoch = school_epoch(sign_start)
-        # 未来场固定从原定开放起算；已开放场从计划接纳时刻起算
-        frozen_start = start_epoch if (mode == "pre_register" and start_epoch is not None) \
-            else accepted
-        return cls(
-            task_id=str(task_id),
-            activity_id=str(activity.get("id") or ""),
-            name=str(activity.get("name") or "活动"),
-            sign_start=sign_start,
-            act_start=str(activity.get("act_start") or ""),
-            act_end=str(activity.get("act_end") or ""),
-            headed=bool(headed),
-            sign_end=sign_end,
-            retry_for_s=int(retry_for_s),
-            max_attempts=int(max_attempts),
-            signup_mode=mode,
-            lead_s=int(lead_s),
-            retry_started_at=float(frozen_start),
-        )
-
-    def as_dict(self) -> dict:
-        return {
-            "task_id": self.task_id,
-            "activity_id": self.activity_id,
-            "name": self.name,
-            "sign_start": self.sign_start,
-            "act_start": self.act_start,
-            "act_end": self.act_end,
-            "headed": self.headed,
-            "sign_end": self.sign_end,
-            "retry_for_s": self.retry_for_s,
-            "max_attempts": self.max_attempts,
-            "signup_mode": self.signup_mode,
-            "lead_s": self.lead_s,
-            "retry_started_at": self.retry_started_at,
-        }
 
 
 def validate_plan(activities: Iterable[dict], now: float | None = None,
@@ -220,6 +146,10 @@ class PlanCoordinator:
         # 伪造历史。checkpoint 先到先得；attempts/last_reason 跟随最新提交。
         self._details: dict[str, dict] = {}
         self._thread: threading.Thread | None = None
+        # 运行中追加用：已启动场次、追加时刻、「调度已收尾」标记；只在 _lock 内读写。
+        self._started: set[str] = set()
+        self._appended_at: dict[str, float] = {}
+        self._finished = False
         # 锁顺序（P2-1）：协调器状态锁只保护内存，绝不跨出本对象调用 emit。
         # 发布事件统一在释放状态锁之后、由独立的 _emit_lock 串行化：
         #   Api 锁 → 协调器锁（snapshot）与 协调器锁 → Api 锁（emit）不再构成环。
@@ -290,6 +220,36 @@ class PlanCoordinator:
         with self._lock:
             return self._plan_payload(self._plan_status_locked())
 
+    def add_tasks(self, specs: Iterable[TaskSpec]) -> bool:
+        """运行中追加场次：整批接纳或整批拒绝（已停止、已收尾、编号重复）。
+        锁内只改内存；事件在锁外按「先 plan 再逐场 task」发布（P2-1）。
+        """
+        added = list(specs)
+        if not added or self._stop.is_set() or self._finished:
+            return False
+        appended_at = self.now()
+        with self._lock:
+            if self._stop.is_set() or self._finished:
+                return False
+            known = {spec.task_id for spec in self.specs}
+            incoming = {spec.task_id for spec in added}
+            if len(incoming) != len(added) or "" in incoming or known & incoming:
+                return False
+            for spec in added:
+                self.specs.append(spec)
+                self._events[spec.task_id] = threading.Event()
+                self._states[spec.task_id] = "waiting"
+                if spec.signup_mode == "instant_signup":
+                    self._appended_at[spec.task_id] = appended_at
+            self._status_cache = self._plan_status_locked()
+            payload = self._plan_payload(self._status_cache)
+            payloads = [self._apply_state_locked(spec.task_id, "waiting") for spec in added]
+        self._publish("plan", payload)
+        for item in payloads:
+            if item is not None:
+                self._publish("task", item)
+        return True
+
     def next_prepare_epoch(self) -> "float | None":
         """仍未终态场次里最早的准备时刻（业务 epoch）；没有返回 None。
         供父层在最早准备点前 20 秒请求一次时钟重校（决策 012）。"""
@@ -301,60 +261,94 @@ class PlanCoordinator:
             return min(self._prepare_ts(spec) for spec in pending)
 
     def _run(self) -> None:
-        # 每场按自己的准备时刻调度：instant_signup 在计划启动后立即拉起
-        # worker，pre_register 在原定开放前 lead_s 秒拉起（提前打开详情页，
-        # 开放前 5 秒进入盯按钮）；同一准备时刻的任务仍同时启动。
-        # 不再「按 sign_start 分组阻塞等待 + join 整批」——那会让 --lead 失效，
-        # 也会让第一场的重试把后面所有批次推迟过自己的准备时刻。
-        # 校时失效：不启动新 worker，取消未启动场次并保留已发生事实；
-        # 无论走哪条路径都只在 finally 里发一次 plan_done。
-        threads: list[threading.Thread] = []
+        # 每场按自己的准备时刻调度：instant_signup 立即拉起，pre_register 在开放前 lead_s 秒。
+        # 调度循环每轮重取未启动场次，运行中追加的更早场次因此能插到前面；
+        # 没有未启动场次、且已启动线程都落定之后才收尾（见 _next_batch_locked）。
+        # 校时失效：不启动新 worker，取消未启动场次；已启动场次由各自的
+        # worker 时钟门禁收尾，这里绝不置它们的取消信号。plan_done 只发一次。
+        running: list[threading.Thread] = []
         clock_lost = ""
         try:
             self._started_at = self.now()
-            pending = [spec for spec in self.specs
-                       if self._states.get(spec.task_id) not in TERMINAL_TASK_STATES]
-            for spec in pending:
+            queued = [spec for spec in self.specs if self._states.get(spec.task_id) == "queued"]
+            for spec in queued:
                 self._set_state(spec.task_id, "waiting")
-            pending.sort(key=self._prepare_ts)
-            index = 0
-            while index < len(pending) and not self._stop.is_set():
-                prepare_ts = self._prepare_ts(pending[index])
-                while self.now() < prepare_ts and not self._stop.is_set():
-                    if all(self._events[s.task_id].is_set() for s in pending[index:]):
-                        break                     # 剩余任务全部取消：不再等这个时刻
-                    self.sleep(min(0.2, max(0.01, prepare_ts - self.now())))
-                if self._stop.is_set():
+            while not self._stop.is_set():
+                with self._lock:
+                    prepare_ts = self._next_batch_locked()
+                    done = prepare_ts is None and not any(t.is_alive() for t in running)
+                    if done:
+                        self._finished = True
+                if done:
                     break
-                while index < len(pending) and self._prepare_ts(pending[index]) == prepare_ts:
-                    spec = pending[index]
-                    index += 1
-                    if self._events[spec.task_id].is_set():
-                        continue                  # 已取消/停止：cancel 路径已置终态
-                    thread = threading.Thread(target=self._run_one, args=(spec,),
-                                              name="signup-task-%s" % spec.task_id,
-                                              daemon=True)
-                    threads.append(thread)
-                    thread.start()
+                if prepare_ts is None:
+                    self.sleep(0.05)      # 只等已启动线程落定；等待期间不读时钟
+                    continue
+                if self.now() < prepare_ts:
+                    self.sleep(min(0.2, max(0.01, prepare_ts - self.now())))
+                    continue
+                with self._lock:
+                    if self._stop.is_set():
+                        break
+                    due = self._take_due_locked(prepare_ts)
+                self._start_batch(due, running)
         except ClockUnavailable as exc:
             clock_lost = str(exc)
-            # 不启动新 worker；未启动场次如实标「本场未启动」，不冒充学校拒绝
-            for task_id, state in list(self._states.items()):
-                if state in {"queued", "waiting"}:
-                    self._set_state(task_id, "canceled",
-                                    {"reason": "北京时间暂不可用，本场未启动"})
-            # 已启动场次由各自 worker 的时钟门禁收尾；这里只唤醒等待者
-            for event in self._events.values():
-                event.set()
+            # 不启动新 worker；未启动场次如实标「本场未启动」，不冒充学校拒绝。
+            # 已启动场次由各自 worker 的时钟门禁收尾，这里不碰它们的取消信号。
+            with self._lock:
+                self._finished = True
+                unstarted = [task_id for task_id, state in self._states.items()
+                             if state in {"queued", "waiting"}]
+            for task_id in unstarted:
+                self._set_state(task_id, "canceled",
+                                {"reason": "北京时间暂不可用，本场未启动"})
         finally:
             # 不在批次间 join：任务线程独立跑完（重试中的场次不阻塞后续调度）；
             # 收尾统一等待全部落定，再发唯一一次 plan_done。校时失效时 join 有界，
             # 不让一个永不结束的等待把 plan_done 藏起来。
-            self._join_threads(threads, None if not clock_lost
-                               else max(60.0, float(max(
-                                   [int(spec.retry_for_s or 0) for spec in self.specs] or [0])))
-                               + 30.0)
+            with self._lock:
+                self._finished = True
+            limit = max(60.0, float(max([int(s.retry_for_s or 0) for s in self.specs] or [0]))) + 30.0
+            self._join_threads(running, None if not clock_lost else limit)
             self._publish("plan_done", self._build_done_payload(clock_lost))
+
+    def _start_batch(self, due: list[TaskSpec], running: list[threading.Thread]) -> None:
+        """起一批到点场次；线程登记到调用方的 running，由 finally 统一等待。"""
+        threads = [threading.Thread(target=self._run_one, args=(spec,),
+                                    name="signup-task-%s" % spec.task_id, daemon=True)
+                   for spec in due]
+        running.extend(threads)
+        for thread in threads:
+            thread.start()
+
+    def _next_batch_locked(self) -> "float | None":
+        """锁内取还没启动、还没终态场次里最早的准备时刻；没有返回 None。"""
+        earliest = None
+        for spec in self.specs:
+            task_id = spec.task_id
+            if task_id in self._started or self._states.get(task_id) in TERMINAL_TASK_STATES:
+                continue
+            if self._events[task_id].is_set():
+                continue
+            prepare_ts = self._prepare_ts(spec)
+            if earliest is None or prepare_ts < earliest:
+                earliest = prepare_ts
+        return earliest
+
+    def _take_due_locked(self, prepare_ts: float) -> list[TaskSpec]:
+        """锁内领走准备时刻已到的场次并记为已启动；同一刻的一起返回。"""
+        due = []
+        for spec in self.specs:
+            task_id = spec.task_id
+            if task_id in self._started or self._states.get(task_id) in TERMINAL_TASK_STATES:
+                continue
+            if self._events[task_id].is_set():
+                continue
+            if self._prepare_ts(spec) == prepare_ts:
+                self._started.add(task_id)
+                due.append(spec)
+        return due
 
     def _build_done_payload(self, clock_lost: str) -> dict:
         status = self._plan_status()
@@ -387,13 +381,14 @@ class PlanCoordinator:
     def _prepare_ts(self, spec: TaskSpec) -> float:
         """任务的 worker 启动时刻（支持注入 now 的 fake clock）。
 
-        instant_signup → 计划启动时刻（立即执行，不等历史 sign_start）；
+        instant_signup → 计划启动时刻（追加的立即场以追加时刻为准，见 add_tasks）；
         pre_register → 原定开放前 lead_s 秒（提前准备窗口）；
         模式未指定（旧快照/直接构造）沿用旧行为等到 sign_start；
         开放时刻缺失/非法退回计划启动时刻，可执行性由校验层保证。
         """
         if spec.signup_mode == "instant_signup":
-            return self._started_at
+            # 计划内原有的立即场从计划启动时刻起算；运行中追加的从追加时刻起算
+            return self._appended_at.get(spec.task_id, self._started_at)
         start = parse_timestamp(spec.sign_start)
         if start is None:
             return self._started_at
@@ -420,49 +415,54 @@ class PlanCoordinator:
 
     def _set_state_locked(self, task_id: str, status: str,
                           detail: dict | None = None) -> "dict | None":
-        """调用方持 self._lock；只更新状态与快照，不做任何回调。"""
+        """服务外部入口：自己取状态锁，再交给 _apply_state_locked。"""
         with self._lock:
-            if task_id not in self._states:
-                return None
-            if self._states[task_id] in TERMINAL_TASK_STATES and status not in TERMINAL_TASK_STATES:
-                return None
-            self._states[task_id] = status
-            spec = next((item for item in self.specs if item.task_id == task_id), None)
-            if not spec:
-                return None
-            # detail 合并进运行时快照：checkpoint 字段先到先得（重放/迟到的
-            # 同名字段不得改写已发生的节点，空值不落库）；其余字段跟随最新。
-            merged = self._details.setdefault(task_id, {})
-            for key, value in (detail or {}).items():
-                if key == "status":
+            return self._apply_state_locked(task_id, status, detail)
+
+    def _apply_state_locked(self, task_id: str, status: str,
+                            detail: dict | None = None) -> "dict | None":
+        """调用方持 self._lock；只更新状态与快照，不做任何回调。"""
+        if task_id not in self._states:
+            return None
+        if self._states[task_id] in TERMINAL_TASK_STATES and status not in TERMINAL_TASK_STATES:
+            return None
+        self._states[task_id] = status
+        spec = next((item for item in self.specs if item.task_id == task_id), None)
+        if not spec:
+            return None
+        # detail 合并进运行时快照：checkpoint 字段先到先得（重放/迟到的
+        # 同名字段不得改写已发生的节点，空值不落库）；其余字段跟随最新。
+        merged = self._details.setdefault(task_id, {})
+        for key, value in (detail or {}).items():
+            if key == "status":
+                continue
+            if key in CHECKPOINT_FIELDS and (value in (None, "", 0, False)
+                                             or merged.get(key) is not None):
+                continue
+            if key in GROWABLE_FIELDS:
+                # 自适应扩窗只允许有效截止变大：迟到/重放的更小值不得改小
+                existing = merged.get(key)
+                if value in (None, "", 0, False):
                     continue
-                if key in CHECKPOINT_FIELDS and (value in (None, "", 0, False)
-                                                 or merged.get(key) is not None):
+                if existing is not None and float(value) < float(existing):
                     continue
-                if key in GROWABLE_FIELDS:
-                    # 自适应扩窗只允许有效截止变大：迟到/重放的更小值不得改小
-                    existing = merged.get(key)
-                    if value in (None, "", 0, False):
-                        continue
-                    if existing is not None and float(value) < float(existing):
-                        continue
-                merged[key] = value
-            payload = {
-                "plan_id": self.plan_id,
-                "task_id": task_id,
-                "activity_id": spec.activity_id,
-                "name": spec.name,
-                "sign_start": spec.sign_start,
-                "sign_end": spec.sign_end,
-                "signup_mode": spec.signup_mode,
-                "retry_for_s": spec.retry_for_s,
-                "max_attempts": spec.max_attempts,
-                "status": status,
-            }
-            payload.update(merged)
-            # 状态缓存与状态写入同一临界区：Api 的 busy 判定不需要再取本锁
-            self._status_cache = self._plan_status_locked()
-            return payload
+            merged[key] = value
+        payload = {
+            "plan_id": self.plan_id,
+            "task_id": task_id,
+            "activity_id": spec.activity_id,
+            "name": spec.name,
+            "sign_start": spec.sign_start,
+            "sign_end": spec.sign_end,
+            "signup_mode": spec.signup_mode,
+            "retry_for_s": spec.retry_for_s,
+            "max_attempts": spec.max_attempts,
+            "status": status,
+        }
+        payload.update(merged)
+        # 状态缓存与状态写入同一临界区：Api 的 busy 判定不需要再取本锁
+        self._status_cache = self._plan_status_locked()
+        return payload
 
     def _plan_status(self) -> str:
         with self._lock:

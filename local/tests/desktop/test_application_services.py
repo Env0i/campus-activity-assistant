@@ -3671,5 +3671,299 @@ class DownloadPlanAndCheckTests(unittest.TestCase):
                 self.assertEqual(state._update_result["download"], expected)
 
 
+class _FakeRunningPlan:
+    """运行中计划的替身：只提供追加用例要读的状态、快照与 add_tasks。"""
+
+    def __init__(self, tasks=None, status="running"):
+        self.plan_id = "plan-running"
+        self._status = status
+        self._tasks = [dict(task) for task in (tasks or [])]
+        self.received = []
+        self.add_ok = True
+
+    def published_status(self):
+        return self._status
+
+    def snapshot(self):
+        return {"status": self._status, "tasks": [dict(task) for task in self._tasks]}
+
+    def add_tasks(self, specs):
+        if not self.add_ok:
+            return False
+        self.received.extend(specs)
+        return True
+
+
+class PlanAppendServiceTests(unittest.TestCase):
+    """append_to_running_plan：七种结论，全部用假 ports，不起真实 worker。"""
+
+    NOW = 1793100000.0
+
+    def _activity(self, aid, act_start="2026-10-23 14:00:00",
+                  act_end="2026-10-23 15:00:00"):
+        return {"id": aid, "name": aid, "sign_start": "2026-10-23 10:00:00",
+                "sign_end": "2099-01-02 09:00:00", "act_start": act_start,
+                "act_end": act_end, "signed": False}
+
+    def _task(self, aid, **override):
+        task = {"task_id": "task-01-" + aid, "activity_id": aid, "name": aid,
+                "sign_start": "2026-10-23 10:00:00", "sign_end": "2099-01-02 09:00:00",
+                "act_start": "2026-10-23 12:00:00", "act_end": "2026-10-23 13:00:00",
+                "status": "waiting", "retry_for_s": 600, "max_attempts": 3, "headed": True}
+        task.update(override)
+        return task
+
+    def _admission(self, plan=None, *, closing=False, demo=False, clock_ready=True,
+                   login="valid", activities=None, terms=None):
+        from application.plan.plan_admission import PlanAdmission
+        import signup_plan as plan_module
+        coordination = type("Coord", (), {"closing": closing, "checking": False})()
+        activity_list = type("ActivityList", (), {"activities": dict(activities or {})})()
+        login_state = type("Login", (), {"last_check": {"result": login}})()
+        ports = {
+            "terms_gate": lambda: terms, "demo": lambda: demo,
+            "clock_ready": lambda: clock_ready, "clock_now": lambda: self.NOW,
+            "worker_problem": lambda: None, "worker_problem_text": lambda problem: problem,
+            "classify": lambda *args: plan_module.classify_signup_mode(*args),
+            "validate": lambda *args, **kwargs: plan_module.validate_plan(*args, **kwargs),
+            "task_spec": lambda *args, **kwargs: plan_module.TaskSpec.from_activity(*args, **kwargs),
+        }
+        admission = PlanAdmission(lock=threading.RLock(), coordination=coordination,
+                                  activity_list=activity_list, login=login_state, ports=ports)
+        admission.plan = plan
+        return admission
+
+    def test_no_running_plan_and_rejected_add(self):
+        from application.plan import plan_append
+        cases = [None, _FakeRunningPlan(status="completed"), _FakeRunningPlan(status="stopped")]
+        for plan in cases:
+            with self.subTest(status=getattr(plan, "_status", None)):
+                got = plan_append.append_to_running_plan(self._admission(plan), [{"id": "a2"}])
+                self.assertFalse(got["ok"])
+                self.assertEqual(got["error"], "no_running_plan")
+        plan = _FakeRunningPlan(tasks=[self._task("a1")])
+        plan.add_ok = False
+        admission = self._admission(plan, activities={"a2": self._activity("a2")})
+        got = plan_append.append_to_running_plan(admission, [{"id": "a2"}])
+        self.assertEqual(got["error"], "no_running_plan", "收尾同时发生的追加必须被拒")
+
+    def test_closing_clock_and_login_gates(self):
+        from application.plan import plan_append
+        activities = {"a2": self._activity("a2")}
+        plan = _FakeRunningPlan(tasks=[self._task("a1")])
+        got = plan_append.append_to_running_plan(
+            self._admission(plan, closing=True, activities=activities), [{"id": "a2"}])
+        self.assertEqual(got["error"], "closing")
+        got = plan_append.append_to_running_plan(
+            self._admission(plan, clock_ready=False, activities=activities), [{"id": "a2"}])
+        self.assertEqual(got["error"], "clock")
+        got = plan_append.append_to_running_plan(
+            self._admission(plan, login="expired", activities=activities), [{"id": "a2"}])
+        self.assertFalse(got["ok"])
+        self.assertIn("登录", got["text"], "登录门的结论照搬")
+        demo_plan = _FakeRunningPlan(tasks=[self._task("a1")])
+        got = plan_append.append_to_running_plan(
+            self._admission(demo_plan, demo=True, clock_ready=False,
+                            activities=activities), [{"id": "a2"}])
+        self.assertTrue(got["ok"], "演示模式不因时钟没校准而拒绝")
+
+    def test_duplicate_and_conflict(self):
+        from application.plan import plan_append
+        plan = _FakeRunningPlan(tasks=[self._task("a1")])
+        got = plan_append.append_to_running_plan(
+            self._admission(plan, activities={"a1": self._activity("a1")}), [{"id": "a1"}])
+        self.assertEqual(got["error"], "already_in_plan")
+        self.assertEqual(got["activity_ids"], ["a1"])
+
+        bad = self._task("a3", act_start="", act_end="", status="waiting")
+        plan = _FakeRunningPlan(tasks=[self._task("a1"), bad])
+        activities = {"a2": self._activity("a2", "2026-10-23 12:30:00",
+                                           "2026-10-23 14:00:00")}
+        got = plan_append.append_to_running_plan(
+            self._admission(plan, activities=activities), [{"id": "a2"}])
+        self.assertFalse(got["ok"])
+        self.assertEqual(got["error"], "conflict")
+        ids = set()
+        for error in got["errors"]:
+            if error["kind"] != "activity_overlap":
+                continue
+            for conflict in error["conflicts"]:
+                ids.update((conflict["left"]["activity_id"],
+                            conflict["right"]["activity_id"]))
+        self.assertIn("a2", ids)
+        self.assertNotIn("activity_time_unknown", [e["kind"] for e in got["errors"]],
+                         "原有场次自身的问题不算追加失败")
+
+    def test_success_copies_frozen_policy_and_continues_numbering(self):
+        from application.plan import plan_append
+        second = self._task("a3", task_id="task-02-a3",
+                            act_start="2026-10-23 16:00:00", act_end="2026-10-23 17:00:00")
+        plan = _FakeRunningPlan(tasks=[self._task("a1"), second])
+        activities = {"a2": self._activity("a2")}
+        got = plan_append.append_to_running_plan(
+            self._admission(plan, activities=activities), [{"id": "a2"}])
+        self.assertTrue(got["ok"], got)
+        self.assertEqual(got["plan_id"], "plan-running")
+        self.assertEqual(got["added"], ["task-03-a2"], "编号接着现有场次数")
+        spec = plan.received[0]
+        self.assertEqual(spec.retry_for_s, 600, "沿用运行中计划冻结的重试时长")
+        self.assertEqual(spec.max_attempts, 3)
+        self.assertTrue(spec.headed)
+        self.assertEqual(spec.task_id, "task-03-a2")
+
+
+class _FakeKeepAwake:
+    def __init__(self):
+        self.acquired = []
+        self.released = []
+
+    def acquire(self, reason):
+        self.acquired.append(reason)
+
+    def release(self, reason):
+        self.released.append(reason)
+
+
+class _FakeWiringPlan:
+    """PlanCoordinator 替身：start 只翻状态，plan_done 由用例手动触发。"""
+
+    def __init__(self, plan_id, specs, runner, emit, now=None):
+        self.plan_id = plan_id
+        self._emit = emit
+        self.specs = specs
+        self.status = "ready"
+        self.started = False
+
+    def published_status(self):
+        return self.status
+
+    def snapshot(self):
+        return {"status": self.status, "summary": {}, "tasks": []}
+
+    def add_tasks(self, specs):
+        return False
+
+    def start(self):
+        self.started = True
+        self.status = "running"
+
+
+class KeepAwakeTests(unittest.TestCase):
+    def test_reasons_declare_once_and_revoke_on_the_same_thread(self):
+        from infrastructure.desktop.keep_awake import (ES_CONTINUOUS,
+                                                       ES_SYSTEM_REQUIRED, KeepAwake)
+        calls, names = [], []
+
+        def fake(flags):
+            calls.append(flags)
+            names.append(threading.current_thread().name)
+            return 1
+
+        guard = KeepAwake(set_state=fake)
+        guard.acquire("plan")
+        guard.acquire("plan")
+        guard.acquire("auto_join")
+        self.assertEqual(guard.active_reasons, ("auto_join", "plan"))
+        guard.release("plan")
+        guard.release("missing")
+        self.assertEqual(guard.active_reasons, ("auto_join",))
+        guard.release("auto_join")
+        guard.close()
+        self.assertEqual(calls, [ES_CONTINUOUS | ES_SYSTEM_REQUIRED, ES_CONTINUOUS],
+                         "重复 acquire 只声明一次；reason 清空才撤销")
+        self.assertEqual(set(names), {"keep-awake"}, "声明与撤销必须在同一个守护线程")
+        self.assertEqual(guard.active_reasons, ())
+
+    def test_failure_is_recorded_without_raising(self):
+        from infrastructure.desktop.keep_awake import KeepAwake
+
+        def broken(flags):
+            raise OSError("boom")
+
+        guard = KeepAwake(set_state=broken)
+        guard.acquire("plan")
+        self.assertIn("boom", guard.last_error)
+        self.assertEqual(guard.active_reasons, ("plan",))
+        guard.close()
+
+
+class PlanKeepAwakeTests(unittest.TestCase):
+    NOW = 1793100000.0
+
+    def _admission(self, keep, factory, *, demo=False):
+        from application.plan.plan_admission import PlanAdmission
+        import signup_plan as plan_module
+        activity = {"id": "a1", "name": "活动", "sign_start": "2026-10-23 10:00:00",
+                    "sign_end": "2099-01-02 09:00:00",
+                    "act_start": "2026-10-23 12:00:00", "act_end": "2026-10-23 13:00:00",
+                    "signed": False}
+        coordination = type("Coord", (), {
+            "closing": False, "checking": False,
+            "is_busy_locked": lambda self: False})()
+        activity_list = type("ActivityList", (), {"activities": {"a1": activity}})()
+        login_state = type("Login", (), {"last_check": {"result": "valid"}})()
+        ports = {
+            "terms_gate": lambda: None, "start_inner": lambda *args: {"ok": False},
+            "demo": lambda: demo, "clock_ready": lambda: True,
+            "clock_now": lambda: self.NOW,
+            "worker_problem": lambda: None, "worker_problem_text": lambda problem: problem,
+            "classify": lambda *args: plan_module.classify_signup_mode(*args),
+            "validate": lambda *args, **kwargs: plan_module.validate_plan(*args, **kwargs),
+            "task_spec": lambda *args, **kwargs: plan_module.TaskSpec.from_activity(*args, **kwargs),
+            "coordinator": factory, "run_task": lambda *args: {"status": "success"},
+            "spawn_failure": RuntimeError, "closing_error": RuntimeError,
+            "confirm_signed": lambda *args: None, "emit": lambda *args: None,
+            "notify_done": lambda snapshot: None, "keep_awake": lambda: keep,
+        }
+        return PlanAdmission(lock=threading.RLock(), coordination=coordination,
+                             activity_list=activity_list, login=login_state, ports=ports)
+
+    def test_start_acquires_plan_and_first_done_releases(self):
+        keep = _FakeKeepAwake()
+        made = {}
+
+        def factory(*args, **kwargs):
+            made["plan"] = _FakeWiringPlan(*args, **kwargs)
+            return made["plan"]
+
+        admission = self._admission(keep, factory)
+        got = admission.start_plan_inner([{"id": "a1"}], False, None)
+        self.assertTrue(got["ok"], got)
+        self.assertEqual(keep.acquired, ["plan"], "计划开始成功后申请一次")
+        plan = made["plan"]
+        done = {"plan_id": plan.plan_id, "status": "completed", "summary": {}}
+        plan._emit("plan_done", done)
+        self.assertEqual(keep.released, ["plan"], "本计划第一次收尾撤销一次")
+        plan._emit("plan_done", done)
+        self.assertEqual(keep.released, ["plan"], "重复终态不得重复撤销")
+
+    def test_failed_start_and_demo_do_not_acquire(self):
+        keep = _FakeKeepAwake()
+
+        def broken(*args, **kwargs):
+            plan = _FakeWiringPlan(*args, **kwargs)
+
+            def fail():
+                raise RuntimeError("boom")
+
+            plan.start = fail
+            return plan
+
+        admission = self._admission(keep, broken)
+        got = admission.start_plan_inner([{"id": "a1"}], False, None)
+        self.assertFalse(got["ok"])
+        self.assertEqual(keep.acquired, [], "开始失败不申请")
+
+        demo_keep = _FakeKeepAwake()
+
+        def factory(*args, **kwargs):
+            return _FakeWiringPlan(*args, **kwargs)
+
+        admission = self._admission(demo_keep, factory, demo=True)
+        got = admission.start_plan_inner([{"id": "a1"}], False, None)
+        self.assertTrue(got["ok"], got)
+        self.assertEqual(demo_keep.acquired, [], "演示模式不申请")
+
+
 if __name__ == "__main__":
     unittest.main()

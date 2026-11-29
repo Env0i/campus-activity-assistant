@@ -229,3 +229,65 @@ def classify_task_stop(spec, code, tail: list, canceled: bool,
             "reason": reason or "退出码 %s" % code,
             **retry_payload(with_attempts(stop, attempts_seen), spec,
                             stop_reason=stop_reason)}
+
+
+def _conflict_touches(conflict, activity_ids: set) -> bool:
+    """这条冲突的左侧或右侧是不是要追加的活动。"""
+    if not isinstance(conflict, dict):
+        return False
+    for side in ("left", "right"):
+        item = conflict.get(side)
+        if isinstance(item, dict) and str(item.get("activity_id") or "") in activity_ids:
+            return True
+    return False
+
+
+def _append_error(error, new_ids: set):
+    """只留下与新活动有关的错误；原有场次自身的问题不算追加失败。"""
+    if not isinstance(error, dict):
+        return None
+    kind = str(error.get("kind") or "")
+    if kind == "activity_overlap":
+        conflicts = [item for item in error.get("conflicts") or []
+                     if _conflict_touches(item, new_ids)]
+        return dict(error, conflicts=conflicts) if conflicts else None
+    if kind == "signed_activity_overlap":
+        overlaps = [item for item in error.get("overlaps") or []
+                    if str(item.get("activity_id") or "") in new_ids]
+        if not overlaps:
+            return None
+        first = overlaps[0]
+        return dict(error, activity_id=first.get("activity_id"), name=first.get("name"),
+                    signed=first.get("signed"), overlaps=overlaps)
+    if kind == "signed_activity_time_unknown":
+        # 已报名基线缺时段：任何新活动都无法证明不冲突，保守拦下
+        return error
+    return error if str(error.get("activity_id") or "") in new_ids else None
+
+
+def append_check(new_rows, plan_rows, signed_rows, now: float, validate) -> dict:
+    """运行中追加的冲突校验：只报告与要追加的活动有关的重复、冲突与错误。
+
+    new_rows 是 normalize 之后的新活动；plan_rows 是计划里还没终态、或已成功／
+    已报名的场次（已取消、已失败的不占时段）；signed_rows 是学校列表里已报名的
+    活动。validate 是现有冲突校验纯函数（签名同 check_conflicts）。纯函数，
+    now 由调用方传入，不读时钟、不做 IO。
+    """
+    new_rows = list(new_rows or [])
+    new_ids = {str(row.get("id") or "") for row in new_rows}
+    plan_ids = {str(row.get("id") or "") for row in plan_rows or []}
+    duplicates = sorted(new_ids & plan_ids)
+    if duplicates:
+        return {"ok": False, "error": "already_in_plan", "activity_ids": duplicates}
+    checked = validate(list(plan_rows or []) + new_rows, now=now,
+                       signed_activities=list(signed_rows or []))
+    if checked.get("ok"):
+        return {"ok": True}
+    conflicts = [item for item in checked.get("conflicts") or []
+                 if _conflict_touches(item, new_ids)]
+    errors = [item for item in (_append_error(error, new_ids)
+                                for error in checked.get("errors") or [])
+              if item is not None]
+    if not conflicts and not errors:
+        return {"ok": True}
+    return {"ok": False, "error": "conflict", "conflicts": conflicts, "errors": errors}

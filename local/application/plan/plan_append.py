@@ -1,0 +1,94 @@
+# -*- coding: utf-8 -*-
+"""计划运行中追加场次的用例：校验、按运行中计划冻结的策略造快照、交给协调器。
+
+只做编排，不碰界面与进程：条款、登录、时钟与活动缓存都经 PlanAdmission 的
+端口；重复与冲突判断复用 domain.plan.plan_rules 的纯函数。
+
+@author Author
+"""
+from __future__ import annotations
+
+from domain.plan import plan_rules
+
+
+def _no_running_plan() -> dict:
+    return {"ok": False, "error": "no_running_plan",
+            "text": "现在没有正在运行的计划，这次没有追加。"}
+
+
+def plan_activity_rows(tasks) -> list[dict]:
+    """计划快照里的场次 → 占时段的冲突基线；已取消、已失败的场次不占时段。"""
+    rows = []
+    for task in tasks or []:
+        task = task if isinstance(task, dict) else {}
+        if str(task.get("status") or "") in {"failed", "canceled"}:
+            continue
+        activity_id = str(task.get("activity_id") or "")
+        if not activity_id:
+            continue
+        rows.append({"id": activity_id,
+                     "name": str(task.get("name") or "活动"),
+                     "sign_start": str(task.get("sign_start") or ""),
+                     "sign_end": str(task.get("sign_end") or ""),
+                     "act_start": str(task.get("act_start") or ""),
+                     "act_end": str(task.get("act_end") or "")})
+    return rows
+
+
+def append_to_running_plan(admission, items, source="rule") -> dict:
+    """把 items 追加进正在跑的计划；返回 {ok, error?, plan_id?, added?}。
+
+    先过条款门与「有没有正在跑的计划」，再按开始计划同款顺序检查关闭、时钟、
+    登录、归一化与截止；冲突只报与新活动有关的条目。立即报名（已开放）的场次
+    不在本函数里拦——是否只提醒由第二批的自动加入规则决定。
+    """
+    gate = admission._ports["terms_gate"]()
+    if gate is not None:
+        return dict(gate)
+    with admission._lock:
+        plan = admission.plan
+        if plan is None or plan.published_status() not in {"ready", "running"}:
+            return _no_running_plan()
+        snapshot = plan.snapshot()
+        closing = admission._coord.closing
+        demo = admission._ports["demo"]()
+        clock_ready = demo or admission._ports["clock_ready"]()
+    if closing:
+        return {"ok": False, "error": "closing", "text": "程序正在关闭，这次没有追加。"}
+    if not clock_ready:
+        return {"ok": False, "error": "clock",
+                "text": "北京时间还没有校准，这次没有追加；稍后重试。"}
+    login_error = admission._login_gate()
+    if login_error is not None:
+        return dict(login_error)
+    accepted_at = admission._ports["clock_now"]()
+    normalized, error = plan_rules.normalize_plan_items(
+        items, admission._activity_list.activities, accepted_at)
+    if error is not None:
+        return dict(error)
+    error = plan_rules.closed_items_error(normalized, accepted_at, admission._ports["classify"])
+    if error is not None:
+        return dict(error)
+    with admission._lock:
+        signed = [dict(item) for item in admission._activity_list.activities.values()
+                  if item.get("signed")]
+    checked = plan_rules.append_check(
+        normalized, plan_activity_rows(snapshot.get("tasks")), signed,
+        accepted_at, admission._ports["validate"])
+    if not checked.get("ok"):
+        return dict(checked, text="追加的场次与计划冲突，这次没有追加。")
+    tasks = snapshot.get("tasks") or []
+    first = tasks[0] if tasks else {}
+    retry_for = first.get("retry_for_s")
+    max_attempts = first.get("max_attempts")
+    specs = [admission._ports["task_spec"](
+                 item, "task-%02d-%s" % (len(tasks) + index + 1, item["id"]),
+                 bool(first.get("headed")),
+                 retry_for_s=120 if retry_for is None else int(retry_for),
+                 max_attempts=0 if max_attempts is None else int(max_attempts),
+                 now=accepted_at)
+             for index, item in enumerate(normalized)]
+    if not plan.add_tasks(specs):
+        return _no_running_plan()
+    return {"ok": True, "plan_id": plan.plan_id,
+            "added": [spec.task_id for spec in specs]}

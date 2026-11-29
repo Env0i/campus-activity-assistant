@@ -72,6 +72,7 @@ from domain.common.errors import ClosingError as _ClosingError
 from infrastructure.stores import lifecycle_store as _lifecycle_store
 from infrastructure.stores import prefs_store as _prefs_store
 from infrastructure.desktop import process_tree as _process_tree
+from infrastructure.desktop.keep_awake import KEEP_AWAKE
 from infrastructure.phone import phone_http as _phone_http
 from infrastructure.components import advanced_features as _advanced_features
 from infrastructure.components import component_packages as _component_packages
@@ -930,6 +931,7 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
                    "spawn_failure": _SpawnFailure, "closing_error": _ClosingError,
                    "confirm_signed": lambda *args: self._confirm_signed(*args),
                    "emit": lambda kind, payload: self._emit(kind, payload),
+                   "keep_awake": lambda: KEEP_AWAKE,
                    "notify_done": lambda snapshot: self._notify_plan_done(snapshot)})
 
     def _make_worker_service(self):
@@ -2449,13 +2451,13 @@ def _screen_size():
 
 def _window_geometry(screen=None) -> tuple[int, int, int, int]:
     """窗口出厂几何 (width, height, min_w, min_h)。
-
-    目标 1280×820（内容密度按 ≥1280 设计），最小 1024×680；screen 为
-    主屏分辨率时，宽度按原值、高度先扣 80px 任务栏余量再收敛到目标，
-    并托底到最小尺寸（屏过小时宁可略超也不塌缩）。screen 不可用则直接
-    返回出厂值。
+    目标 1280×820（内容密度按 ≥1280 设计），最小 720×680；1920×1080
+    在 100% 与 125% 缩放下贴半屏是 960 与 768 宽，落进中档，小于 720
+    的窄档在电脑上到不了。screen 为主屏分辨率时，宽度按原值、高度先
+    扣 80px 任务栏余量再收敛到目标，并托底到最小尺寸（屏过小时宁可
+    略超也不塌缩）。screen 不可用则直接返回出厂值。
     """
-    width, height, min_w, min_h = 1280, 820, 1024, 680
+    width, height, min_w, min_h = 1280, 820, 720, 680
     if screen:
         try:
             screen_w, screen_h = int(screen[0]), int(screen[1])

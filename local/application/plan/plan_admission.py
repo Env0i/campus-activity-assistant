@@ -305,6 +305,8 @@ class PlanAdmission:
                     self.remember_start(request_id, "rejected", plan_id="",
                                         result={"ok": False, "text": "计划没能开始，请再试一次"})
             return {"ok": False, "text": "计划没能开始，请再试一次"}
+        if not self._ports["demo"]():
+            self._ports["keep_awake"]().acquire("plan")
         return {"ok": True, "queued": True, "plan_id": plan_id, "plan_generation": events.generation}
 
 
@@ -348,10 +350,13 @@ class PlanEvents:
         except Exception:
             snapshot = None
         with owner._lock:
+            first_done = not owner.finished_plan_ids.get(self.plan_id)
             forward = self._finish_locked(payload, snapshot)
         if forward is not None:
             owner._ports["emit"]("plan_done", forward)
             owner._ports["notify_done"](snapshot)
+            if first_done:
+                owner._ports["keep_awake"]().release("plan")
 
     def _finish_locked(self, payload, snapshot):
         owner = self.owner
