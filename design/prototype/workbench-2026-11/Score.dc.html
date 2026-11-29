@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>我的二课：成绩单与活动得分</title>
+<!-- 静态画板：决策 020 的原型，假数据（分数、事项名都是示意）。
+     设计意图：头部是一张「发下来的成绩条」——深色点阵底、实践学分用计划栏同一套琥珀点阵数字；
+     八类得分像成绩单的表格行，横条共用一把尺子，能一眼看出分从哪来；及格线就地改，不另开面板。 -->
+<style>
+@font-face{font-family:"Inter";src:url("fonts/InterVariable.woff2") format("woff2");font-weight:100 900}
+@font-face{font-family:"Smiley Sans";src:url("fonts/SmileySans-Oblique.ttf.woff2") format("woff2");font-weight:400}
+:root{--hall:#e8ecef;--paper:#fff;--paper-2:#f4f6f8;--ink:#1a1f24;--ink-2:#4e5964;--ink-3:#616c76;--line:#dde3e8;--line-2:#c5cdd4;
+--blue:#1e5a8c;--blue-tint:#e3edf6;--board:#121513;--board-2:#1b201c;--board-line:#2c332e;--board-line-2:#4b544d;--on-board:#ecefea;--on-board-2:#a7afa9;
+--amber:#ffb020;--ok:#146c43;--bad:#b03a2c;--bad-on-board:#ff8f7d;--ok-on-board:#7fd6a4;--warn:#8f5600;--warn-tint:#fff0d4;--line-warn:#e9c98a;
+--ui:"Inter","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;--n:"Inter","Microsoft YaHei UI",sans-serif;--title:"Smiley Sans","Microsoft YaHei UI",sans-serif;
+--dots:radial-gradient(circle at 1.5px 1.5px,rgba(255,255,255,.045) 1px,transparent 1.4px) 0 0/6px 6px}
+*{box-sizing:border-box}
+body{margin:0;width:1280px;height:1080px;background:var(--hall);color:var(--ink);font:13px/1.5 var(--ui);font-feature-settings:"tnum" 1;-webkit-font-smoothing:antialiased}
+.page{display:grid;grid-template-columns:392px 392px 392px;gap:24px;padding:24px 28px;align-items:start}
+.cap{margin:0 0 8px;color:var(--ink-3);font-size:11px;font-weight:600}
+.note{margin:10px 2px 0;color:var(--ink-3);font-size:11px;line-height:1.6}
+
+/* 抽屉 */
+.draw{border-radius:12px;overflow:hidden;background:var(--paper);box-shadow:0 24px 64px rgba(17,29,38,.16),0 0 0 1px var(--line)}
+/* 头部：成绩条 */
+.slip{position:relative;padding:14px 18px 16px;background:var(--dots),var(--board);color:var(--on-board)}
+.sh{display:flex;align-items:center;gap:10px}
+.sh h2{margin:0;padding-left:10px;border-left:3px solid var(--amber);font:400 20px/1.2 var(--title);letter-spacing:.03em}
+.term{margin-left:auto;position:relative;height:26px;padding:0 24px 0 10px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--board-line-2);color:var(--on-board);font-size:12px;line-height:26px}
+.term::after{content:"";position:absolute;right:9px;top:8px;width:5px;height:5px;border-right:1.5px solid var(--on-board-2);border-bottom:1.5px solid var(--on-board-2);transform:rotate(45deg)}
+.x{width:22px;text-align:center;color:var(--on-board-2);font-size:16px}
+.score{display:flex;align-items:flex-end;gap:14px;margin-top:16px}
+.led{display:inline-flex;gap:6px}
+.led .ch{display:grid;grid-template-columns:repeat(var(--w),5px);grid-auto-rows:5px;gap:2px}
+.led i{width:5px;height:5px;border-radius:1.5px;background:rgba(255,176,32,.10)}
+.led i.on{background:var(--amber);box-shadow:0 0 4px rgba(255,176,32,.55)}
+.led.dim i.on{background:rgba(255,176,32,.28);box-shadow:none}
+.unit{padding-bottom:2px;color:var(--on-board-2);font-size:12px}
+.verdict{margin-top:12px;display:flex;align-items:baseline;gap:8px;font-size:13px}
+.verdict .k{color:var(--on-board-2);font-size:12px}
+.verdict b{font-weight:700}.verdict b.bad{color:var(--bad-on-board)}.verdict b.ok{color:var(--ok-on-board)}
+.verdict span.why{color:var(--on-board-2);font-size:12px}
+/* 总分线刻度尺（深底） */
+.rule{margin-top:12px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;font-size:12px;color:var(--on-board-2)}
+.rule .track{position:relative;height:4px;border-radius:2px;background:var(--board-line)}
+.rule .fill{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--amber)}
+.rule .tick{position:absolute;top:-5px;width:2px;height:14px;border-radius:1px;background:#8fc1ec}
+.rule b{color:var(--on-board)}
+.rule input{width:46px;height:22px;padding:0 6px;border:0;border-radius:5px;background:var(--board-2);box-shadow:inset 0 0 0 1px #6f9fc9;color:var(--on-board);font:600 12px var(--n);text-align:right}
+
+/* 八类 */
+.body{padding:12px 18px 14px}
+.bh{display:flex;align-items:baseline;justify-content:space-between;margin:2px 0 6px}
+.bh b{font-size:13px}
+.lk{color:var(--blue);font-size:12px;font-weight:600}
+.rows{margin:0;padding:0;list-style:none}
+.row{display:grid;grid-template-columns:4.5em minmax(0,1fr) 2.6em 4.6em;gap:10px;align-items:center;min-height:32px;padding:3px 0;border-bottom:1px solid var(--paper-2)}
+.row:last-child{border-bottom:0}
+.row .nm{font-size:12.5px;color:var(--ink)}
+.bar{position:relative;height:6px;border-radius:3px;background:var(--paper-2);box-shadow:inset 0 0 0 1px #e9edf0}
+.bar .f{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#7d8b98}
+.bar .t{position:absolute;top:-4px;width:2px;height:14px;border-radius:1px;background:var(--blue)}
+.row .sc{text-align:right;font:700 13.5px var(--n)}
+.row .rs{font-size:11.5px;font-weight:600;color:var(--bad);white-space:nowrap}
+.row .rs.ok{display:flex;align-items:center}.row .rs.ok svg{width:15px;height:15px;fill:none;stroke:var(--ok);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.row.bad .nm{color:var(--bad);font-weight:600}.row.bad .bar .f{background:var(--bad)}.row.bad .sc{color:var(--bad)}
+.row .rs small{display:block;margin-top:-1px;font-weight:500;font-size:10.5px;line-height:1.2}
+.row input{width:100%;height:24px;padding:0 6px;border:0;border-radius:5px;box-shadow:inset 0 0 0 1px var(--line-2);font:600 12px var(--n);text-align:right;color:var(--ink);background:var(--paper)}
+.row input::placeholder{color:var(--ink-3);font-weight:400;font-family:var(--ui)}
+.minus{display:flex;justify-content:space-between;margin-top:6px;padding:6px 0 0;border-top:1px dashed var(--line);font-size:12px;color:var(--ink-2)}.minus b{font-family:var(--n)}
+.bh .right{display:flex;align-items:center;gap:14px}
+.key{color:var(--ink-3);font-size:11px}.key i{display:inline-block;width:2px;height:10px;margin-right:5px;vertical-align:-1px;border-radius:1px;background:var(--blue)}
+.caveat{margin:8px 0 0;color:var(--ink-3);font-size:11px;line-height:1.6}
+
+/* 明细与活动：分段切换 */
+.sec2{margin:14px -18px 0;padding:12px 18px 0;border-top:1px solid var(--line)}
+.seg{display:inline-flex;margin:0 0 4px;padding:2px;border-radius:8px;background:var(--paper-2);box-shadow:inset 0 0 0 1px var(--line)}
+.seg span{height:24px;padding:0 10px;border-radius:6px;font-size:12px;line-height:24px;color:var(--ink-2)}
+.seg span.on{background:var(--paper);color:var(--ink);font-weight:700;box-shadow:0 1px 2px rgba(17,29,38,.1)}
+.seg span em{margin-left:4px;font-style:normal;color:var(--ink-3);font-weight:500}
+.list{margin:0;padding:0;list-style:none}
+.li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:7px 0;border-bottom:1px solid var(--paper-2)}
+.li:last-child{border-bottom:0}
+.li b{grid-column:1;font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li small{grid-column:1;color:var(--ink-3);font-size:11px}
+.li small::before{content:"";display:inline-block;width:6px;height:6px;margin-right:5px;border-radius:2px;background:#8a97a3;vertical-align:1px}
+.li .p{grid-column:2;grid-row:1 / span 2;align-self:center;font:700 13px var(--n);color:var(--ink)}
+.li .p.neg{color:var(--bad)}.li .p.pend{font:500 12px var(--ui);color:var(--ink-3)}
+.grp{display:flex;justify-content:space-between;margin:10px 0 0;padding-bottom:3px;border-bottom:1px solid var(--line);color:var(--ink-3);font-size:11px;font-weight:600}.grp b{font:700 11.5px var(--n);color:var(--ink-2)}.grp b.neg{color:var(--bad)}
+
+.foot{display:flex;align-items:center;gap:10px;padding:10px 18px;border-top:1px solid var(--line);background:var(--paper-2);color:var(--ink-3);font-size:11.5px}
+.foot .btn{margin-left:auto}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 12px;border:0;border-radius:8px;font:600 12px var(--ui);white-space:nowrap}
+.btn-line{background:var(--paper);box-shadow:inset 0 0 0 1px var(--line-2);color:var(--ink)}.btn-solid{background:var(--ink);color:#fff}.btn-ghost{background:none;color:var(--ink-2)}
+.row input.err{box-shadow:inset 0 0 0 1.5px var(--bad);color:var(--bad)}
+.errline{margin:2px 0 0 calc(4.5em + 10px);color:var(--bad);font-size:11px}
+.tbi{width:30px;justify-content:center;padding:0}
+
+/* 顶栏入口 */
+.top{display:flex;align-items:center;gap:4px;padding:6px 8px;border-radius:10px;background:var(--paper);box-shadow:0 0 0 1px var(--line)}
+.tb{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 10px;border-radius:8px;color:var(--ink);font-size:13px;font-weight:600}
+.tb svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tb.on{background:var(--blue-tint);color:var(--blue)}
+/* 状态 */
+.st{margin-top:10px;border-radius:12px;overflow:hidden;background:var(--paper);box-shadow:0 0 0 1px var(--line)}
+.st .slip{padding:12px 16px 14px}
+.st .msg{padding:12px 16px;font-size:12px;color:var(--ink-2)}
+.st .msg b{display:block;margin-bottom:2px;color:var(--ink);font-size:13px}
+.st .msg.warn{background:var(--warn-tint);color:var(--warn)}.st .msg.warn b{color:#5e3a00}
+.sk{height:8px;margin:9px 0;border-radius:4px;background:var(--paper-2)}
+</style>
+</head>
+<body><div class="page">
+
+<!-- ① 默认：成绩条 + 八类 + 加减分明细 -->
+<div>
+<p class="cap">① 点开「我的二课」：右侧抽屉（与设置抽屉同宽）</p>
+<div class="draw">
+<div class="slip">
+<div class="sh"><h2>我的二课</h2><span class="term">2026-2027 第一学期</span><span class="x">×</span></div>
+<div class="score"><span class="led" data-led="83.0"></span><span class="unit">实践学分</span></div>
+<div class="verdict"><span class="k">学校评定</span><b class="bad">不合格</b><span class="why">思想成长、就业创业没达标</span></div>
+<div class="rule"><span>你填的总分线 <b>60</b></span><span class="track"><span class="fill" style="width:83%"></span><span class="tick" style="left:60%"></span></span><span>已过线</span></div>
+</div>
+<div class="body">
+<div class="bh"><b>八类得分</b><span class="right"><span class="key"><i></i>你填的最低分</span><span class="lk">设置及格线</span></span></div>
+<ul class="rows">
+<li class="row bad"><span class="nm">思想成长</span><span class="bar"><span class="f" style="width:27%"></span><span class="t" style="left:33%"></span></span><span class="sc">8</span><span class="rs">不合格<small>还差 2</small></span></li>
+<li class="row"><span class="nm">实践学习</span><span class="bar"><span class="f" style="width:70%"></span></span><span class="sc">21</span><span class="rs ok" title="合格" aria-label="合格"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7"/><path d="M4.8 8.2l2.2 2.2 4.2-4.4"/></svg></span></li>
+<li class="row bad"><span class="nm">就业创业</span><span class="bar"><span class="f" style="width:13%"></span><span class="t" style="left:20%"></span></span><span class="sc">4</span><span class="rs">不合格<small>还差 2</small></span></li>
+<li class="row"><span class="nm">宿舍文化</span><span class="bar"><span class="f" style="width:53%"></span><span class="t" style="left:33%"></span></span><span class="sc">16</span><span class="rs ok" title="合格" aria-label="合格"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7"/><path d="M4.8 8.2l2.2 2.2 4.2-4.4"/></svg></span></li>
+<li class="row"><span class="nm">运动健康</span><span class="bar"><span class="f" style="width:100%"></span></span><span class="sc">30</span><span class="rs ok" title="合格" aria-label="合格"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7"/><path d="M4.8 8.2l2.2 2.2 4.2-4.4"/></svg></span></li>
+<li class="row"><span class="nm">竞赛获奖</span><span class="bar"></span><span class="sc">0</span><span class="rs ok" title="合格" aria-label="合格"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7"/><path d="M4.8 8.2l2.2 2.2 4.2-4.4"/></svg></span></li>
+<li class="row"><span class="nm">主题投稿</span><span class="bar"><span class="f" style="width:13%"></span></span><span class="sc">4</span><span class="rs ok" title="合格" aria-label="合格"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7"/><path d="M4.8 8.2l2.2 2.2 4.2-4.4"/></svg></span></li>
+<li class="row"><span class="nm">学期总结</span><span class="bar"></span><span class="sc">0</span><span class="rs ok" title="合格" aria-label="合格"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7"/><path d="M4.8 8.2l2.2 2.2 4.2-4.4"/></svg></span></li>
+</ul>
+<div class="minus"><span>累计减分</span><b>0</b></div>
+<p class="caveat">分数和合格与否来自学校；最低分是你自己填的，学校接口不提供。奖学金资格以学校通知为准。</p>
+</div>
+<div class="body" style="padding-top:0"><div class="sec2">
+<div class="seg"><span class="on">加减分明细<em>5</em></span><span>我的活动<em>4</em></span></div>
+<p class="grp"><span>加分 4 项</span><b>+9.0</b></p>
+<ul class="list">
+<li class="li"><b>主题讲座：青年与时代</b><small>思想成长</small><span class="p">+2.0</span></li>
+<li class="li"><b>校园开放日志愿服务</b><small>实践学习</small><span class="p">+3.0</span></li>
+<li class="li"><b>简历门诊：一对一改简历</b><small>就业创业</small><span class="p">+2.0</span></li>
+<li class="li"><b>宿舍文明月评比</b><small>宿舍文化</small><span class="p">+2.0</span></li>
+</ul>
+<p class="grp"><span>减分 1 项</span><b class="neg">−1.0</b></p>
+<ul class="list"><li class="li"><b>活动未签退</b><small>实践学习</small><span class="p neg">−1.0</span></li></ul>
+</div></div>
+<div class="foot"><span>14:20 查询，只在这次运行里显示，不存到电脑上</span><span class="btn btn-line">重新查询</span></div>
+</div>
+</div>
+
+<!-- ② 编辑及格线 + 我的活动 -->
+<div>
+<p class="cap">② 点「设置及格线」：每一行就地变成输入框，总分线在头部改</p>
+<div class="draw">
+<div class="slip">
+<div class="sh"><h2>我的二课</h2><span class="term">2026-2027 第一学期</span><span class="x">×</span></div>
+<div class="score"><span class="led" data-led="83.0"></span><span class="unit">实践学分</span></div>
+<div class="rule"><span>总分线</span><span class="track"><span class="fill" style="width:83%"></span><span class="tick" style="left:60%"></span></span><input value="60"></div>
+</div>
+<div class="body">
+<div class="bh"><b>八类最低分</b><span style="color:var(--ink-3);font-size:11.5px">照学校通知填，留空就是不设</span></div>
+<ul class="rows">
+<li class="row bad"><span class="nm">思想成长</span><span class="bar"><span class="f" style="width:27%"></span><span class="t" style="left:33%"></span></span><span class="sc">8</span><input value="10"></li>
+<li class="row"><span class="nm">实践学习</span><span class="bar"><span class="f" style="width:70%"></span></span><span class="sc">21</span><input class="err" value="300"></li>
+<li class="errline" style="list-style:none">填 0 到 200 之间的数，最多一位小数</li>
+<li class="row bad"><span class="nm">就业创业</span><span class="bar"><span class="f" style="width:13%"></span><span class="t" style="left:20%"></span></span><span class="sc">4</span><input value="6"></li>
+<li class="row"><span class="nm">宿舍文化</span><span class="bar"><span class="f" style="width:53%"></span><span class="t" style="left:33%"></span></span><span class="sc">16</span><input value="10"></li>
+<li class="row"><span class="nm">运动健康</span><span class="bar"><span class="f" style="width:100%"></span></span><span class="sc">30</span><input placeholder="不设"></li>
+<li class="row"><span class="nm">竞赛获奖</span><span class="bar"></span><span class="sc">0</span><input placeholder="不设"></li>
+<li class="row"><span class="nm">主题投稿</span><span class="bar"><span class="f" style="width:13%"></span></span><span class="sc">4</span><input placeholder="不设"></li>
+<li class="row"><span class="nm">学期总结</span><span class="bar"></span><span class="sc">0</span><input placeholder="不设"></li>
+</ul>
+</div>
+<div class="foot"><span class="btn btn-ghost" style="padding-left:0;margin-left:0">全部清空</span><span style="color:var(--bad)">有 1 项没填对</span><span class="btn btn-line" style="margin-left:auto">取消</span><span class="btn btn-solid" style="opacity:.45">保存</span></div>
+</div>
+<p class="cap" style="margin-top:18px">③ 切到「我的活动」：学校给每场认定的实际分</p>
+<div class="draw"><div class="body">
+<div class="seg" style="margin-top:0"><span>加减分明细<em>5</em></span><span class="on">我的活动<em>4</em></span></div>
+<ul class="list">
+<li class="li"><b>人工智能与未来职业</b><small>实践学习，11-05 举办</small><span class="p">+2.0</span></li>
+<li class="li"><b>志愿服务培训</b><small>实践学习，11-06 举办</small><span class="p">+4.0</span></li>
+<li class="li"><b>就业指导午间沙龙</b><small>就业创业，11-08 举办</small><span class="p pend">还没认定</span></li>
+<li class="li"><b>学术诚信专题报告</b><small>思想成长，11-02 举办</small><span class="p">+1.0</span></li>
+</ul>
+</div></div>
+<p class="note">分值与明细同样写一位小数；这学期一场都没参加时写「这学期还没有参加过活动」。</p>
+</div>
+
+<!-- ④ 入口与状态 -->
+<div>
+<p class="cap">④ 顶栏入口：在「刷新」和「设置」之间；窄于 800 只留图标</p>
+<div class="top">
+<span class="tb"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/></svg>刷新</span>
+<span class="tb on"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>我的二课</span>
+<span class="tb"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>设置</span>
+<span style="margin-left:auto;color:var(--ink-3);font-size:11px">窄于 800</span><span class="tb on tbi" title="我的二课" aria-label="我的二课"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6"/></svg></span>
+</div>
+<p class="cap" style="margin-top:18px">⑤ 全部合格、没填总分线：评定转绿，不画刻度尺</p>
+<div class="st"><div class="slip"><div class="score" style="margin-top:0"><span class="led" data-led="91.0"></span><span class="unit">实践学分</span></div><div class="verdict"><span class="k">学校评定</span><b class="ok">合格</b><span class="why">八类都合格</span></div></div></div>
+<p class="cap" style="margin-top:18px">⑥ 其他状态（头部不变，点阵数字变暗）</p>
+<div class="st"><div class="slip"><div class="score" style="margin-top:0"><span class="led dim" data-led="--.-"></span><span class="unit">正在向学校查询</span></div></div>
+<div class="msg"><div class="sk" style="width:80%"></div><div class="sk" style="width:62%"></div><div class="sk" style="width:72%"></div></div></div>
+<div class="st"><div class="msg warn"><b>登录已失效</b>先在顶栏重新登录，再点「重新查询」。</div></div>
+<div class="st"><div class="msg"><b>这学期还没有成绩单</b>学校还没出 2026-2027 第一学期的成绩单，可以在右上角换个学期。</div></div>
+<div class="st"><div class="msg warn"><b>快开抢了，先不查</b>计划里有场次离开放不到 5 分钟，这一批报完再查。</div></div>
+<p class="note">失败、空着、快开抢都用同一个抽屉，只换正文；「重新查询」一直在底部。</p>
+</div>
+
+</div>
+<script>
+// 5×7 点阵：与计划栏倒计时同一种灯珠；只画数字、小数点和短横。
+const G={"0":["01110","10001","10011","10101","11001","10001","01110"],"1":["00100","01100","00100","00100","00100","00100","01110"],"2":["01110","10001","00001","00010","00100","01000","11111"],"3":["11111","00010","00100","00010","00001","10001","01110"],"4":["00010","00110","01010","10010","11111","00010","00010"],"5":["11111","10000","11110","00001","00001","10001","01110"],"6":["00110","01000","10000","11110","10001","10001","01110"],"7":["11111","00001","00010","00100","01000","01000","01000"],"8":["01110","10001","10001","01110","10001","10001","01110"],"9":["01110","10001","10001","01111","00001","00010","01100"],".":["0","0","0","0","0","0","1"],"-":["00000","00000","00000","11111","00000","00000","00000"]};
+document.querySelectorAll("[data-led]").forEach((el)=>{
+  for(const c of el.dataset.led){const g=G[c];if(!g)continue;const ch=document.createElement("span");ch.className="ch";ch.style.setProperty("--w",g[0].length);
+    g.forEach((row)=>{for(const b of row){const i=document.createElement("i");if(b==="1")i.className="on";ch.appendChild(i);}});el.appendChild(ch);}
+});
+</script>
+</body></html>

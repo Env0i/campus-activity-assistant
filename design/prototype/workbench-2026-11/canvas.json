@@ -1310,6 +1310,13 @@
       "w": 1280,
       "h": 800,
       "title": "计划在跑时加进计划（决策 019 修订）"
+    },
+    "Score.dc.html": {
+      "x": 2720,
+      "y": 37760,
+      "w": 1280,
+      "h": 1080,
+      "title": "我的二课：成绩单、活动得分与及格线（决策 020）"
     }
   },
   "order": [
@@ -1495,6 +1502,7 @@
     "Polish.dc.html",
     "AutoJoin.dc.html",
     "RunAppend.dc.html",
+    "Score.dc.html",
     "FilterBar.dc.html",
     "Fonts.dc.html"
   ],
