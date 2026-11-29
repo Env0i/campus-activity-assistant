@@ -3,8 +3,8 @@
 ===/<repository>/===
 .gitattributes[FC6T]: F:统一文本行尾为LF，保留Windows脚本和文本分发所需CRLF，AOCI索引单独固定LF | R:- | A:Git文本属性 | S:aoci索引必须是LF，切分支检出成CRLF会让索引服务读不出根清单
 .gitignore[FS6T]: F:排除机器配置、登录运行数据、构建产物、本地工具与本机AI工具目录、本机MCP宿主配置、计划草稿与证据截图 | R:- | A:Git忽略规则 | S:已跟踪文件仍受Git管理，忽略规则不能代替敏感内容审查；证据目录只忽略png/jpg/webp截图，文字台账与复现脚本仍入库
-AGENTS.md[SG8L]: F:规定协作者授权、敏感数据边界、架构分层、发版命令、升级演练、测试、AOCI治理与证据留存纪律 | R:code:CLAUDE.md | A:仓库Agent规则 | S:共享工作区不得覆盖他人修改；构建、测试、联网拉基线与提交分别受授权边界约束；证据截图留本地，文字台账与复现脚本入库；发版前须用上一版客户端与当前代码各跑一次升级演练，旧客户端允许按预算失败但需记录判定与最长路径
-CHANGELOG.md[SV4L]: F:按版本倒序记录各正式版本的用户可见变化与修复边界，最新正式版本置于顶部（当前为1.3.4；顶部另有未发布一节） | R:code:VERSION,code:tools/release/release.py | A:变更记录 | S:发版说明取顶部最新一节，发版时把未发布一节改成版本号；旧版本段不追改，也不写内部编号与临时路径
+AGENTS.md[SG8L]: F:规定协作者授权、敏感数据边界、架构分层、发版命令、升级演练、测试、AOCI治理与证据留存纪律 | R:code:CLAUDE.md | A:仓库Agent规则 | S:共享工作区不得覆盖他人修改；构建、测试、联网拉基线与提交分别受授权边界约束；自动加入规则选中的活动视为用户指定，但每场提交前必须通知并留撤销时间；证据截图留本地，文字台账与复现脚本入库；发版前须用上一版客户端与当前代码各跑一次升级演练，旧客户端允许按预算失败但需记录判定与最长路径
+CHANGELOG.md[SV4L]: F:按版本倒序记录各正式版本与未发布段的用户可见变化，顶部为未发布、其下为最新正式版本1.3.4 | R:code:VERSION,code:tools/release/release.py | A:变更记录 | S:发版说明取最新正式版本一节，发版时把未发布段改成版本号；旧版本段不追改，也不写内部编号与临时路径
 CLAUDE.md[SG5T]: F:导入共同规则并补充Claude原型预览、尾注与测试边界 | R:code:AGENTS.md | A:Claude宿主指引 | S:-
 LICENSE[SG4T]: F:声明MIT授权、保留版权许可条件及免责条款 | R:- | A:MIT许可 | S:-
 README.md[SG6M]: F:介绍工具的下载、时间轴界面、手机遥控、隐私边界与常见问题，是发布页之外的总入口 | R:code:local/README.md,code:server/README.md | A:使用与文档导航 | S:截图必须是脱敏演示数据；下载表里的资产名必须与Release实际附件一致，区分单EXE/ZIP与安装版程序目录，并标明1.2.1及更早停止维护
@@ -20,12 +20,15 @@ pre-commit[XQ6T]: F:仅在暂存Python或脚本代码时运行三项结构守卫
 ci.yml[FV6T]: F:为推送及拉取请求分别执行Windows本机与Linux服务器检查 | R:code:AGENTS.md | A:local-windows,server-linux | S:-
 
 ===/<repository>/contracts/school-api/===
-README.md[SN7T]: F:定义学校接口样例的原始与映射形态、脱敏方法和取消复查边界 | R:code:contracts/school-api/get-info.data.json,code:contracts/school-api/get-join-info.json | A:样例维护契约 | S:取消接口没有实测回包样例，成功只能靠报名状态复查确认
+README.md[SN7S]: F:定义学校接口样例的脱敏形状、原始与映射形态，并记录第二课堂成绩单三件套的字段与判定口径 | R:code:contracts/school-api/get-info.data.json,code:contracts/school-api/second-classroom-report.json,code:contracts/school-api/term-list.json | A:样例维护契约 | S:取消接口没有实测回包，只能靠报名状态复查；学号只作成绩单请求参数，不写日志与飞书；60分线与分类最低分是服务端规则，回包不含阈值与奖学金资格
 get-info.data.json[TN5T]: F:以脱敏活动详情展示时间、签到签退、取消权限等字段形状 | R:code:contracts/school-api/README.md | A:getInfo数据样例 | S:-
 get-join-info.json[TN5T]: F:提供未报名空数据和已报名状态对象的查询响应样例 | R:code:contracts/school-api/README.md | A:getJoinInfo响应样例 | S:查询成功code=1本身不代表已经报名
 list-activity.items.json[TN5T]: F:提供映射后活动列表及签到签退三态与来源字段的样例 | R:code:contracts/school-api/list-activity.raw-item.json | A:归一化列表样例 | S:-
 list-activity.raw-item.json[TN5T]: F:保留学校原始活动字段及报名状态值，供字段映射核验 | R:code:contracts/school-api/list-activity.items.json | A:listActivity原始条目样例 | S:-
 signup-replies.json[TN6T]: F:列举报名成功、终态拒绝、失效及未知回包的分类样例 | R:code:contracts/school-api/README.md | A:kind,http_status,code,message,source | S:部分分类来自设计或示例，source字段明确区分其证据来源
+second-classroom-report.json[TN6T]: F:提供二课成绩单两态回包样例：全合格与分类不合格，含八类得分、分类结果、累计减分与总评 | R:code:contracts/school-api/README.md | A:成绩单接口样例 | S:*Jg或jg为null时学生端按不合格显示；回包不含60分线、分类最低分与奖学金资格
+second-classroom-score-items.json[TN6T]: F:提供二课加减分明细的回包样例，覆盖只有加分与含减分两种形状 | R:code:contracts/school-api/README.md | A:成绩明细接口样例 | S:减分与加分同形且sjdf为负值；实测减分为0，minusList非空的形状按同字段补齐
+term-list.json[TN6T]: F:提供学期列表回包样例，含当前学期标志与成绩单接口所需的year与termName | R:code:contracts/school-api/README.md | A:学期列表接口样例 | S:defFlag=1为当前学期；请求体为空，学期由year加termName传给成绩单
 
 ===/<repository>/design/===
 README.md[SG5S]: F:导航产品决策、交互规格、原型及工程契约并划定历史基线边界 | R:code:design/decisions/README.md,code:docs/ARCHITECTURE.md | A:设计资料导航 | S:组件细节取值见specs/component-polish.md；窗口默认1280×820、最小720×680
@@ -79,10 +82,11 @@ pngkit.js[LU4T]: F:以Node内置压缩库读写PNG、裁图并封装多尺寸ICO
 014-workbench-ui.md[SU7S]: F:确定新工作台布局、窗口分档、计划阶段、四层卡片、简介浮层、设置清单、横幅收起及文案口径，含2026-11-28 C2精细化修订 | R:code:design/prototype/workbench-2026-11/README.md,code:docs/UI_SPEC.md | A:工作台设计决策与2026-11-24/2026-11-28修订 | S:选中不等于开始，停止不等于取消报名；列表第三层按容器45rem切四格或两格；学校字段不进innerHTML；C2起筛选为常驻胶囊条、中档不到860不写北京时间
 015-signup-path-and-replies.md[SB8S]: F:规定运行时密钥、直发降级、回包分类、终态核对和登录交接，并补服务器直发修订、来由与不做项 | R:code:local/domain/signup/signup_reply.py,code:local/grab.py,code:server/deploy/signup/signup_direct.py | A:报名链路决策,2026-11-24服务器修订 | S:每场结束均独立核对报名状态；运行时密钥只存内存不记日志；服务器签名用cryptography、与本机各一份实现靠对照用例防分叉；服务器直发已有真实报名成功
 016-conflict-visibility-and-cancel.md[SB7S]: F:确定已报名冲突可见性、跨天显示与取消报名边界，2026-11-24修订把取消入口扩到owner私聊 | R:code:local/domain/cancel_rules.py,code:server/scripts/signup/cancel_signup.py | A:冲突取消决策,2026-11-24私聊修订 | S:取消回包仅作参考，getJoinInfo复查未报名才算成功；手机页与群会话不做取消；原文保留，以文末修订覆盖读法
-README.md[SG5T]: F:索引产品决策并区分规则确认、实现和验收状态 | R:code:design/README.md | A:决策目录与记录格式 | S:014状态含2026-11-28 C2精细化修订；019为confirmed待实现，r7措辞待用户过目
+README.md[SG5T]: F:索引产品决策并区分规则确认、实现和验收状态 | R:code:design/README.md,code:design/decisions/019-auto-join-rules.md,code:design/decisions/020-second-classroom-score.md | A:决策目录与记录格式 | S:014状态含2026-11-28 C2精细化修订；019已实现待真窗口验收；020为confirmed待实现，活动得分契约待补
 017-workbench-refresh.md[SU7T]: F:确定界面翻新的时间轴四层卡片、活动类型筛选、简介浮层、设置重组、刷新横幅与口语文案规则 | R:code:docs/UI_SPEC.md,code:design/specs/copywriting.md,code:design/decisions/014-workbench-ui.md | A:界面翻新决策与已知限制 | S:第三层按容器45rem切四格或两格；学校字段不进innerHTML；手机页简介浮层未实现；现行文案以代码为准，对照表只在git历史
 018-owner-chat-self-service.md[SB8T]: F:规定owner私聊的我的报名、预报名查冲突、两步取消、开始与签退提醒、个人变动通知、本机飞书提醒及地址迁移修订 | R:code:docs/FEISHU_BOT.md,code:docs/OPERATIONS.md,code:docs/UI_SPEC.md | A:私聊自助六项与不做项 | S:只服务PRIVATE_OWNER_OPEN_ID本人；公共群只读零个人数据；冲突未知保守拒绝；错过提醒窗口不补发；直发单列在决策015；冻结态飞书地址存数据目录，启动时先从旧版本目录或程序旁迁回，不删旧文件
-019-auto-join-rules.md[SU7T]: F:规定按规则自动加入报名计划的默认关闭、类型与护栏、10分钟撤销窗口、逐场通知与条款r7硬边界修订 | R:code:design/proposals/auto-join-rules.md,code:local/signup_plan.py,code:local/application/plan/plan_append.py | A:自动加入规则与硬边界修订 | S:规则由用户预先设定并默认关闭；已开放或离开放不足10分钟只提醒；每场先通知并留撤销时间，不能无差别提交；运行中追加与防睡眠已在第一批落地
+019-auto-join-rules.md[SU7T]: F:规定按规则自动加入：默认关闭、类型与护栏、先选中后开放前10分钟进计划、撞时间由用户选、计划在跑时可加场次、逐场通知与条款r7硬边界修订 | R:code:design/prototype/workbench-2026-11/AutoJoin.dc.html,code:local/domain/plan/auto_join_rules.py,code:local/signup_plan.py | A:自动加入规则与硬边界修订 | S:规则由用户预先设定并默认关闭；已开放或离开放不足10分钟只提醒；每场先通知并留撤销时间；两批已实现，待用户真窗口验收；r7措辞已定稿
+020-second-classroom-score.md[SU7T]: F:规定我的二课只做成绩单与活动得分、只在电脑端点开才查且不落盘、学校结果照实与及格线由用户自填 | R:code:design/evidence/2026-11-29/student-data-inventory.md,code:contracts/school-api/second-classroom-report.json,code:design/prototype/workbench-2026-11/Score.dc.html | A:二课范围与隐私口径 | S:学号只作请求参数，不写日志、手机快照与飞书；不调setReaded；计划离开放不足5分钟先不查；及格线阈值只能由用户填；活动得分契约待补
 
 ===/<repository>/design/evidence/2026-10-30/===
 README.md[SQ3T]: F:导航旧版本静态交互与视觉验收材料及基线范围 | R:- | A:历史验收导航 | S:-
@@ -1191,7 +1195,7 @@ LoginCap.dc.html[SU3T]: F:展示账号密码登录后的验证码步骤原型 | 
 LoginShort.dc.html[SU3T]: F:展示现有登录可能撑不到报名开放的提醒原型 | R:code:design/prototype/workbench-2026-11/Main.dc.html,code:design/prototype/workbench-2026-11/support.js | A:scene=loginshort;tier=wide;frozen=true | S:-
 LoginWait.dc.html[SU3T]: F:展示等待用户完成浏览器登录的原型 | R:code:design/prototype/workbench-2026-11/Main.dc.html,code:design/prototype/workbench-2026-11/support.js | A:scene=loginwait;tier=wide;frozen=true | S:-
 LongName.dc.html[SU3T]: F:展示超长活动名称及地点的宽屏排版原型 | R:code:design/prototype/workbench-2026-11/Main.dc.html,code:design/prototype/workbench-2026-11/support.js | A:scene=longname;tier=wide;frozen=true | S:-
-Main.dc.html[SU5L]: F:实现时间轴活动列表、常驻筛选胶囊、简介浮层、报名计划、登录、条款、时间、手机访问、组件更新、飞书提醒设置及退出的共享交互原型 | R:code:design/prototype/workbench-2026-11/support.js,code:design/decisions/017-workbench-refresh.md | A:DCLogic组件；scene初态；tier布局；height/short容器；frozen停止计时与全局快捷键；scopeView面向范围拆行 | S:演示数据是假值，不能当真实学校请求证据；第三层四格按容器宽度切换；结果不明不自动重发；C2起筛选为常驻胶囊条
+Main.dc.html[SU5L]: F:实现时间轴活动列表、筛选胶囊、简介浮层、报名计划、自动加入与计划在跑加场次、登录条款时间手机组件更新飞书设置及退出的共享交互原型 | R:code:design/prototype/workbench-2026-11/support.js,code:design/decisions/017-workbench-refresh.md,code:design/decisions/019-auto-join-rules.md | A:DCLogic组件；scene初态；tier布局；height/short容器；frozen停止计时与全局快捷键；runadd追加场景 | S:演示数据是假值，不能当真实学校请求证据；第三层四格按容器宽度切换；结果不明不自动重发；C2起筛选为常驻胶囊条；字体用本机fonts/，字体文件不入库
 Medium.dc.html[SU3T]: F:展示中等窗口下报名计划草稿布局 | R:code:design/prototype/workbench-2026-11/Main.dc.html,code:design/prototype/workbench-2026-11/support.js | A:scene=draft;tier=medium;frozen=true | S:-
 MediumRun.dc.html[SU3T]: F:展示中等窗口下报名计划运行布局 | R:code:design/prototype/workbench-2026-11/Main.dc.html,code:design/prototype/workbench-2026-11/support.js | A:scene=running;tier=medium;frozen=true | S:-
 MigrateFail.dc.html[SU3T]: F:展示旧版登录迁移失败后重新登录的原型 | R:code:design/prototype/workbench-2026-11/Main.dc.html,code:design/prototype/workbench-2026-11/support.js | A:scene=migratefail;tier=wide;frozen=true | S:-
@@ -1250,7 +1254,7 @@ PopDown.dc.html[SU3T]: F:展示北京时间未校准详情卡的原型 | R:code:
 PopLogin.dc.html[SU3T]: F:展示登录详情卡原型 | R:code:design/prototype/workbench-2026-11/Main.dc.html,code:design/prototype/workbench-2026-11/support.js | A:scene=poplogin;tier=wide;frozen=true | S:-
 PopPhone.dc.html[SU3T]: F:展示手机访问详情卡原型 | R:code:design/prototype/workbench-2026-11/Main.dc.html,code:design/prototype/workbench-2026-11/support.js | A:scene=popphone;tier=wide;frozen=true | S:-
 PreWarn.dc.html[SU3T]: F:展示开始计划前只提醒不阻止的原型 | R:code:design/prototype/workbench-2026-11/Main.dc.html,code:design/prototype/workbench-2026-11/support.js | A:scene=prewarn;tier=wide;frozen=true | S:-
-README.md[SU4M]: F:说明工作台原型用途、启动方式、源码阅读、画板场景目录、C2新画板与设置抽屉飞书提醒节 | R:code:design/prototype/workbench-2026-11/index.html,code:design/prototype/workbench-2026-11/canvas.json | A:本机静态服务器与画板映射表 | S:必须通过HTTP访问；仅用假数据不连学校；support.js与woff2仅本机保留不入库；演示控件不移植为功能
+README.md[SU4M]: F:说明工作台原型用途、启动方式、源码阅读、174张画板场景目录与2026-11-29字体E、二课成绩单和自动加入画板 | R:code:design/prototype/workbench-2026-11/index.html,code:design/prototype/workbench-2026-11/canvas.json | A:本机静态服务器与画板映射表 | S:必须通过HTTP访问；只用假数据不连学校；support.js与woff2字体不入库；演示控件不移植为功能
 Relogin.dc.html[SU3T]: F:提供已保存账号但缺少识别组件的重登交互原型 | R:code:design/prototype/workbench-2026-11/Main.dc.html,code:design/prototype/workbench-2026-11/support.js | A:scene=relogin;tier=wide | S:-
 Result.dc.html[SU3T]: F:展示计划部分成功与待核对的结果原型 | R:code:design/prototype/workbench-2026-11/Main.dc.html,code:design/prototype/workbench-2026-11/support.js | A:scene=result;tier=wide;frozen=true | S:-
 RlBad.dc.html[SU3T]: F:展示重登时保存密码错误的原型 | R:code:design/prototype/workbench-2026-11/Main.dc.html,code:design/prototype/workbench-2026-11/support.js | A:scene=rlbad;tier=wide;frozen=true | S:-
@@ -1285,7 +1289,7 @@ UpdateLive.dc.html[SU3T]: F:提供检查、下载与安装新版本的交互原�
 UpdateReady.dc.html[SU3T]: F:展示新版本校验通过但计划仍运行的原型 | R:code:design/prototype/workbench-2026-11/Main.dc.html,code:design/prototype/workbench-2026-11/support.js | A:scene=upready;tier=wide;frozen=true | S:-
 Waiting.dc.html[SU3T]: F:展示等开放且允许修改计划的宽屏冻结画板 | R:code:design/prototype/workbench-2026-11/Main.dc.html | A:scene=waiting | S:-
 ZeroAct.dc.html[SU3T]: F:展示学校返回零活动的宽屏冻结画板 | R:code:design/prototype/workbench-2026-11/Main.dc.html | A:scene=zeroact | S:-
-canvas.json[FU5L]: F:登记工作台各状态画板含C2新增Polish、FilterBar、Fonts、Medium*与AutoJoin的位置尺寸、交互标志及展示次序 | R:code:design/prototype/workbench-2026-11/index.html | A:boards,order | S:查看器按坐标重排；order决定纳入的画板集合；新画板要同时登记boards与order
+canvas.json[FU5L]: F:登记工作台各状态画板含中档、Polish、AutoJoin、FilterBar、Fonts、Score与RunAppend的位置尺寸、交互标志及展示次序 | R:code:design/prototype/workbench-2026-11/index.html | A:boards,order | S:查看器按坐标重排；order决定纳入的画板集合；新画板要同时登记boards与order
 index.html[EU5T]: F:按画布配置分组浏览原尺寸工作台画板，支持缩放与哈希定位 | R:code:design/prototype/workbench-2026-11/canvas.json | A:show,fit | S:需HTTP读取canvas.json，file协议打开会显示失败提示
 打开原型.bat[XU4T]: F:启动仅本机监听的静态服务并用浏览器打开工作台原型 | R:code:design/prototype/workbench-2026-11/index.html | A:- | S:缺support.js时拒绝启动；关闭服务器窗口才停止服务
 PhoneLoginUnknown.dc.html[SU3T]: F:展示电脑登录状态待确认的手机原型 | R:code:design/prototype/workbench-2026-11/Phone.dc.html,code:design/prototype/workbench-2026-11/support.js | A:scene=loginunknown;390×844;frozen=true | S:-
@@ -1319,7 +1323,7 @@ TimelineNarrow.dc.html[SU3T]: F:展示窄档时刻在节点上方、竖线贴左
 TimelineShort.dc.html[SU3T]: F:展示矮窗口时间轴列表与短点阵盘的原型 | R:code:design/prototype/workbench-2026-11/Main.dc.html,code:design/prototype/workbench-2026-11/support.js | A:scene=tlwide;tier=wide;short=true;frozen=true | S:-
 TimelineWide.dc.html[SU3T]: F:展示宽档竖线时间轴与四层活动卡片的原型 | R:code:design/prototype/workbench-2026-11/Main.dc.html,code:design/prototype/workbench-2026-11/support.js | A:scene=tlwide;tier=wide;frozen=true | S:-
 TopTransitions.dc.html[SU3T]: F:展示顶栏四类状态切换规则的原型 | R:code:design/prototype/workbench-2026-11/Main.dc.html,code:design/prototype/workbench-2026-11/support.js | A:scene=topmatrix;tier=wide;frozen=true | S:-
-AutoJoin.dc.html[SU4S]: F:展示自动加入规则设置组、计划栏规则场次与撤掉、通知与首次开启确认的提案原型 | R:code:design/proposals/auto-join-rules.md,code:design/prototype/workbench-2026-11/Main.dc.html | A:三栏画板：设置片段、计划栏、通知 | S:数据全为假值；规则未实现，只作交互与文案基准
+AutoJoin.dc.html[SU4S]: F:展示自动加入的设置组、首次确认、选中通知、关开关确认、列表卡片与撞时间选择、计划栏规则已选、进计划后标签七块原型 | R:code:design/prototype/workbench-2026-11/Main.dc.html,code:design/decisions/019-auto-join-rules.md | A:两行七块画板 | S:数据全为假值；规则与文案以决策019为准，原型只作交互基准
 FilterBar.dc.html[SU3T]: F:以Main的fbar场景展示常驻筛选胶囊条 | R:code:design/prototype/workbench-2026-11/Main.dc.html,code:design/prototype/workbench-2026-11/support.js | A:scene=fbar;tier=wide;frozen=true | S:-
 Fonts.dc.html[SU4S]: F:并排比较六套字体方案的顶栏、卡片、计划栏与按钮版式，供用户选定E方案 | R:code:design/prototype/workbench-2026-11/fonts/,code:local/ui/styles.css | A:字体方案A–F画板 | S:字体按local()或本机woff2引用，未装字体的机器会回退；E/F为Inter+得意黑
 MediumClock.dc.html[SU3T]: F:以Main的popclock场景展示768宽时间详情卡 | R:code:design/prototype/workbench-2026-11/Main.dc.html,code:design/prototype/workbench-2026-11/support.js | A:scene=popclock;tier=medium;frozen=true | S:-
@@ -1327,29 +1331,31 @@ MediumFull.dc.html[SU3T]: F:以Main的medworst场景展示720宽最坏顶栏 | R
 MediumLogin.dc.html[SU3T]: F:以Main的login场景展示768宽登录框 | R:code:design/prototype/workbench-2026-11/Main.dc.html,code:design/prototype/workbench-2026-11/support.js | A:scene=login;tier=medium;frozen=true | S:-
 MediumPop.dc.html[SU3T]: F:以Main的poplogin场景展示768宽登录详情卡 | R:code:design/prototype/workbench-2026-11/Main.dc.html,code:design/prototype/workbench-2026-11/support.js | A:scene=poplogin;tier=medium;frozen=true | S:-
 Polish.dc.html[SU4S]: F:并排展示圆角、阴影、字号、按钮五态、输入聚焦、动效与状态记号的组件细节取值 | R:code:design/specs/component-polish.md,code:local/ui/styles.css | A:按钮五态、圆角阴影档位、字号档、字体方案 | S:不依赖support.js；颜色与styles.css的:root同一套；新增圆角阴影描边动效变量
+RunAppend.dc.html[SU3T]: F:计划在跑时加场次的原型页，引用Main的runadd场景并冻结计时 | R:code:design/prototype/workbench-2026-11/Main.dc.html | A:runadd场景外壳 | S:只有假数据；依赖本机support.js渲染
+Score.dc.html[SU5M]: F:我的二课成绩单抽屉原型：点阵成绩条、八类得分与自填及格线、加减分明细、我的活动与查询四种状态 | R:code:design/decisions/020-second-classroom-score.md | A:静态画板与点阵数字渲染 | S:分数与事项名是假值；及格线由用户填，原型不代表学校阈值
 
 ===/<repository>/design/specs/===
 README.md[SU6T]: F:索引交互规格并区分规则决策、组件行为和技术验收文档职责 | R:- | A:辅助面板/文案/版本发布入口 | S:规则变化先修决策，不在规格复制业务规则
 assistance-panels.md[SU7S]: F:规定设置抽屉与帮助独立入口的职责、导航、条款路由及窄窗交互 | R:code:local/ui/views/settings.js,code:local/ui/features/shell/view-help.js | A:设置承载配置；帮助承载说明、快捷键、引导 | S:运行中重看引导的前后段存在漂移，须按UI_SPEC和代码核实
-copywriting.md[SU8L]: F:维护全工具用户可见文案真源，含口语规则、更新下载三态文案、筛选胶囊与桌面手机共用短句词表 | R:code:local/ui/index.html,code:local/app.py,code:design/decisions/017-workbench-refresh.md | A:术语/空态/横幅/更新三态/计划栏文案真源 | S:文案不可改变worker协议；未知不等于失败，停止不等于取消报名；估算不判有效性；未校准分组不读手机钟；更新体积按download.kind选词且无正数不显示；现行文案以代码为准
-terms-consent.md[SU8M]: F:规定首次、更新与全文条款路由、版本绑定保存、未知恢复及响应式验收 | R:code:local/ui/controllers/terms.js,code:local/ui/views/terms.js,code:local/app.py | A:版本回执确认/超时只读对账/条款优先引导/正文精确比较 | S:十秒超时不取消事务；未知关闭学校动作；正文只可折叠空白，旧矩阵不代表修后通过
+copywriting.md[SU8L]: F:维护全工具用户可见文案真源，含口语规则、筛选胶囊与时钟详情文案、自动加入通知与设置文案、更新下载三态文案与桌面手机共用短句词表 | R:code:local/ui/index.html,code:local/app.py,code:design/decisions/017-workbench-refresh.md | A:术语/空态/横幅/更新三态/计划栏/自动加入文案真源 | S:文案不可改变worker协议；未知不等于失败，停止不等于取消报名；估算不判有效性；未校准分组不读手机钟；更新体积按download.kind选词且无正数不显示；自动加入文案与domain规则函数同源；现行文案以代码为准
+terms-consent.md[SU8M]: F:规定首次、更新与全文条款路由、版本绑定保存、未知恢复及响应式验收 | R:code:local/ui/controllers/terms.js,code:local/ui/views/terms.js,code:local/app.py | A:版本回执确认/超时只读对账/条款优先引导/正文精确比较 | S:十秒超时不取消事务；未知关闭学校动作；正文只可折叠空白，旧矩阵不代表修后通过；当前r7只补说明与披露，不改权利义务
 versioning-and-release.md[SV8S]: F:规定版本真源、升版、tag绑定、同源资产、目录更新、启动器沿用、增量路径预算、升级演练与240KiB清单上限规范 | R:code:VERSION,code:tools/release/release.py,code:tools/release/rehearse_upgrade.py,code:local/infrastructure/update/update_delta.py | A:版本分离/来源复核/基线缓存/路径预算/升级演练与沿用规则 | S:旧基线与候选并存不代表已发布；已发布tag不可重写；版本目录相对路径上限100字符；清单上限放宽至240KiB，1.2.1及更早已停止维护；旧客户端三层叠名109字符为根因，修复后工作目录用独立短名；发版前两组演练，旧客户端允许按预算失败但须记录
 component-polish.md[SU6T]: F:规定组件圆角、阴影、语义描边、字号七档、按钮五态、输入聚焦、动效与字体方案的取值 | R:code:design/prototype/workbench-2026-11/Polish.dc.html,code:local/ui/styles.css | A:组件细节取值与字体一节 | S:字号七档含20px仅供品牌名与计划栏大标题；Inter无宽窄轴不再用font-stretch；手机页不换字体
 
 ===/<repository>/docs/===
-ARCHITECTURE.md[SG9M]: F:描述双产品数据流、学校接口、分层与本机服务职责、并发、组件、时钟、报名模块分工、运行中追加场次与防睡眠 | R:code:local/app.py,code:local/grab.py,code:local/application/signup/signup_run.py,code:local/application/plan/plan_service.py,code:local/application/plan/plan_append.py,code:local/infrastructure/desktop/keep_awake.py,code:local/infrastructure/school/school_http.py,code:server/bot/bot.js | A:combined分流/推送成功记账/锁等级/组件事务租约与子模块/直发点击核对/grab薄壳与worker编排下沉/追加与防睡眠 | S:网络未知不等于4001；学校Date仅补列表筛选，不放行报名。状态发布在状态锁外；追加与收尾同锁。KeepAwake只声明系统保持运行；app再导出仍是测试注入缝
+ARCHITECTURE.md[SG9M]: F:描述双产品数据流、学校接口、分层与本机服务职责、并发、组件、时钟、报名模块分工、运行中追加场次、防睡眠与按规则自动加入 | R:code:local/app.py,code:local/grab.py,code:local/application/signup/signup_run.py,code:local/application/plan/plan_service.py,code:local/application/plan/plan_append.py,code:local/application/plan/auto_join.py,code:local/infrastructure/desktop/keep_awake.py,code:server/bot/bot.js | A:combined分流/推送成功记账/锁等级/组件事务租约与子模块/直发点击核对/grab薄壳与worker编排下沉/追加防睡眠与自动加入 | S:网络未知不等于4001；学校Date仅补列表筛选，不放行报名。状态发布在状态锁外；追加与收尾同锁。KeepAwake只声明系统保持运行；自动加入持锁只读写内存，不加快刷新；app再导出仍是测试注入缝
 CONFIG.md[SC7M]: F:汇集本机与服务器配置字段、环境变量、运行状态文件、本机飞书提醒设置、配置文件位置及故障定位 | R:code:server/scripts/lib/common.py,code:server/bot/bot.js,code:local/infrastructure/school/site_target.py,code:local/application/settings/feishu_settings.py | A:watch控频/owner私聊门禁/配置与状态分离/飞书提醒合并写 | S:双实例角色示例已落后于combined，部署须核对ARCHITECTURE及源码；测试消息按飞书业务码判成败；冻结态config.json在数据目录、源码在local，启动迁移旧地址且不删旧文件
-FEISHU_BOT.md[SM8M]: F:说明Webhook推送、自建应用群查询和owner私聊查报名、取消报名、报名结果卡的部署权限及故障排查 | R:code:server/bot/bot.js,code:server/scripts/lib/notify.py,code:server/scripts/signup/watchlist.py,code:server/scripts/signup/cancel_actions.js | A:combined单连接/群只读/owner私聊动作/取消两步确认/先回执后私聊/结果卡报名路径 | S:同App双进程会抢事件；身份、点击人、会话须一致，转发卡不能授权；群查询仍使用部署者会话；卡片回调须约3秒内应答，取消与点按钮查我的报名先回执再以私聊新消息送达；群菜单无我的报名，c:/x:在群里一律拒绝
+FEISHU_BOT.md[SM8M]: F:说明Webhook推送、本机版通知、自建应用群查询和owner私聊查报名、取消报名、报名结果卡的部署权限及故障排查 | R:code:server/bot/bot.js,code:server/scripts/lib/notify.py,code:server/scripts/signup/watchlist.py,code:server/scripts/signup/cancel_actions.js | A:combined单连接/群只读/owner私聊动作/取消两步确认/先回执后私聊/结果卡报名路径/本机版自动加入推送 | S:同App双进程会抢事件；身份、点击人、会话须一致，转发卡不能授权；群查询仍使用部署者会话；卡片回调须约3秒内应答，取消与点按钮查我的报名先回执再以私聊新消息送达；群菜单无我的报名，c:/x:在群里一律拒绝；本机版只在填了提醒地址时推送
 GRAB.md[SB7T]: F:说明owner私聊预报名从卡片、清单到分钟runner和临近开放进程的链路 | R:code:server/scripts/signup/watchlist.py,code:server/scripts/signup/watchlist_runner.py,code:server/deploy/signup/grab_signup.py | A:queued/running活跃态/同id幂等/结束复查 | S:回调直接返回新卡不可额外PATCH，否则旧卡覆盖；群视角不得暴露本人结论
 LOGIN.md[SI8M]: F:说明双产品真实登录校验、会话生命周期、估算锚点、自动与人工恢复、无人值守重登实测事实及主动换新避让 | R:code:local/grab.py,code:server/deploy/login/server_refresh.js,code:server/deploy/login/auto_login.py,code:server/deploy/login/preempt_guard.py,code:server/deploy/login/ocr_models.py,code:design/evidence/2026-11-27/ocr-custom-model/README.md | A:4001与网络未知分流/凭证绑定锚点/OCR有限重试/DPAPI存储/重登实测事实/换新避让 | S:十小时是估算下限，17.5小时与10小时40分只是单次样本，均不能判失效；刷新不续期，探针网络错不可盲试密码；整点齐发会偶发一次4001，连续两次才重登；定制模型识别率数字出自评测台账，该台账不可在仓库内复现
 OPERATIONS.md[SI7M]: F:规定服务器布局、部署路径环境变量、combined机器人、cron含开始签退提醒、直发签名上线清单、日志轮转、更新回滚及故障排查 | R:code:server/bot/bot.js,code:server/deploy/login/server_refresh.js,code:server/scripts/signup/watchlist_runner.py,code:server/scripts/push/attend_remind.py,code:server/deploy/signup/grab_signup.py | A:自部署运维入口/部署路径环境变量/私聊提醒cron/直发签名上线 | S:只运行一个应用长连接；部署不覆盖运行状态；线上脚本在应用目录下直接是scripts/；私聊提醒cron行须带owner环境；机器人bot.js须软链到应用目录；报名与重登的同目录模块要一起同步到登录目录，autologin单元补GRAB_UNIT_PREFIX；apt自带cryptography 3.4.8已验证可用
 PHONE_ACCESS.md[SU8M]: F:定义手机控制启用、八项动作、重登、通道安全、组件安装事务及快照活动的四个时刻字段 | R:code:local/application/phone_service.py,code:local/infrastructure/phone_http.py,code:local/domain/phone_rules.py,code:local/app.py | A:手机操作与通道边界、组件事务、设备信任、快照时刻字段 | S:默认不监听；手动关闭撤销会话，Cloudflare不自恢复；未知写结果只对账不重发；公开投影不回传电脑已保存凭据，手机新输入的账号密码可经所选通道提交，默认只存内存、勾选保存且登录成功后才写盘；文中版本描述是历史口径，现行以VERSION为准
-PRIVACY_POLICY.md[SS7T]: F:披露本机数据处理、迁移删除、外部通信、手机配对及部署者责任 | R:code:local/ui/index.html,code:docs/PHONE_ACCESS.md | A:版本化内嵌隐私正文真源 | S:迁移只补缺不删源，自定义根与迁移副本卸载不删；Cloudflare转发手机新输入的凭据，不等于电脑已保存凭据向手机回传
+PRIVACY_POLICY.md[SS7T]: F:披露本机数据处理、迁移删除、外部通信五类、手机配对、自动加入记录及部署者责任 | R:code:local/ui/index.html,code:docs/PHONE_ACCESS.md | A:版本化内嵌隐私正文真源 | S:迁移只补缺不删源，自定义根与迁移副本卸载不删；Cloudflare转发手机新输入的凭据，不等于电脑已保存凭据向手机回传；自动加入记录只在本机且关掉不删；飞书推送只在填了地址时发生
 README.md[SG6T]: F:索引现行工程文档、批准设计、归档资料及路径迁移对照 | R:- | A:主契约与历史材料导航 | S:历史材料保留原貌，不替代现行文档
 RETRY_POLICY_GUIDE.md[SB8M]: F:解释报名窗口、真实提交计数、黄金风暴、回包、停止和三种预算策略 | R:code:local/grab.py,code:local/infrastructure/clock/business_clock.py,code:local/infrastructure/clock/time_contract.py | A:用户重试策略说明 | S:sign_end硬截止；显式时长不扩窗；无截止直到截止回退两分钟；停止不覆盖证据，服务器404语义待同步
 TIMING_AND_DEDUP_ANALYSIS.md[SB7L]: F:用历史活动分析推送时点、请求预算及独立动态监测状态机 | R:code:server/scripts/activity_watch.py,code:server/scripts/fetch.py | A:日报与动态监测推导/发现时刻语义 | S:推送成功才消耗消息；首轮只建基线，失败不清快照，空活动不等于未初始化
-UI_SPEC.md[SU9L]: F:定义本机工作台四档布局、720/768/960实测、活动字段、时间轴卡片、筛选胶囊、设置与字体契约 | R:code:local/app.py,code:local/grab.py,code:local/ui/index.html,code:local/infrastructure/clock/business_clock.py,code:design/decisions/017-workbench-refresh.md | A:主契约/§5.22-§5.25翻新条款/更新大小展示/字体/飞书提醒 | S:迟到事件按plan与request归属合并；无可信钟不报名；条款不符零写入；字体随包不联网；更新展示按download.kind选词；飞书地址写数据目录config.json并从旧目录迁回
-USER_AGREEMENT.md[SS7S]: F:定义条款接受、个人使用边界、直发点击披露、责任及重新同意规则 | R:- | A:内嵌用户协议正文真源 | S:拒绝不退出但禁止学校动作；不承诺合规或报名成功，临时密钥仅内存
+UI_SPEC.md[SU9L]: F:定义本机工作台四档布局、720/768/960实测、活动字段、时间轴卡片、筛选胶囊、时钟详情卡、自动加入、设置与字体契约 | R:code:local/app.py,code:local/grab.py,code:local/ui/index.html,code:local/infrastructure/clock/business_clock.py,code:design/decisions/017-workbench-refresh.md | A:主契约/§5.22-§5.25翻新条款/更新大小展示/字体/飞书提醒/自动加入与二课入口 | S:迟到事件按plan与request归属合并；无可信钟不报名；条款不符零写入；字体随包不联网；更新展示按download.kind选词；飞书地址写数据目录config.json并从旧目录迁回；规则已选与运行中加场次同冲突口径
+USER_AGREEMENT.md[SS7S]: F:定义条款接受、个人使用边界、自动加入代报披露、直发点击披露、责任及重新同意规则 | R:- | A:内嵌用户协议正文真源 | S:拒绝不退出但禁止学校动作；不承诺合规或报名成功，临时密钥仅内存；自动加入默认关闭，选中即通知且开放前可撤
 
 ===/<repository>/docs/archive/===
 ASK_CODEX_REVIEW.md[SG3S]: F:保存早期架构评审提示词及证据驱动优先级要求 | R:- | A:历史项目评审模板 | S:-
@@ -1392,15 +1398,15 @@ README.md[SG3T]: F:说明历史讨论、发现、交接和计划的归档分类�
 ===/<repository>/local/===
 README.md[SG6L]: F:说明本机版安装、命令行与图形操作、报名计划、手机访问、自构建流程和常见故障 | R:code:local/app.py,code:local/grab.py,code:docs/UI_SPEC.md | A:安装/自构建/活动选择/重试策略/可选组件 | S:混有旧六步引导、寿命和运行中禁重登说明，当前行为以工程契约及代码为准；构建前须先获联网授权拉基线再prepare
 advanced_helper.py[EI7S]: F:为固定可选组件提供一次性JSON探测、二维码与验证码识别入口 | R:code:local/infrastructure/components/advanced_features.py,code:local/infrastructure/phone/phone_qr.py | A:run/main/固定feature协议 | S:stdout必须单JSON；账号会话不进协议；外置模型顺序为定制校园模型→beta→old，只来自宿主注入目录，模型失败不偷偷改用库内模型
-app.py[EG9L]: F:组合本机业务服务、基础设施端口与WebView桥接，保留Api入口、help三步短句、窗口与飞书设置生命周期及keep_awake端口 | R:code:local/application/coordination.py,code:local/application/plan/plan_service.py,code:local/application/login/login_recovery.py,code:local/application/desktop/desktop_window.py,code:local/application/phone/phone_access_session.py,code:local/application/desktop/update_service.py,code:local/infrastructure/desktop/keep_awake.py,code:local/grab.py | A:Api,bootstrap,help,条款门禁,resolve_worker_path,save_feishu_webhook | S:demo数据根须在导入runtime_paths前隔离；条款不符零写入；Api.help须与DEFAULT_HELP一致；keep_awake用进程唯一实例；关窗先收worker；更新检查注入version_switch_available
+app.py[EG9L]: F:组合本机业务服务、基础设施端口与WebView桥接，保留Api入口、help三步短句、窗口与飞书设置生命周期、自动加入服务、keep_awake端口及组件自动更新转发 | R:code:local/application/coordination.py,code:local/application/plan/plan_service.py,code:local/application/login/login_recovery.py,code:local/application/desktop/desktop_window.py,code:local/application/phone/phone_access_session.py,code:local/application/desktop/update_service.py,code:local/infrastructure/desktop/keep_awake.py,code:local/grab.py | A:Api,bootstrap,help,条款门禁,resolve_worker_path,auto_join_* | S:demo数据根须在导入runtime_paths前隔离；条款不符零写入；Api.help须与DEFAULT_HELP一致；keep_awake用进程唯一实例；关窗先收worker；自动加入须在DEMO判断后构造且仅enabled时start；手机快照auto_join可空；事件白名单含auto_join_unpick
 config.example.json[FC5T]: F:给出本机学校地址与飞书Webhook的脱敏可选配置结构 | R:code:local/site_target.py,code:local/grab.py | A:site.base/feishu_webhook | S:样例空值不能当已配置站点
 grab.py[EB9L]: F:提供本机worker命令入口、参数解析与端口薄转发，登录、探测、时钟、取消、报名与请求日志实现都在应用层、领域层与基础设施 | R:code:local/application/signup/signup_run.py,code:local/application/signup/signup_policy.py,code:local/application/worker/worker_auth.py,code:local/application/worker/worker_clock.py,code:local/application/worker/worker_cancel.py,code:local/application/worker/worker_runtime.py,code:local/infrastructure/school/school_http.py | A:login/check/list/cancel/grab/selftest | S:stdout的JSON及retry行是协议。搬走的编排、请求层与日志层都在调用时从本模块全局取名字（含urllib、time、open），测试替换grab.X才生效，不能改成import时绑定；BurstPolicy是只覆盖告警与时钟异常钩子的子类。时钟状态_CLOCK留在本模块。日志锁超时默认值在定义时取。双文件保存把本模块open交给事务。运行时密钥仅存当前场次进程内存；CONFIG_FILE冻结态取数据目录、源码取脚本旁，报名进程与界面读同一份
 requirements-advanced-ocr.txt[FE5T]: F:声明可选验证码识别组件的构建依赖 | R:code:local/infrastructure/component_packages.py | A:- | S:-
 requirements-advanced-phone.txt[FE5T]: F:声明可选手机组件的构建依赖 | R:code:local/infrastructure/component_packages.py | A:- | S:-
 requirements.txt[FV6T]: F:声明本机版基础运行依赖及平台条件 | R:code:tools/release.py | A:- | S:pywebview与相关依赖锁版以稳定本机回环页面供给；高级组件按需安装
-signup_plan.py[AB9L]: F:冻结活动与重试快照，经纯函数校验时段占用并独立调度多场报名，支持运行中追加场次 | R:code:local/infrastructure/clock/time_contract.py,code:local/infrastructure/clock/business_clock.py,code:local/application/plan/plan_service.py,code:local/domain/plan/plan_validation.py,code:local/signup_task_spec.py | A:TaskSpec,validate_plan,PlanCoordinator,add_tasks | S:举办时段按半开区间检查；已报名活动时段未知也阻止；每场按准备时刻独立启动；追加与收尾同锁，收尾后拒绝追加；校时失效不置已启动场次取消信号
+signup_plan.py[AB9L]: F:经纯函数校验时段占用并独立调度多场报名，支持运行中整批追加；场次快照TaskSpec拆到signup_task_spec | R:code:local/infrastructure/clock/time_contract.py,code:local/infrastructure/clock/business_clock.py,code:local/application/plan/plan_service.py,code:local/domain/plan/plan_validation.py,code:local/signup_task_spec.py | A:TaskSpec,validate_plan,PlanCoordinator,add_tasks | S:举办时段按半开区间检查；已报名活动时段未知也阻止；每场按准备时刻独立启动；追加与收尾同锁，收尾后拒绝追加；追加的立即场以追加时刻为准备时刻；校时失效不置已启动场次取消信号
 update_launcher.py[EV8M]: F:等待主进程退出并切换版本目录后启动固定程序 | R:code:local/infrastructure/update/updater.py | A:main,read_current,launch_current,apply_staged,apply_and_launch,wait_parent_process | S:回退current、previous、最大有效版本但不改current；写current失败恢复目录；Windows权限或超时不当已退出，仅错误87可。
-signup_task_spec.py[DW7S]: F:冻结计划场次的活动字段与重试策略，提供from_activity与as_dict快照 | R:code:local/signup_plan.py,code:local/infrastructure/clock/time_contract.py | A:TaskSpec | S:字段默认值与接纳时刻语义一字不改；from_activity延迟导入signup_plan的分类函数避免循环；不读墙钟
+signup_task_spec.py[DW7S]: F:冻结计划场次的活动字段与重试策略，提供from_activity与as_dict快照，含origin来源与lead_s | R:code:local/signup_plan.py,code:local/infrastructure/clock/time_contract.py | A:TaskSpec | S:字段默认值与接纳时刻语义一字不改；from_activity延迟导入signup_plan的分类函数避免循环；origin为空是用户自选，rule与user_append分别记自动加入和运行中手动追加；不读墙钟
 
 ===/<repository>/local/application/===
 __init__.py[AG6T]: F:声明用例通过注入端口调用副作用与发布结构化事件的应用层边界 | R:code:local/app.py | A:标准库和domain依赖约束 | S:禁止反向import app避免组合根导入副作用与依赖环
@@ -1433,18 +1439,18 @@ install.bat[OV5T]: F:引导源码便携版安装依赖、浏览器和初始配�
 遇到问题先看我.txt[SU4S]: F:说明安装版与解压版排障、数据备份和卸载边界 | R:code:local/runtime_paths.py | A:- | S:静默卸载保留数据；自定义数据根与旧迁移源须分别确认
 
 ===/<repository>/local/ui/===
-app.js[EU9L]: F:初始化桌面工作台，回显已存飞书提醒地址，分发后端事件并绑定窗口及用户操作 | R:code:local/ui/controllers/bridge.js,code:local/ui/controllers/refresh.js,code:local/ui/controllers/terms.js,code:local/ui/controllers/tick.js | A:boot,window.onBackend,setRetryPolicy | S:bootstrap失败按条款未知关闭学校动作。启动和窗口恢复先记录计划上下文，有效空闲回复才立即补刷新；恢复仅回放显示。重试偏好仅影响后续计划
+app.js[EU9L]: F:初始化桌面工作台，回显已存飞书提醒地址，分发后端事件（含自动加入）并绑定窗口及用户操作 | R:code:local/ui/controllers/bridge.js,code:local/ui/controllers/refresh.js,code:local/ui/controllers/terms.js,code:local/ui/controllers/tick.js | A:boot,window.onBackend,setRetryPolicy | S:bootstrap失败按条款未知关闭学校动作。启动和窗口恢复先记录计划上下文，有效空闲回复才立即补刷新；恢复仅回放显示。重试偏好仅影响后续计划；自动加入横幅按钮先交给模块，命中后不再走原横幅分支
 boot-guard.js[RR7T]: F:暂存模块未就绪的后端事件，顺序重放并提供加载失败兜底 | R:code:local/ui/app.js,code:local/ui/main.js,code:local/ui/index.html | A:window.__replayBackendQueue | S:须在app后main前加载；重放前清队列，单条异常不阻断后续；10秒兜底不依赖模块
-index.html[EU9L]: F:定义工作台、常驻筛选胶囊条、简介浮层、登录二步清单、程序组单卡、刷新进度条及脚本顺序 | R:code:local/ui/styles.css,code:local/ui/main.js,code:local/ui/boot-guard.js | A:DOM id,data-act,简介对话框#dlg-desc,script清单 | S:普通脚本顺序构成依赖；boot-guard须在模块入口前；#dlg-desc标题用深色点阵且不设×关闭钮；.fmenu需[hidden]门禁；字体在ui/fonts
+index.html[EU9L]: F:定义工作台、常驻筛选胶囊条与排序按钮、简介浮层、自动加入设置组与确认框、计划栏规则已选块、登录二步清单、程序组单卡、刷新进度条及脚本顺序 | R:code:local/ui/styles.css,code:local/ui/main.js,code:local/ui/boot-guard.js | A:DOM id,data-act,简介对话框#dlg-desc,自动加入#aj-card与#dlg-auto-join,script清单 | S:普通脚本顺序构成依赖；boot-guard须在模块入口前；#dlg-desc标题用深色点阵且不设×关闭钮；.fmenu需[hidden]门禁；字体在ui/fonts；#aj-picked在计划栏主体内；排序按钮不算筛选
 led.js[CU5S]: F:用SVG点阵字库绘制倒计时和结果符号 | R:code:local/ui/features/plan/view-led.js | A:LED_UI.renderLed,clearLed,GLYPHS | S:未知字形为空格；同布局仅换点亮状态，不重建节点。
-legacy-globals.js[AU8S]: F:将仍被普通脚本使用的模块入口（含时间轴、类型筛选、简介与刷新视图）显式挂到window | R:code:local/ui/main.js,code:local/ui/app.js | A:installLegacyGlobals | S:只为普通脚本实际消费者保留挂回项，首次绘制和绑定前先安装；不得留未消费挂回项
-main.js[EU9T]: F:组合模块启动、简介与设置内联关闭及筛选接线并释放排队后端事件 | R:code:local/ui/legacy-globals.js,code:local/ui/boot-guard.js,code:local/ui/app.js | A:模块顶层启动 | S:关窗与简介浮层先接线再放事件；首次分档等termsLocked挂回；boot失败标条款未知；登录卡查看条款先收卡再走统一条款入口
-styles.css[FU6L]: F:定义桌面时间轴、四层卡片、简介浮层深色点阵头、常驻筛选胶囊条、设置卡、字体声明与响应式布局 | R:code:local/ui/index.html | A:桌面工作台与时间轴卡片样式 | S:原生dialog仅在open时使用flex；<720px窄档第二层不换行并隐藏.state-next/.state-open/.state-missed；字体随包在ui/fonts，标题只用得意黑两处；死样式已删
+legacy-globals.js[AU8S]: F:将仍被普通脚本使用的模块入口（含时间轴、类型筛选、简介、刷新视图与自动加入接收）显式挂到window | R:code:local/ui/main.js,code:local/ui/app.js | A:installLegacyGlobals | S:只为普通脚本实际消费者保留挂回项，首次绘制和绑定前先安装；不得留未消费挂回项
+main.js[EU9T]: F:组合模块启动、自动加入设置接线与状态拉取、简介与设置内联关闭及筛选接线并释放排队后端事件 | R:code:local/ui/legacy-globals.js,code:local/ui/boot-guard.js,code:local/ui/app.js | A:模块顶层启动 | S:关窗与简介浮层先接线再放事件；首次分档等termsLocked挂回；boot失败标条款未知；登录卡查看条款先收卡再走统一条款入口；loadAutoJoinState在模块就绪后调用
+styles.css[FU6L]: F:定义桌面时间轴、四层卡片、简介浮层深色点阵头、常驻筛选胶囊条、设置卡、字体声明、自动加入深底块与响应式布局 | R:code:local/ui/index.html | A:桌面工作台与时间轴卡片样式 | S:原生dialog仅在open时使用flex；<720px窄档第二层不换行并隐藏.state-next/.state-open/.state-missed；字体随包在ui/fonts，标题只用得意黑两处；死样式已删；计划栏规则已选用board-line与on-board，不再继承浅色
 
 ===/<repository>/local/ui/controllers/===
 bridge.js[IU6T]: F:封装pywebview调用和桥接启动等待 | R:code:local/ui/app.js | A:hasBridge,api,waitForBridge | S:api容器存在不代表bootstrap已注册；等待用单调时钟
 prefs.js[AD6T]: F:串行防抖保存偏好差量并支持立即刷新和失败回队 | R:code:local/ui/controllers/bridge.js | A:flushPrefs,savePrefs,savePrefsNow | S:失败回队新值优先；两次自动失败后停重试，下次修改恢复；立即保存不绕过在途串行
-refresh.js[AB9L]: F:编排登录与列表刷新，合并报名事实并同步有旧列表刷新条、失败内联重试及计划忙态 | R:code:local/ui/controllers/bridge.js,code:local/ui/controllers/terms.js,code:local/ui/features/plan/actions.js,code:local/ui/features/shell/view-result.js,code:local/ui/features/list/view-refresh.js | A:refresh,handleCheck,applyActivities,noteSignedTasks,autoRefreshTick,ingestBootstrapPlan | S:刷新以请求号隔离，有旧列表手动失败保留ready与勾选（无组件错误时）；后台失败保留列表不挂横幅；成功确认按计划与场次一次消费，120秒后以学校列表为准；仅手动首载完成触发flashRefreshDone
+refresh.js[AB9L]: F:编排登录与列表刷新，合并报名事实并同步刷新条、失败内联重试、计划忙态与后端计时轮 | R:code:local/ui/controllers/bridge.js,code:local/ui/controllers/terms.js,code:local/ui/features/plan/actions.js,code:local/ui/features/shell/view-result.js,code:local/ui/features/list/view-refresh.js | A:refresh,handleCheck,applyActivities,noteSignedTasks,autoRefreshTick,ingestBootstrapPlan | S:刷新以请求号隔离，有旧列表手动失败保留ready与勾选（无组件错误时）；后台失败保留列表不挂横幅；成功确认按计划与场次一次消费，120秒后以学校列表为准；仅手动首载完成触发flashRefreshDone；request_id为空串按后端计时轮处理，不参与界面pending收口；旧偏好filter_open读到即忽略
 terms.js[AS9L]: F:编排条款门禁、版本同意事务、拒绝与只读展示 | R:code:local/ui/controllers/bridge.js,code:local/ui/controllers/prefs.js,code:local/ui/views/terms.js | A:ingestTerms,openTerms,acceptTerms,recheckTerms,declineTerms,ensureLicenseText | S:同意提交绑定全文版本，成功需一致版本及同意时间；超时作废请求号并保留门禁；复查确认后仍清拒绝偏好并补加载；拒绝按版本保存；条款状态落地或同意成功后重画登录胶囊及打开着的登录卡
 tick.js[AW8S]: F:按业务时钟推进工作台倒计时、下一批/10分钟内琥珀状态与阶段显示、时间卡走字并检测睡眠间隔 | R:code:local/ui/controllers/refresh.js,code:local/ui/app.js,code:local/ui/features/list/state-timeline.js,code:local/ui/views/clock-pop.js | A:tick,receiveSecondOpen,doCheck,cleanReason,grabHint,leftText | S:睡眠间隔用单调时钟；业务时间未知不以系统墙钟代替；跨行状态或取消边界才整表重绘；时间卡开着时每次tick重画走字
 
@@ -1464,7 +1470,7 @@ view.js[IU5T]: F:绘制组件导入弹窗和包自检结论 | R:code:local/ui/fe
 ===/<repository>/local/ui/features/list/===
 actions-cancel.js[AB8T]: F:编排活动取消报名确认并展示后端复核结论 | R:code:local/ui/features/shell/actions-render.js | A:cancelAsk,cancelAskDismiss,cancelConfirm | S:只有确认才调取消接口，提交时重验窗口及时钟；仅cancelled清本地已报名并后台刷新，未知不冒充取消
 actions-filters.js[AU5T]: F:绑定常驻筛选胶囊条的菜单开合、单选与类型多选、全部清除及偏好保存 | R:code:local/ui/features/list/view-types.js,code:local/ui/features/list/state-types.js,code:local/ui/features/shell/actions-render.js | A:setFilter,wireFilters,openMenu,closeMenu,clearConditions | S:同一时刻只开一个菜单；Esc先关菜单并拦下冒泡；开合状态不交给绘制函数；偏好不再写filter_open
-actions-selection.js[AB7S]: F:管理活动选择、全选、冲突跳转清筛选（含类型）以及卡片问号与取消按钮交互分流 | R:code:local/ui/features/list/actions-cancel.js,code:local/ui/features/list/actions-desc.js,code:local/ui/features/plan/view-draft.js,code:local/ui/features/terms/state.js | A:toggleSelection,clearSelection,tipGoSigned,wireRowActions | S:条款门禁同样阻止选中；问号、地点与冲突提示交互不触发行选择或开始计划
+actions-selection.js[AB7S]: F:管理活动选择、全选、冲突跳转清筛选，并分流规则已选撞时间二选一、自动加入通知与加进计划 | R:code:local/ui/features/list/actions-cancel.js,code:local/ui/features/list/actions-desc.js,code:local/ui/features/plan/view-draft.js,code:local/ui/features/terms/state.js | A:toggleSelection,clearSelection,tipGoSigned,wireRowActions,handleAutoJoinBannerClick | S:条款门禁同样阻止选中；问号、地点与冲突提示交互不触发行选择或开始计划；和规则已选撞时间先问报哪个、不直接勾上；报这场先撤规则那场再勾
 state-errors.js[DU6T]: F:按组件、登录及网络事实投影活动列表失败文案 | R:code:local/ui/features/shell/state-runtime.js | A:listErrorCopy | S:组件错误优先于登录解释；静默自动登录中不要求用户重登
 actions-desc.js[AU5T]: F:管理活动简介浮层的打开、关闭、展开切换、重试刷新与焦点回退 | R:code:local/ui/features/list/view-desc.js | A:openDescDialog,closeDescDialog,restoreDescFocus,wireDescDialog | S:关闭或Esc退回原问号按钮焦点；列表加载中禁用重新获取防止重入
 state-desc.js[DU6T]: F:投影活动简介浮层五态视图模型并按hdmxfw代码0到3纯函数拆分面向范围与折叠 | R:code:local/ui/features/list/state-timeline.js,code:local/ui/features/list/state-types.js | A:parseAudience,groupLabelOf,descModalModel | S:纯函数不碰DOM不发请求；空串表示学校未提供，null/undefined表示未同步且允许重试；分公司超3个折叠
@@ -1472,7 +1478,7 @@ state-timeline.js[DU7S]: F:提供时间轴节点聚簇（同抢N场）、琥珀�
 state-types.js[DU5T]: F:计算活动类型兜底归类、当前列表与已选类型并集排序及类型多选筛选匹配纯规则 | R:- | A:activityTypeOf,availableTypes,normalizeTypeFilter,matchesTypeFilter,toggleTypeValue | S:面板选项取列表类型与已选types并集并把「其他」置末；空数组等于不按类型筛选
 view-desc.js[IU6T]: F:将简介浮层模型渲染到对话框DOM并随列表刷新实时重绘 | R:code:local/ui/features/list/state-desc.js | A:paintDescModal,paintDescIfOpen | S:学校返回的简介与面向范围只经textContent和createTextNode写入，绝不进innerHTML
 view-refresh.js[IU5T]: F:绘制首载时间轴骨架、有旧列表刷新顶部细进度条、原地失败重试条及顶栏1.5秒已更新勾号 | R:- | A:skeletonHtml,paintRefreshBarAndFail,flashRefreshDone,clearRefreshDoneState | S:只有无旧列表加载中才画骨架，有旧列表保行并仅在顶栏显示1.5s已更新褪回
-view-timeline.js[IU8S]: F:组装桌面时间轴节点DOM与四层活动卡片HTML，含类型点标、奖励单框、四格考勤、已报名/已截止状态记号与按需提示 | R:code:local/ui/features/list/state-timeline.js,code:local/ui/features/list/state-types.js,code:local/ui/features/plan/state-task.js,code:local/ui/features/terms/state.js | A:buildCardHtml,buildGroupBodyHtml,cardStateHtml,clashOfItem | S:modeText为空时不输出空activity-flags；已报名/已截止组不画竖轴节点且改用状态记号；用户与学校字段经esc转义
+view-timeline.js[IU8S]: F:组装桌面时间轴节点DOM与四层活动卡片HTML，含类型点标、奖励单框、四格考勤、规则已选与加进计划按钮、已报名/已截止状态记号与按需提示 | R:code:local/ui/features/list/state-timeline.js,code:local/ui/features/list/state-types.js,code:local/ui/features/plan/state-task.js,code:local/ui/features/plan/view-rule.js | A:buildCardHtml,buildGroupBodyHtml,cardStateHtml,clashOfItem | S:modeText为空时不输出空activity-flags；已报名/已截止组不画勾选框且改用状态记号；睡眠错过只在第四层红字，第二层不再挂标签；用户与学校字段经esc转义
 view-types.js[IU5T]: F:渲染常驻筛选胶囊条的值、生效态与活动类型多选菜单选项 | R:code:local/ui/features/list/state-types.js | A:paintTypeFilters,paintCapsules | S:菜单开合归actions-filters.js，绘制不碰hidden；已选类别在列表消失后仍可显示并取消；类型多选不收起菜单
 
 ===/<repository>/local/ui/features/login/===
@@ -1497,37 +1503,41 @@ view.js[IU7M]: F:绘制手机通道、组件、二维码、口语说明、关闭
 
 ===/<repository>/local/ui/features/plan/===
 actions-draft.js[AU4T]: F:绑定计划标题地点的展开操作 | R:code:local/ui/features/plan/view.js | A:bindPlaceToggle | S:只改当前按钮展开属性，保留键盘焦点
-actions-events.js[AB8S]: F:呈现计划终态与场次结论，并承接停止后的草稿恢复 | R:code:local/ui/features/plan/state.js,code:local/ui/features/plan/actions-run.js,code:local/ui/controllers/refresh.js | A:presentPlanDone,handlePlanDone,restartStoppedPlan,loggedConclusion,showTaskResult | S:完成须过归属，重复终态只补详情。实时收尾可补首次确认，恢复仅展示历史结论，不重建确认窗口或安排刷新。修改草稿等真实stopped，待核对不自动重发；任何终态收口都清停止超时计时器
-actions-run.js[AB8M]: F:编排场次取消、计划停止及快照对账，并承接修改与重选 | R:code:local/ui/features/plan/state-board.js,code:local/ui/features/plan/view-controls.js,code:local/ui/controllers/refresh.js | A:cancelTask,stopPlan,confirmStopPlan,modifyPlan,doStopPlan,reselectFailed | S:确认停止后忙态等终态，提交中或开放前100秒禁修改。停止按计划ID和尝试号隔离迟到回复；补查后仍属原计划才写结论，以已定终态或已接纳的空闲无计划快照为结束证据；stop_plan返回成功但15秒无plan_done时查bootstrap对账并解锁，避免永久卡在正在停止
-actions-start.js[AB9M]: F:提交唯一请求ID的开始请求，只读对账并恢复接纳后的计划快照 | R:code:local/ui/features/plan/state.js,code:local/ui/features/plan/actions-events.js,code:local/ui/features/terms/state.js | A:startPlan,reconcileStart,adoptPlan,restoreEditedPlan | S:开始15秒未回应只查start_request_state，未知时继续锁开始。过期接纳回复不能接管当前计划，同计划已终态不因旧运行快照复活。场次快照交由mergeTask保留先到的进度和计数
-actions.js[AB8S]: F:接纳实时计划事件和恢复快照，合并场次并同步报名事实 | R:code:local/ui/features/plan/state.js,code:local/ui/features/plan/actions-events.js,code:local/ui/controllers/refresh.js | A:advancePlanStatus,handlePlan,handleTask,verifyTask | S:快照与事件共用计划归属。旧结论不回退，恢复同一终态才可同步全局忙态且不重开结果页。恢复只登记成功任务身份，实时首次确认才回写；刷新核对不发报名
+actions-events.js[AB8S]: F:呈现计划终态与场次结论，承接停止后的草稿恢复，并在规则计划收尾时保留用户修改流程 | R:code:local/ui/features/plan/state.js,code:local/ui/features/plan/actions-run.js,code:local/ui/controllers/refresh.js | A:presentPlanDone,handlePlanDone,restartStoppedPlan,loggedConclusion,showTaskResult | S:完成须过归属，重复终态只补详情。实时收尾可补首次确认，恢复仅展示历史结论，不重建确认窗口或安排刷新。修改草稿等真实stopped，待核对不自动重发；任何终态收口都清停止超时计时器；source=rule的计划收尾不重置用户的S.editing，并解除自动加入编辑暂停
+actions-run.js[AB8M]: F:编排场次取消、计划停止及快照对账，承接修改与重选，记录规则新开的计划并暂停自动加入 | R:code:local/ui/features/plan/state-board.js,code:local/ui/features/plan/view-controls.js,code:local/ui/features/shell/actions-auto-join.js | A:cancelTask,stopPlan,confirmStopPlan,modifyPlan,doStopPlan,reselectFailed | S:确认停止后忙态等终态，提交中或开放前100秒禁修改。停止按计划ID和尝试号隔离迟到回复；补查后仍属原计划才写结论，以已定终态或已接纳的空闲无计划快照为结束证据；stop_plan返回成功但15秒无plan_done时查bootstrap对账并解锁；进入修改计划时调autoJoinEditing(true)；规则计划的结果页只收结果页，不清空用户草稿勾选
+actions-start.js[AB9M]: F:提交唯一请求ID的开始请求，只读对账并恢复接纳后的计划快照，恢复修改草稿时解除自动加入暂停 | R:code:local/ui/features/plan/state.js,code:local/ui/features/plan/actions-events.js,code:local/ui/features/terms/state.js | A:startPlan,reconcileStart,adoptPlan,restoreEditedPlan | S:开始15秒未回应只查start_request_state，未知时继续锁开始。过期接纳回复不能接管当前计划，同计划已终态不因旧运行快照复活。场次快照交由mergeTask保留先到的进度和计数；restoreEditedPlan先解除自动加入编辑暂停再开始
+actions.js[AB8S]: F:接纳实时计划事件和恢复快照，合并场次并同步报名事实，规则计划不改用户的修改流程 | R:code:local/ui/features/plan/state.js,code:local/ui/features/plan/actions-events.js,code:local/ui/features/plan/actions-run.js | A:advancePlanStatus,handlePlan,handleTask,verifyTask | S:快照与事件共用计划归属。旧结论不回退，恢复同一终态才可同步全局忙态且不重开结果页。恢复只登记成功任务身份，实时首次确认才回写；刷新核对不发报名；source=rule的新计划不重置S.editing、不关闭结果页，并写按规则开始的运行记录
 state-board.js[DB8M]: F:投影计划栏结果页（含口语化已停止/名额满/睡眠提示）、草稿副句与运行状态 | R:code:local/ui/features/plan/state-task.js,code:local/ui/features/plan/state-machine.js | A:resultView,boardSummary,draftPrompt | S:错过了排在待核对之后、名额满之前；名额满为中性色不回填重选
 state-draft.js[DB7T]: F:推导自动登录条件与开始前非阻断提醒及口语提示 | R:code:local/ui/features/login/state-recovery.js,code:local/ui/features/terms/state.js | A:autoLoginCredential,latestSelectedOpen,preStartWarnings | S:自动登录须保存凭据、OCR可用且无密码拒绝；最晚开放时刻决定提醒；直到截止缺截止回退2分钟须明示
 state-led.js[DU7T]: F:统一路线目标、截止和点阵格式并适配LED渲染 | R:code:local/ui/features/plan/state-task.js | A:routeDeadline,routeTime,routeTarget,ledSet,fmtLed | S:目标来自执行模型而非原选择；ledSet实际操作DOM适配器，缺LED_UI保留文本层
 state-machine.js[DB7T]: F:按事实优先级纯推导十九种计划栏阶段 | R:- | A:BOARD_PHASES,boardPhase | S:首次、登录、结果与条款先于常规草稿；不读DOM、window或时钟
 state-task.js[DB9M]: F:统一任务阶段、执行目标、准备证据和重试截止 | R:- | A:taskDisplayPhase,executionView,taskPrepared,effectiveRetryDeadline,taskDisplayDetail,verifiedSigned | S:submitting包含预热，attempts>0才证真实提交；无列表项用任务自身快照。截止优先telemetry与冻结起点；0直到截止、-1初始120秒；plan_done前全终态仅汇总
 state.js[DB9S]: F:合并场次运行事实、判定计划消息归属并维护结果页与结果分类 | R:code:local/ui/state/clock.js,code:local/ui/state/store.js | A:mergeTask,planEventOwns,admitPlanEvent,openResultPage,resultPageOpen,planOutcome | S:同一场次的非终态载荷不能覆盖已结束状态，提交次数只增，缺值不清已有遥测。不同计划只有较新接纳代次可接管，旧格式只在空屏接纳。成功自动移出选中不关结果页，待核对与登录未知分计
-view-controls.js[IU7T]: F:投影登录条款时钟和运行互斥到工作台控件门禁，并接线开始前提醒的跳转按钮 | R:code:local/ui/features/terms/state.js,code:local/ui/features/plan/view-draft.js | A:updateControls | S:真实开始须学校valid且不在checking；开始对账未知继续锁；提醒跳转只滚进可见区，不改变选择
+view-controls.js[IU7T]: F:投影登录条款时钟、运行互斥与规则已选撞时间到工作台控件门禁，并接线开始前提醒跳转按钮 | R:code:local/ui/features/terms/state.js,code:local/ui/features/plan/view-draft.js,code:local/ui/features/plan/state-auto-join.js | A:updateControls | S:真实开始须学校valid且不在checking；开始对账未知继续锁；提醒跳转只滚进可见区，不改变选择；有未解决的规则已选撞时间时开始禁用；跳转监听只接一次
 view-dock.js[IU6T]: F:绘制中窄档草稿、运行及结果底部计划条 | R:code:local/ui/features/plan/state-board.js,code:local/ui/features/plan/view-draft.js | A:paintDock | S:宽屏或计划栏展开时隐藏；存在开始前提醒不提供直接开始
-view-draft.js[IU7S]: F:绘制草稿检查、开始前提醒分组卡、分组票卡、虚线空位与重试策略 | R:code:local/ui/features/plan/state-board.js,code:local/ui/features/plan/state-draft.js | A:paintChecks,paintPrewarn,startBlocker,paintWhy,paintTickets,paintPolicyLine | S:运行或结果页不显示旧草稿与策略编辑；提醒卡进主体且底栏只留跳转；地点仅改自身展开以保焦点
+view-draft.js[IU7S]: F:绘制草稿检查、开始前提醒分组卡与跳转按钮、分组票卡、虚线空位与重试策略 | R:code:local/ui/features/plan/state-board.js,code:local/ui/features/plan/state-draft.js,code:local/ui/features/plan/state-auto-join.js | A:paintChecks,paintPrewarn,paintPrewarnJump,startBlocker,paintTickets,paintPolicyLine | S:运行或结果页不显示旧草稿与策略编辑；提醒卡进主体且底栏只留跳转；地点仅改自身展开以保焦点；有提醒时检查小签让位给跳转按钮；已选不足3场且不在修改中才给虚线空位；规则撞时间未解决时拦开始
 view-led.js[IU7M]: F:绘制五站竖排执行路线、倒计时和LED结论 | R:code:local/ui/features/plan/state-led.js,code:local/ui/features/plan/state-task.js | A:paintRoute,paintCountdown,paintLedLabel,paintLedBox,paintLed | S:启动准备仅认checkpoint；未知时间不编倒计时；开放截止是参考节点，不冒充真实事件
-view.js[IU7M]: F:按计划阶段绘制主栏、运行操作、结果、直连/点击提交标记及口语提示 | R:code:local/ui/features/plan/state-machine.js,code:local/ui/features/plan/state-board.js,code:local/ui/features/plan/state-task.js | A:BOARD_STYLE,paintSelected,paintRunPanel,paintResultPanel,paintPlan,taskHtml | S:待核对只给刷新核对且不重发；学校已报名事实优先；警告未变不重建按钮以保焦点
+view.js[IU7L]: F:按计划阶段绘制主栏、运行操作、结果、直连/点击提交标记、规则加入标签与规则已选块 | R:code:local/ui/features/plan/state-machine.js,code:local/ui/features/plan/state-board.js,code:local/ui/features/plan/state-task.js,code:local/ui/features/plan/view-rule.js | A:BOARD_STYLE,paintSelected,paintRunPanel,paintResultPanel,paintPlan,taskHtml | S:待核对只给刷新核对且不重发；学校已报名事实优先；警告未变不重建按钮以保焦点；规则加入的场次带t-rule小标签，等待中的取消按钮写「撤掉这场」；检查小签显隐归paintChecks
+state-auto-join.js[AB7S]: F:按规则自动加入的前端纯状态投影：设置归一化、状态合并、状态句、前提与撞时间判断 | R:code:local/ui/features/shell/actions-auto-join.js,code:local/ui/features/plan/view-rule.js | A:normalizeAutoJoinSettings,mergeAutoJoinState,autoJoinStatusText,clashWithPicked,unresolvedSelectedPickedClashes | S:状态合并保留本次运行的dismissedBanners与appendPendingId；撞时间用半开区间比较；不碰DOM不发请求
+view-rule.js[IU7S]: F:拼装规则已选卡片标签与撤掉、加进计划按钮、撞时间提问和计划栏规则已选一块 | R:code:local/ui/features/plan/state-auto-join.js,code:local/ui/features/list/view-timeline.js,code:local/ui/features/plan/view.js | A:rulePickedRow,ruleTagHtml,appendButtonHtml,ruleLayer4Html,paintPickedBlock | S:纯DOM字符串不发请求；appendEligible排除规则已选与计划场次重叠；计划栏规则已选用深底浅色字与琥珀标签
 
 ===/<repository>/local/ui/features/shell/===
 actions-help.js[AU5T]: F:打开帮助并编排教程重播 | R:code:local/ui/features/shell/actions-tour.js,code:local/ui/features/shell/view-help.js | A:showHelp,wireHelp | S:运行计划时不重播引导；先关帮助模态再启动教程
 actions-log-panel.js[AU4T]: F:切换运行记录面板并保存展开偏好 | R:- | A:setLogOpen,wireLogPanel | S:恢复偏好用silent避免再次排队保存
 actions-render.js[AU8T]: F:统一工作台重绘（列表、筛选胶囊条、计划栏、LED与引导）并协调忙状态与教程暂停恢复 | R:code:local/ui/features/plan/view.js,code:local/ui/features/plan/view-led.js,code:local/ui/features/list/view-types.js,code:local/ui/features/shell/actions-tour.js | A:render,setBusy | S:计划运行优先暂停教程，结束从原步骤恢复；列表重绘仅重新定位现有教程高亮；胶囊条不再经window挂回名
-actions-settings.js[AU7M]: F:编排设置抽屉、条款撤回、OCR启用、登录清单跳步及飞书提醒保存与测试消息 | R:code:local/ui/features/components/state-ocr.js,code:local/ui/features/components/view-ocr.js,code:local/ui/features/shell/view-feishu.js | A:openSettings,openSettingsSection,closeSettings,wireSettings | S:撤回须二次确认，以后端条款快照立即关门禁且不删账号；飞书地址只对齐打开抽屉时，不覆盖草稿
+actions-settings.js[AU7M]: F:编排设置抽屉、条款撤回、OCR启用、登录清单跳步、飞书提醒保存与自动加入组绘制 | R:code:local/ui/features/components/state-ocr.js,code:local/ui/features/components/view-ocr.js,code:local/ui/features/shell/view-feishu.js,code:local/ui/features/shell/view-auto-join.js | A:openSettings,openSettingsSection,closeSettings,wireSettings | S:撤回须二次确认，以后端条款快照立即关门禁且不删账号；飞书地址只对齐打开抽屉时，不覆盖草稿；打开与刷新设置时重画自动加入组
 actions-tour-exit.js[AU5T]: F:关闭、完成或跳过教程并恢复焦点和保存版本记录 | R:- | A:tourClose,tourSkip,wireTourExit | S:跳过仅抑制本内容版本自动弹出；恢复焦点前确认元素仍在页面
 actions-tour.js[AU6S]: F:编排教程自动开始、步进、焦点约束及暂停恢复 | R:code:local/ui/features/terms/state.js,code:local/ui/features/shell/view-tour.js,code:local/ui/features/shell/actions-tour-exit.js | A:tourShouldAutoStart,requestAutoTour,maybeStartTour,startTour,tourPauseNow,tourResumeNow | S:自动教程须条款已同意、登录有效且列表就绪；按教程内容版本抑制，与软件版本无关；互动步只放行目标行
 actions-window-close.js[AU8M]: F:编排关窗三选（含口语最小化/藏到后台说明）、运行中退出二次确认与偏好保存 | R:code:local/ui/index.html,code:local/ui/state/store.js | A:openWindowCloseDialog,wireWindowClose | S:计划运行时退出二次确认；托盘不可用且手机未连接禁隐藏；Esc不落入全局清空选择
 state-runtime.js[DR6T]: F:投影worker组件和启动故障的恢复文案 | R:code:local/ui/state/store.js | A:RUNTIME_ERRORS,runtimeErrorCopy | S:未知键按spawn_failed，不把组件故障说成登录失效。
 view-band.js[IU6T]: F:按视口分档切换计划与列表布局 | R:code:local/ui/styles.css | A:bandOf,applyBand,setPlanOpen | S:断点与CSS一致；宽档不保留计划展开态，中窄档计划与列表互斥。
-view-banners.js[IU7S]: F:按优先级投影顶部提示、一次性「知道了」与持续告警「收起」动作及恢复入口 | R:code:local/ui/features/shell/state-runtime.js,code:local/ui/features/terms/state.js,code:local/ui/features/login/view.js | A:paintBanners | S:只显首条；条款未知/未同意与运行出错三类硬门禁不给收起且忽略collapsedBanner；断网与登录类收起仅本次有效并换问题重置；缺睡眠窗口不声称未错过
+view-banners.js[IU7S]: F:按优先级投影顶部提示、一次性「知道了」与持续告警「收起」动作，含自动加入通知横幅 | R:code:local/ui/features/shell/state-runtime.js,code:local/ui/features/terms/state.js,code:local/ui/features/login/view.js | A:paintBanners | S:只显首条；条款未知/未同意与运行出错三类硬门禁不给收起且忽略collapsedBanner；断网与登录类收起仅本次有效并换问题重置；缺睡眠窗口不声称未错过；自动加入横幅排在工具已开之后、旧数据迁移之前，四种kind都有加粗标题，picked正文按name与open_text拼，「知道了」只记本次运行
 view-help.js[IU5T]: F:呈现三步帮助、局部反馈（含关闭钮）和引导重播入口 | R:code:local/ui/state/store.js | A:fillHelp,helpStatus,revealHelpStatus,paintReplayButtons | S:长地址或错误只作局部反馈，不触发WebView导航；抽屉显示或帮助弹窗打开时才滚入可见
 view-result.js[IU5T]: F:展示有色调结果条、动作和自动收起 | R:code:local/ui/state/store.js | A:setResult | S:先清旧计时器；到期计划忙则保留；文本转义后进入HTML；可选类别写到data-kind，收起或换成无类别结论时必须清掉
 view-tour.js[IU6T]: F:呈现五步引导进度、高亮及实际选择反馈 | R:code:local/ui/state/store.js | A:tourVisible,paintTour | S:只定位真实可勾行，不代用户勾选；目标不可见或窄窗时退为底部说明。
 view-feishu.js[IU4T]: F:绘制设置里飞书提醒地址输入框与保存或测试的就地反馈及关闭钮 | R:code:local/ui/features/shell/actions-settings.js,code:local/ui/state/store.js | A:paintFeishuRow | S:-
+actions-auto-join.js[AU7M]: F:接收自动加入状态、提交设置与首次确认、撤掉、加进计划、知道了、查看及编辑暂停 | R:code:local/ui/features/plan/state-auto-join.js,code:local/ui/features/shell/view-auto-join.js,code:local/ui/features/shell/view-banners.js | A:receiveAutoJoin,loadAutoJoinState,autoJoinUnpick,appendToPlan,autoJoinDismiss,autoJoinEditing | S:加进计划同一时刻只发一个；提交失败不改本地设置；知道了只记本次运行；查看会先放开筛选再闪烁定位
+view-auto-join.js[IU7T]: F:绘制自动加入设置组、类型胶囊、前提状态、缺项提示与首次开启确认框 | R:code:local/ui/features/plan/state-auto-join.js,code:local/ui/features/shell/actions-auto-join.js | A:paintAutoJoinSettings,openAutoJoinConfirmDialog,closeAutoJoinConfirmDialog | S:纯DOM呈现不发请求；演示或前提缺项且未开启时开关禁用；缺项提示只写第一条并给去处；还有规则已选时关开关先出就地确认
 
 ===/<repository>/local/ui/features/terms/===
 state.js[DD8T]: F:投影条款同意状态和学校动作锁定 | R:code:local/ui/state/store.js,code:local/ui/controllers/terms.js | A:termsAccepted,termsLocked | S:演示不锁；unknown必锁；尚无版本但非unknown时后端兜底，不冒充已确认结论。
@@ -1536,8 +1546,8 @@ state.js[DD8T]: F:投影条款同意状态和学校动作锁定 | R:code:local/u
 actions.js[AV8S]: F:编排手动版本检查、下载确认取消及安装启动 | R:code:local/ui/views/update.js,code:local/ui/state/store.js | A:receiveUpdate,restoreUpdate,checkUpdate,startDownload,confirmDownload,launchInstaller | S:仅接当前request_id事件，合并进度保留安装器；检查不下载；迟到ack不能回退完成态。checking是合法中间态，检查与未拉起的启动阶段续15秒看门狗，下载校验每次进度续60秒；新检查先清旧结论；取消失败落failed，不静默卡在下载中
 
 ===/<repository>/local/ui/m/===
-index.html[EU7M]: F:提供手机配对页、时间轴列表容器、计划板与操作抽屉结构，按序加载12份脚本 | R:code:local/ui/m/model/model.js,code:local/ui/m/ui/ui-shell.js,code:local/ui/m/styles.css | A:配对页,时间轴列表,计划核对,script清单 | S:脚本标签次序即依赖，测试从这里读清单；图标走根路径URL；手机是电脑遥控器，电脑关机或睡眠会中断执行
-styles.css[FU5L]: F:定义手机单栏时间轴竖线节点、四层卡片（L2不换行）、点阵板与底部抽屉布局 | R:code:local/ui/m/index.html | A:手机页面与时间轴卡片样式 | S:hidden全局优先；.l2-l子项不换行且仅.sign-end可省略；抽屉页脚固定安全区外；文件保持LF
+index.html[EU7M]: F:提供手机配对页、时间轴列表容器、计划板、自动加入通知与规则已选块结构，按序加载脚本 | R:code:local/ui/m/model/model.js,code:local/ui/m/ui/ui-shell.js,code:local/ui/m/styles.css | A:配对页,时间轴列表,计划核对,auto-join-note,aj-picked,script清单 | S:脚本标签次序即依赖，测试从这里读清单；图标走根路径URL；手机是电脑遥控器，电脑关机或睡眠会中断执行；手机不提供自动加入设置与加进计划
+styles.css[FU5L]: F:定义手机单栏时间轴竖线节点、四层卡片（L2不换行）、点阵板、底部抽屉、自动加入通知与规则已选块布局 | R:code:local/ui/m/index.html | A:手机页面与时间轴卡片样式 | S:hidden全局优先；.l2-l子项不换行且仅.sign-end可省略；抽屉页脚固定安全区外；文件保持LF；自动加入块在白卡片上用浅色描边，规则加入标签用琥珀
 
 ===/<repository>/local/ui/state/===
 clock.js[DD9M]: F:把后端时钟快照锚定到浏览器单调域、判可信时间并提供口语时钟说明 | R:code:local/ui/state/store.js,code:local/ui/state/time.js | A:clockReading,businessNowMs,bnowS,bnLeftSec,clockUiState | S:无效返回null不是0；锚点900秒寿命及500毫秒误差上限；桥接误差只计一次，漂移仅采样后时长；已校准说明不复读页脚的不会改电脑时间
@@ -1545,7 +1555,7 @@ conflict.js[DB8S]: F:投影跨天时段、已报名冲突时间线及取消资�
 filters.js[DB9M]: F:归一化活动(含type/description/audience/audience_code)并投影筛选、选择、冲突和下一场 | R:code:local/ui/state/store.js,code:local/ui/state/labels.js,code:local/ui/state/conflict.js | A:normalize,filtered,nextOpen,validateSelection,signedClash | S:筛选不改全局下一场与冲突集合；未知签到不写无需，奖励0不丢；description与audience保留空串/null区分；冲突比举办半开区间
 labels.js[DD8S]: F:按业务时间投影报名模式、活动任务状态及时间标签 | R:code:local/ui/state/clock.js,code:local/ui/state/time.js | A:modeOf,stateOf,taskLabel,taskClass,leftOf | S:时钟无效不拿OS判开放；截止那一刻即已截止，与modeOf一致；未确认结果警示中性色
 rounds.js[DD8T]: F:管理刷新标识、owner接续缓存和代次幂等落地 | R:code:local/ui/controllers/refresh.js,code:local/ui/state/store.js | A:newRoundId,cacheRoundPayload,takeRoundPayload,markRoundApplied,loginPresent | S:缓存16项130秒按单调时长；skipped接owner不增代次；状态可跨轮重放、提示跨轮去重；登录存在缺失不强转false。
-store.js[DD9M]: F:集中持有桌面状态S（含筛选、简介浮层、横幅与刷新失败状态）、帮助三步短句与引导 | R:code:local/ui/controllers/refresh.js,code:local/ui/features/terms/state.js | A:S,$,DEFAULT_HELP,TOUR_STEPS,FIRST_USE_POINTS | S:DEFAULT_HELP须与app.py Api.help逐字一致；保留登录重试前快照与计划最大代次；filterOpen已删，胶囊开合归actions-filters
+store.js[DD9M]: F:集中持有桌面状态S（含筛选、简介浮层、横幅、刷新失败与自动加入）、帮助三步短句、引导与r7升版摘要 | R:code:local/ui/controllers/refresh.js,code:local/ui/features/terms/state.js | A:S,$,DEFAULT_HELP,TOUR_STEPS,FIRST_USE_POINTS,TERMS_CHANGES | S:DEFAULT_HELP须与app.py Api.help逐字一致；保留登录重试前快照与计划最大代次；filterOpen已删，胶囊开合归actions-filters；TERMS_CHANGES按r7变更记录归纳为4条，正文不改
 time.js[DG8S]: F:严格解析学校UTC+8时间并提供格式、跨天文本及转义 | R:code:local/ui/state/clock.js,code:local/ui/state/labels.js | A:toTs,schoolParts,fmt,durText,relDayText,dayLabel | S:非法日期回验拒绝自动滚月；相对日期取可信业务现在，未知时不猜跨日或年份，不用主机时区。
 
 ===/<repository>/local/ui/views/===
@@ -1557,7 +1567,7 @@ log.js[AO5T]: F:呈现有界运行记录、句前着色圆点并提供复制 | R
 selection.js[AU5T]: F:呈现报名状态计数（可报名/已报名/全部），时钟未知时显示待确认 | R:code:local/ui/state/filters.js | A:paintChips | S:计数按全量数据算；没有可信现在时不报伪零；更多筛选计数已随旧面板删除
 settings.js[AU6T]: F:呈现设置抽屉关窗偏好、条款摘要状态行（口语提示）与撤回状态 | R:code:local/ui/state/store.js,code:local/ui/features/terms/state.js | A:paintClosePref,paintTermsRow | S:撤回确认开合独立记录；运行计划期间禁撤回并显示原因，关闭偏好未知值退回ask
 status-cards.js[AU7M]: F:管理时钟/登录/手机三张详情卡、卡顶小三角、手机连接标识及点开胶囊重置已收起横幅 | R:code:local/ui/views/clock-pop.js,code:local/ui/features/phone-access/state-link.js | A:openStatusCard,paintStatusCards,wireStatusCards,paintCardCaret | S:登录预计有效仅提示，不参与失效与放行；条款门下隐藏学校动作钮；小三角按视口坐标落位
-terms.js[AU7L]: F:呈现条款全文、首次说明、版本更新与许可阅读状态 | R:code:local/ui/features/terms/state.js,code:local/ui/views/settings.js | A:paintTerms,applyTermsFooter,switchTermsDoc | S:未知状态不宣称未同意；保存未确认时禁重复同意并提供复查；首次说明勾选门缺元素时拒绝，更新框无勾选门；paintTerms顺带重画设置抽屉条款行
+terms.js[AU7L]: F:呈现条款全文、首次说明、版本更新与许可阅读状态，升版摘要数据改由store提供 | R:code:local/ui/features/terms/state.js,code:local/ui/views/settings.js | A:paintTerms,applyTermsFooter,switchTermsDoc | S:未知状态不宣称未同意；保存未确认时禁重复同意并提供复查；首次说明勾选门缺元素时拒绝，更新框无勾选门；paintTerms顺带重画设置抽屉条款行；升版摘要不在本文件定义
 update.js[AU7M]: F:呈现手动更新各阶段、按实际下载类型显示体积、下载进度、提示关闭钮与动作区显隐 | R:code:local/ui/features/update/actions.js | A:paintUpdate,updateErrorText,updateSizeTexts,revealUpdateStatus | S:状态换来的推进按钮先停800毫秒防连点；downloading_delta进度左字改已下载增量包；无正数体积时不显示新版本体积句及确认括号；launching须后端启动成功前缀才允许关工具；文件保持LF
 
 ===/<repository>/server/===
@@ -1598,7 +1608,7 @@ jslex.mjs[KQ7M]: F:无依赖扫描JS记号、模板插值及括号深度 | R:cod
 jsscan.mjs[KQ7S]: F:由JS记号识别函数体范围及嵌套限定名 | R:code:tools/code_shape/jslex.mjs | A:findFunctions,enclosingFunction | S:仅块体箭头计函数，表达式箭头不计；头至右花括号两端计行，嵌套独立且纳入外层。
 ui_layer_allow.json[FQ7T]: F:记录普通前端脚本跨层引用存量白名单 | R:code:tools/code_shape/ui_refs.mjs | A:state,views | S:当前两组为空；按文件与名字约束只减不增，不能回调注入上层来绕守卫。
 ui_modules.mjs[XQ8M]: F:只读检查模块图、分层、缺导入及全局桥名单 | R:code:tools/code_shape/ui_refs.mjs,code:tools/code_shape/ui_modules_expect.json | A:moduleLayer,命令行,--expect | S:容忍环用于列报而非建图崩溃；普通脚本引用仅模块定义却未挂window单列，拼接测试会掩盖此缺陷；入口不计普通全局使用表。
-ui_modules_expect.json[FQ7M]: F:保存桌面模块图零问题期望与实际挂回的全局名称，含胶囊条改为模块内import后的清单 | R:code:tools/code_shape/ui_modules.mjs,code:local/ui/legacy-globals.js | A:五类问题表,plain_globals_used,legacy_globals_attached | S:须由--expect生成，不得手改；两份全局名单须与仓库实际一致
+ui_modules_expect.json[FQ7M]: F:保存桌面模块图零问题期望与实际挂回的全局名称，含胶囊条与自动加入接线后的清单 | R:code:tools/code_shape/ui_modules.mjs,code:local/ui/legacy-globals.js | A:五类问题表,plain_globals_used,legacy_globals_attached | S:须由--expect生成，不得手改；两份全局名单须与仓库实际一致
 ui_refs.mjs[XQ8M]: F:构建混合脚本清单并按记号清点前端跨层名字引用 | R:code:tools/code_shape/jslex.mjs,code:tools/code_shape/jsscan.mjs,code:tools/code_shape/ui_modules.mjs | A:pageFiles,moduleImports,moduleGraph,analyzeFile,topDefs,scanUses | S:只接受单行不改名单具名相对导入，越ui或循环拒绝；普通脚本在前、模块后序；属性键字符串及局部遮蔽不计引用，手机页不纳入。
 
 ===/<repository>/design/evidence/2026-11-20/api-closeout/===
@@ -1894,18 +1904,19 @@ README.md[SQ5M]: F:记录全仓库目录整理：三层、local根模块、手�
 server-migration.md[SO5T]: F:记录2026-11-24服务器按新目录增量迁移的实测布局、site.base补齐、逐字节核对结论与备份，以及路径环境变量化后的上线步骤 | R:code:docs/OPERATIONS.md,code:server/scripts/signup/watchlist_runner.py | A:迁移记录、上线步骤 | S:不写线上真实前缀、IP与open_id
 
 ===/<repository>/local/application/activity/===
-activity_list_service.py[AB8S]: F:编排列表单飞拉取、缓存合并、错误记录及结构化结果发布 | R:code:local/application/coordination.py,code:local/domain/plan/plan_rules.py | A:门禁占位/重复请求对账/workerJSON/活动投影 | S:快照深复制；异常必须释放listing，失败不能把旧缓存置空；校时等候与worker、详情请求耗时分别诊断
+activity_list_service.py[AB8S]: F:编排列表单飞拉取、缓存合并、错误记录及结构化结果发布，并把每次成功列表交给自动加入服务 | R:code:local/application/coordination.py,code:local/domain/plan/plan_rules.py,code:local/app.py | A:门禁占位/重复请求对账/workerJSON/活动投影/after_list | S:快照深复制；异常必须释放listing，失败不能把旧缓存置空；after_list只在拿到items后调用；校时等候与worker、详情请求耗时分别诊断
 
 ===/<repository>/local/application/components/===
 advanced_component_service.py[AC8L]: F:管理单组件下载校验、缓存复用、整组提交、取消和移除事务 | R:code:local/infrastructure/components/component_packages.py,code:local/infrastructure/update/updater.py,code:local/application/components/split_asset_flow.py | A:单飞下载/拆分资产/单体回退/安装回执 | S:网络错及404不回退单体，404是未发布；取消与安装共锁确定提交点，提交后拒取消；关停须等已提交安装完成或回滚
 component_actions.py[AC8M]: F:编排组件下载导入启停、位置与安全快照，协调登录和手机通道 | R:code:local/application/components/advanced_component_service.py,code:local/application/components/component_projection.py | A:advanced_busy/替换停服务/启用偏好/自动更新调度 | S:锁序凭据到手机到协调；隧道停不掉不可替换；安装成功与偏好保存失败分别报告；移除OCR不删持久凭据
 component_projection.py[AC7T]: F:纯投影组件下载、通道、凭据与手机访问事实为界面快照 | R:code:local/application/components/component_actions.py | A:features/channels/credential | S:退出notice优先后续stopped；不读盘取锁发事件，不输出密码密文及安装路径
 split_asset_flow.py[AC6S]: F:编排分片资产组：校验组完整、复用缓存或下载校验入缓存，最后一次提交整组 | R:code:local/application/components/advanced_component_service.py | A:run_split_assets,validate_split_group | S:只经service方法读写状态，不碰service._lock；整组提交前旧组一直可用
+component_auto_update.py[AE4T]: F:把用户启用过且只差版本的高级组件换新，每项只试一次并等落定再开下一项 | R:code:local/app.py | A:run | S:只处理status为outdated；没启用或其他故障不在这里重装；非冻结或演示直接跳过
 
 ===/<repository>/local/application/desktop/===
 clock_service.py[AR8S]: F:提供业务钟快照、可用性、手动单飞重校、列表短等待和准备前监测 | R:code:local/infrastructure/clock/business_clock.py,code:local/application/plan/plan_admission.py | A:now/snapshot/手动同步/计划前监测 | S:仅demo可用系统墙钟；列表等不到仍继续列表，不因时钟阻断；重校网络在协调锁外，计划准备前20秒每计划请求一次
 desktop_lifecycle.py[AW8T]: F:置桌面关闭屏障并按序停止组件登录手机计划及受管进程树 | R:code:local/application/coordination.py,code:local/application/worker/worker_service.py | A:锁内资源快照/锁外关停/完成事件 | S:后到shutdown锁外等待同一完成Event，返回即真正收尾；树终止成功不重复杀PID，异常仍发布完成事件
-desktop_window.py[AU7M]: F:编排桌面窗口外壳：关窗三选与偏好、隐藏与唤回、托盘、二次打开及计划结束通知 | R:code:local/app.py,code:local/infrastructure/desktop/tray_icon.py | A:request_window_close,ask_window_close,hide_window,show_window,_on_second_open,DesktopWindowFields | S:隐藏须托盘或活手机会话至少一条，门禁不过不记住隐藏偏好；窗口托盘全经端口注入，旧字段名由代理类提供
+desktop_window.py[AU7M]: F:编排桌面窗口外壳：关窗三选与偏好、隐藏与唤回、托盘、二次打开、隐藏时通知及计划结束通知 | R:code:local/app.py,code:local/infrastructure/desktop/tray_icon.py | A:request_window_close,ask_window_close,hide_window,show_window,notify_if_hidden,DesktopWindowFields | S:隐藏须托盘或活手机会话至少一条，门禁不过不记住隐藏偏好；窗口托盘全经端口注入，旧字段名由代理类提供；notify_if_hidden只在隐藏或最小化时发且失败吞掉
 update_service.py[AV9L]: F:管理更新检查与下载预估、受信下载、完整增量目录准备及安装器或启动器发起 | R:code:local/infrastructure/update/update_check.py,code:local/infrastructure/update/updater.py,code:local/application/desktop/update_version_download.py | A:单飞/run_check/快照接管/delta回退/full准备/launch | S:仅冻结versions布局且有launcher并带target_manifest走目录切换，检查与下载共用can_use_version_dir防错配；switch_available异常按False处理；取消后不fallback；启动器成功才延迟退出
 update_version_download.py[AV5S]: F:判定版本目录下载前提与计划大小，为目录更新选增量或完整包、带进度下载及清理 | R:code:local/application/desktop/update_service.py | A:can_use_version_dir,download_plan,select_version_payload,download_with_progress,download_version_asset,download_fallback_asset | S:不持有UpdateService锁，状态读写仍在update_service；download_plan与下载选路共用can_use_version_dir与select_version_payload；非正整数或布尔字节归零
 
@@ -1919,13 +1930,15 @@ login_relay_protocol.py[AI6S]: F:解析worker输出的[login]行并按flow过滤
 
 ===/<repository>/local/application/phone/===
 phone_access_session.py[AU9L]: F:管理受限HTTP访问、一次性配对、内存会话、设备信任及白名单动作派发 | R:code:local/domain/phone/phone_rules.py,code:local/infrastructure/phone/phone_http.py | A:绑定/配对限速/信任恢复/事件游标/动作派发 | S:seen不续created八小时寿命；手动关闭撤信任而进程退出保留。校验建会话与stop同锁防权限复活；事件锁独立不回调HTTP，严格动作白名单不反射Api；start_plan服务端补source=phone
-phone_service.py[AU8M]: F:编排桌面手机通道开启、状态聚合、隔道退出联动及固定入口恢复，并给手机快照活动补开放、截止与举办起止时刻 | R:code:local/application/phone/phone_access_session.py,code:local/application/coordination.py | A:状态聚合/启动停止/Tailscale恢复/_attach_activity_epochs | S:运行时不能直接切通道；隔道退出notice须保留并停旧HTTP；Cloudflare不自动恢复不签长期信任；四个时刻键经注入的school_epoch只加在副本上
+phone_service.py[AU8M]: F:编排桌面手机通道开启、状态聚合、隔道退出联动及固定入口恢复，并给手机快照活动补开放、截止与举办起止时刻和自动加入快照 | R:code:local/application/phone/phone_access_session.py,code:local/application/coordination.py | A:状态聚合/启动停止/Tailscale恢复/_attach_activity_epochs | S:运行时不能直接切通道；隔道退出notice须保留并停旧HTTP；Cloudflare不自动恢复不签长期信任；四个时刻键经注入的school_epoch只加在副本上；auto_join端口缺失时快照写None
 
 ===/<repository>/local/application/plan/===
-plan_admission.py[AB9L]: F:接纳计划并维护启动幂等对账、取消墓碑、代次、终态提交发布与计划期间的KeepAwake申请撤销 | R:code:local/application/coordination.py,code:local/domain/plan/plan_rules.py,code:local/infrastructure/desktop/keep_awake.py | A:请求ID/门禁复核/最终预留/重放/取消/PlanEvents | S:预检后最终锁内再验时钟忙碌；当前及待定请求不淘汰，取消墓碑独立32条缓存防迟到复活；成功先写缓存，终态锁外取快照再锁内提交并释放KeepAwake
+plan_admission.py[AB9L]: F:接纳计划并维护启动幂等对账、取消墓碑、代次、终态提交发布、规则已选占位冲突标注与计划期间的KeepAwake申请撤销 | R:code:local/application/coordination.py,code:local/domain/plan/plan_rules.py,code:local/infrastructure/desktop/keep_awake.py | A:请求ID/门禁复核/最终预留/重放/取消/PlanEvents | S:预检后最终锁内再验时钟忙碌；当前及待定请求不淘汰，取消墓碑独立32条缓存防迟到复活；成功先写缓存，终态锁外取快照再锁内提交并释放KeepAwake；规则已选命中冲突时打reserved并改写提示；计划来源含rule
 plan_service.py[AB9S]: F:运行单场worker：装配冻结预算、创建登记、交给监控并按证据定终态 | R:code:local/domain/plan/plan_rules.py,code:local/domain/signup/retry_window.py,code:local/application/coordination.py,code:local/application/plan/plan_task_monitor.py | A:参数组装/创建登记/监控装配/完成通知 | S:业务截止只映射一次单调上限，校时回拨不扩预算；仅自动模式接纳有界严格增长扩窗，终态后不扩。取消不等EOF，先停唤watchdog再join；证据优先杀进程方式，进度不可冒充终态；锁只在本文件取，监控模块不持锁
 plan_task_monitor.py[AB8M]: F:消费单场worker输出、看门狗监督、接纳扩窗与发重试进度，并有界收尾定停止原因 | R:code:local/application/plan/plan_service.py,code:local/domain/worker/worker_lines.py,code:local/domain/signup/retry_window.py,code:local/domain/plan/plan_rules.py | A:TaskMonitorState,start_task_monitor,feed_worker_line,drain_monitor_lines,cleanup_task_monitor,classify_monitored_stop | S:只用标准库与domain且不取服务锁；扩窗只接纳有界严格增长且终态后不扩；重试进度只是进度不冒充终态；收尾有界等待读线程与看门狗，不等EOF
-plan_append.py[AW7T]: F:运行中追加用例：条款、计划、关闭、时钟、登录门与截止冲突校验，按计划冻结策略造快照交给协调器 | R:code:local/domain/plan/plan_rules.py,code:local/application/plan/plan_admission.py,code:local/signup_plan.py | A:append_to_running_plan,plan_activity_rows | S:只报与新活动有关的冲突；策略取快照第一场；编号接着现有场次；add_tasks被拒报no_running_plan；已开放场次不拦
+plan_append.py[AW7S]: F:运行中追加用例：条款、计划、关闭、时钟、登录门与截止冲突校验，按计划冻结策略造快照交给协调器，来源记rule或user_append | R:code:local/domain/plan/plan_rules.py,code:local/application/plan/plan_admission.py,code:local/signup_plan.py | A:append_to_running_plan,plan_activity_rows | S:只报与新活动有关的冲突；策略取快照第一场；编号接着现有场次；add_tasks被拒报no_running_plan；已开放场次不拦；规则追加排除自身占位，命中规则已选时改写提示
+auto_join.py[AB8L]: F:编排按规则自动加入服务的记录、基线、后台刷新、重新核对、到点进计划与通知投递 | R:code:local/domain/plan/auto_join_rules.py,code:local/application/plan/auto_join_entry.py,code:local/infrastructure/stores/auto_join_store.py,code:local/application/plan/plan_append.py,code:docs/ARCHITECTURE.md | A:AutoJoinService,on_list,set_settings,unpick,reserved_rows,state | S:持锁期间只读写内存，不持锁调端口或发事件；通知只在内存保留最近20条；规则计划与手动追加共用冲突口径；演示模式不启动；开关打开时占用keep_awake的auto_join reason
+auto_join_entry.py[AB7M]: F:承载自动加入的通知投递、记录核对与筛选、开放前进计划批处理与飞书卡片细节，保持服务文件简短 | R:code:local/application/plan/auto_join.py,code:local/domain/plan/auto_join_rules.py,code:local/infrastructure/stores/auto_join_store.py | A:occupied_for_items,apply_recheck_drops,apply_evaluate_result,partition_picked,submit_enter_batch,dispatch_notice | S:规则已选行不混进占用行，核对时只让排在前面且保留的参与冲突；飞书推送在后台线程且失败不阻断计划
 
 ===/<repository>/local/application/signup/===
 signup_browser.py[AB8L]: F:编排单场报名的浏览器阶段：开页取密钥、已报名前置核对、等待开放、挂页面监听、主调度循环与点击兜底，并在关浏览器前收尾 | R:code:local/application/signup/signup_direct.py,code:local/application/signup/signup_finalize.py,code:local/application/signup/signup_ledger.py,code:local/application/signup/signup_outcome.py | A:run_browser_phase | S:页面回调只入队，不记日志不读钟；finalize_fn须在直发路径建好后、开放前预检前赋值，挪位会让等开放时预算到点走错收口；finally只清理不return
@@ -1951,7 +1964,7 @@ worker_runtime.py[AR5S]: F:worker控制台编码、JSON配置读取、飞书通�
 dev_phone_preview.py[XU4S]: F:用演示活动和指定登录快照在127.0.0.1起离线替身手机服务，供开发时查看各登录态页面 | R:code:local/infrastructure/phone/phone_http.py,code:local/application/phone/phone_service.py,code:local/domain/common/demo_data.py | A:main,--state,--port,--saved,--ocr,--no-browser | S:数据目录强制指到新建临时目录，不读真实登录态也不连学校
 
 ===/<repository>/local/domain/common/===
-demo_data.py[DU6S]: F:生成覆盖开放、冲突、缺失时间、取消三态、奖励三态及简介/面向范围0-5与未同步的离线演示活动 | R:code:local/app.py | A:demo_items与演示常量集 | S:缺失举办时间为空串；零奖励与未公布、未返回分开；跨天偏移以天计、演示字段只用假值
+demo_data.py[DU6S]: F:生成覆盖开放、冲突、缺失时间、取消三态、奖励三态及简介/面向范围0-5与未同步的离线演示活动 | R:code:local/app.py | A:demo_items与演示常量集 | S:缺失举办时间为空串；零奖励与未公布、未返回分开；跨天偏移以天计、演示字段只用假值；活动类型只用学校现有四类，其中一场留空类型演示「其他」
 errors.py[DB6T]: F:定义关闭屏障拒绝新worker的语义异常 | R:code:local/app.py | A:ClosingError | S:不能归成组件错误或学校报名失败
 time_text.py[DB7T]: F:纯换算时间文本、参考时刻、学校差值及任务监督截止 | R:code:local/domain/signup/retry_window.py | A:注入school_epoch时间换算 | S:缺失时钟时间返回未知，无有效重试起点不给截止
 
@@ -1965,11 +1978,12 @@ lifecycle_rules.py[DB7S]: F:从上一周期快照计算关闭时长和正常异�
 login_rules.py[DI8M]: F:归一自动登录、临近开放门禁、会话估算、check四态归因及重登入口的资格与分流判断 | R:code:local/app.py,code:local/domain/worker/worker_lines.py | A:登录快照/凭证绑定估算/人工接管/auto_relogin_blocked/late_relogin_answer/manual_relogin_wanted | S:十小时估算不参与放行清理；只认匹配凭证v2锚点；首条失败行归因且网络优先，末尾重登指引不能误判失效。忙碌位一律挡，login_wait只豁免进程在跑；时钟读不出按来不及
 
 ===/<repository>/local/domain/phone/===
-phone_rules.py[DS9L]: F:定义手机地址来源、动作参数、敏感投影、会话与事件回放纯安全规则 | R:code:local/application/phone/phone_service.py,code:local/infrastructure/phone/phone_http.py | A:绑定/Origin/JSON体/动作参数/文本图像投影/游标 | S:仅回环或TailscaleIPv4绑定；Origin精确匹配；体64KiB且拒坏UTF8非有限JSON及多余键。可输入账号密码但状态不回传凭据；PNG完整验证；八小时会话不滑续，两分钟连接态不等于会话失效
+phone_rules.py[DS9L]: F:定义手机地址来源、动作参数、敏感投影、会话与事件回放纯安全规则，动作白名单含自动加入撤掉 | R:code:local/application/phone/phone_service.py,code:local/infrastructure/phone/phone_http.py | A:绑定/Origin/JSON体/动作参数/文本图像投影/游标 | S:仅回环或TailscaleIPv4绑定；Origin精确匹配；体64KiB且拒坏UTF8非有限JSON及多余键。可输入账号密码但状态不回传凭据；PNG完整验证；八小时会话不滑续，两分钟连接态不等于会话失效；activity_id按ID字符集校验
 
 ===/<repository>/local/domain/plan/===
 plan_rules.py[DB9M]: F:权威归一计划项并判断截止冲突、合并短期成功、裁决监督终态，并提供只报新活动冲突的追加校验 | R:code:local/app.py,code:local/signup_plan.py | A:接纳/缓存同步/停止结果裁决/append_check | S:前端只选活动，缓存变化整单拒绝；已报名时段参与冲突；本地成功保留120秒同步窗；追加不因原有场次自身问题失败
 plan_validation.py[DB8S]: F:计划校验纯函数：单条校验、选择集内举办时段冲突与已报名占用冲突 | R:code:local/signup_plan.py,code:local/domain/plan/plan_rules.py | A:validate_plan_rows,signed_occupancy | S:错误字典结构与kind名是冻结契约须逐字保持；时间解析、模式分类、区间重叠与TaskSpec构造都由调用方注入，不读墙钟
+auto_join_rules.py[DB8M]: F:按规则自动加入的纯判定与文案：设置归一化、前提缺项、逐场选中或提醒、已选重核与进计划时机 | R:code:local/application/plan/auto_join.py,code:local/application/plan/auto_join_entry.py,code:docs/ARCHITECTURE.md | A:normalize_settings,missing_prereqs,evaluate,recheck_picked,entry_due,refresh_due | S:纯函数不做IO不读墙钟；已选重核按picked名单顺序判断，后面的规则已选不撤前面那场；已开放或离开放不足10分钟只提醒；进计划窗口600秒、编辑宽限180秒、错过100秒
 
 ===/<repository>/local/domain/signup/===
 cancel_rules.py[DB7T]: F:清洗学校文案并归一worker取消报名末行结果 | R:code:local/grab.py | A:取消返回结构/学校原话清洗 | S:只认最后非空行，坏输出归unknown，仅refused透出清洗后80字原话
@@ -2031,6 +2045,7 @@ login_session_store.py[PI8M]: F:持有session与storage_state登录态文件的�
 phone_session_store.py[PS8S]: F:保存手机设备信任并校验、续期和撤销设备 | R:code:local/infrastructure/stores/credential_store.py | A:PhoneSessionStore,add_device,validate_device,revoke_all | S:DPAPI文档仅存设备令牌摘要，恒时比较；有效期按last_seen滚动365天；损坏读取视为空信任
 prefs_store.py[PD8M]: F:提供偏好原子保存、文件占用有界重试和跨进程读合并写事务 | R:code:local/infrastructure/stores/lifecycle_store.py,code:local/app.py | A:load_from,load_for_update,atomic_write,prefs_transaction,update,PrefsReadError | S:事务内必须用load_for_update，读不到抛PrefsReadError整次放弃，绝不以空字典合并写回；load_from只供无锁显示。替换被拒重试约0.5秒，仍失败清临时文件再抛；update任何失败返回False。事务锁须覆盖读核验合并写，不能持锁联网或等子进程
 runtime_paths.py[PD8M]: F:统一源码和冻结版数据路径、config.json位置、worker入口解析并迁移旧版数据 | R:code:local/infrastructure/stores/data_directory.py,code:local/infrastructure/stores/prefs_store.py | A:ensure_data_dir,migration_record,DATA_DIR,config_file_path,legacy_config_candidates,worker_path | S:冻结迁移持跨进程锁只补缺失不删源；worker_path冻结态只看资源根（先w/grab-worker.exe后grab-worker.exe），绝不回退here旁旧文件；冻结态config.json在数据目录、旧候选只算路径不改写
+auto_join_store.py[PD6T]: F:自动加入本机记录存储：见过的活动、规则已选、撤掉与当天选中计数，原子写 | R:code:local/infrastructure/stores/prefs_store.py,code:local/app.py | A:empty_record,normalize_record,load,save | S:坏文件回落空记录不抛启动故障；只存编号不存活动名与账号；见过3000、已选50、撤掉1000条截断
 
 ===/<repository>/local/infrastructure/update/===
 update_check.py[IV8L]: F:检查固定仓库正式清单并解析可校验更新资产 | R:code:local/infrastructure/update/updater.py,code:local/infrastructure/update/update_delta.py | A:check_latest_release,parse_version,payload_from_manifest,resolve_component_assets | S:每次检查复用一次manifest响应；用到资产损坏即失败，无关旧条目跳过；拆分组件齐备且兼容标识一致才可用。
@@ -2048,17 +2063,17 @@ worker_log.py[RO7S]: F:提供worker日志层：跨进程日志锁、按大小轮
 model-conflict.js[DU7M]: F:给手机页纯规则补上时刻取法、时段重叠、开始前举办时间检查、业务时钟、取消说明、冲突原因面板与开始前提醒 | R:code:local/ui/m/model/model.js,code:local/ui/state/conflict.js,code:local/application/phone/phone_service.py | A:tsOf,actBlock,actBlockText,signedClash,cancelWindowOpen,whyView | S:业务时间只认电脑时钟快照；快照有时刻键就只用它；已选缺举办时间优先于已报名缺时间
 model-list.js[DU7M]: F:给手机页提供倒计时、开放分组、冲突、时间轴节点(同抢N场)、四层卡片行与草稿板纯规则投影 | R:code:local/ui/m/model/model-conflict.js,code:local/application/phone/phone_service.py | A:stOf,visibleItems,rowView,timelineNodes,draftBoard,listView | S:截止先读close_ts；10分钟内(<=600s)或下一批亮琥珀；同抢仅在pre组且>=2场全部waiting；日期用MM-DD，睡眠错过区分已知时刻与未知
 model-relogin.js[DU7M]: F:给手机页纯规则补上重新登录视图、转人工判断、登录成功句、重登场次归属、配对点阵字形与配对错误文案，并把PhoneModel挂到全局 | R:code:local/ui/m/model/model-run.js,code:local/domain/phone/phone_rules.py,code:local/application/login/login_relay_service.py | A:reloginView,relHandoff,loginDoneText,relNextFlowId,relOutcomeCurrent,pairView | S:转人工只认中继live与handoff，不按次数猜；配错文案的60秒与后端配错落锁时长耦合；重登终态snapshot的live恒false，须用已定下的flow_id归属本轮；待定标记__pending__下不认任何终态，只有见到本场进行中快照才定编号
-model-run.js[DU7M]: F:给手机页纯规则补上开始待定、运行等待板、任务卡、口语化结束结论、条款板与登录四态 | R:code:local/ui/m/model/model-list.js | A:pendingBoard,runBoard,taskCard,confirmView,resultView,loginLine | S:-
+model-run.js[DU7M]: F:给手机页纯规则补上开始待定、运行等待板、任务卡（含规则加入标记）、口语化结束结论、条款板与登录四态 | R:code:local/ui/m/model/model-list.js | A:pendingBoard,runBoard,taskCard,confirmView,resultView,loginLine | S:撤掉规则已选先过确认槽，文案带场名；任务卡的rule标记取自任务origin
 model.js[DU7M]: F:定义手机页纯规则对象PhoneModel的核心成员：请求标识、筛选、开放时刻、退避与同步节奏、会话状态码分流、登录四态与文案、开始门禁 | R:code:local/ui/m/index.html,code:local/ui/m/model/model-conflict.js | A:PhoneModel,filterItems,openEpochOf,sessionVerdict,canStart,loginState | S:必须最先加载；开始门禁最后还要actBlock为空；四态只管说法，门禁仍按loginRaw
 
 ===/<repository>/local/ui/m/ui/===
 ui-list.js[IU7M]: F:绘制手机页时间轴竖线节点、四层卡片、冲突原因面板、跳到已报名行与整页搜索开合 | R:code:local/ui/m/model/model-list.js,code:local/ui/m/ui/ui-session.js | A:LIST_ZONES,buildTimelineNode,buildRow,buildWhy,renderItems,toggleSearch | S:全部用textContent构造；已报名与已截止不画竖线节点；未校准日期组落下方区
-ui-plan.js[AU7M]: F:编排手机页报名计划操作：开始与对账、取消等待、停止、取消单场、结果重选、重试设置与核对抽屉 | R:code:local/ui/m/ui/ui-session.js,code:local/ui/m/model/model-run.js | A:startPlan,reconcile,cancelPendingStart,stopPlan,cancelTask,reselectFailed | S:开始结果未知时保留原请求标识只读对账，不自动重发
+ui-plan.js[AU7M]: F:编排手机页报名计划操作：开始与对账、取消等待、停止、取消单场、撤掉规则已选、结果重选、重试设置与核对抽屉 | R:code:local/ui/m/ui/ui-session.js,code:local/ui/m/model/model-run.js | A:startPlan,reconcile,stopPlan,cancelTask,reselectFailed,autoJoinUnpick | S:开始结果未知时保留原请求标识只读对账，不自动重发；撤掉规则已选失败就地说明并回false
 ui-relogin.js[AI7M]: F:编排手机页重新登录：重登面板呈现与打开、账号与验证码提交、取消换图及电脑重登流程状态摄入 | R:code:local/ui/m/model/model-relogin.js,code:local/ui/m/ui/ui-session.js,code:local/ui/m/ui/ui-shell.js | A:renderRelogin,openRelogin,ingestRelogin,beginRelogin,submitRelogin,cancelRelogin | S:关面板即清输入，验证码绑定当前挑战；发起、提交、取消失败句同时写抽屉红条，因#relogin-note在更多面板里被挡；标题与成功句按打开时记的relFirstLogin取；场次归属只调模型层relNextFlowId与relOutcomeCurrent，不在本层判断待定标记；成功终态同场只触发一次轮询
-ui-session.js[AN8M]: F:定义手机页DOM层共用的$、请求超时与model状态对象，并负责带CSRF的请求、配对与锁定倒计时、轮询退避和会话失效处理 | R:code:local/ui/m/model/model.js,code:local/infrastructure/phone/phone_http.py | A:model,api,postAction,pair,poll,adoptCookieCsrf | S:$与model是全局词法名；请求8秒不回就放弃并放回单飞锁；未配对时一个定时器都不排；写请求与403按cookie覆盖csrf，轮询只在内存为空时补；relActiveFlowId与relPolledFlowId只存本会话，不落盘
-ui-shell.js[EU7M]: F:提供手机页抽屉外壳与确认槽、绑定全页事件，并导出PhoneUI与启动wire | R:code:local/ui/m/ui/ui-session.js,code:local/ui/m/ui/ui-plan.js,code:local/ui/m/ui/ui-relogin.js | A:openSheet,closeSheet,askConfirm,wire,PhoneUI | S:必须最后加载，启动两行只在这里；前面任一脚本缺席会在wire时报引用错误；关闭重登sheet且已到终态时清relActiveFlowId，避免下一轮沿用旧场次
-ui-status.js[IU7M]: F:绘制手机页提示条与告警（含口语化离线/锁屏提示）、控件门禁、底栏、计划点阵板与任务卡 | R:code:local/ui/m/model/model-run.js,code:local/ui/m/ui/ui-session.js | A:setBanner,renderAlerts,refreshControls,renderBar,renderBoard,addLog | S:提示条带来源标签，只有状态过时类能自动清掉；举办时间检查底栏句排在离线之后、默认副题之前；离线红条在场时不再单独显示状态过时，重登进行中不收relogin-note
-ui-sync.js[AU7M]: F:摄入电脑状态快照与事件游标并按整秒局部刷新北京时间、倒计时与计划板 | R:code:local/ui/m/model/model-conflict.js,code:local/ui/m/ui/ui-status.js | A:ingest,scheduleTick,tickClock,tickBoardLed,tickRowLeft | S:事件按序号去重，重置轮次才重新接纳；整秒刷新只改数字不重画、不额外联网
+ui-session.js[AN8M]: F:定义手机页DOM层共用的$、请求超时与model状态对象（含自动加入与已知通知），并负责带CSRF的请求、配对与锁定倒计时、轮询退避和会话失效处理 | R:code:local/ui/m/model/model.js,code:local/infrastructure/phone/phone_http.py | A:model,api,postAction,pair,poll,adoptCookieCsrf | S:$与model是全局词法名；请求8秒不回就放弃并放回单飞锁；未配对时一个定时器都不排；写请求与403按cookie覆盖csrf，轮询只在内存为空时补；relActiveFlowId与relPolledFlowId只存本会话，不落盘；ajNoteDismissed只存本页会话
+ui-shell.js[EU7M]: F:提供手机页抽屉外壳与确认槽、自动加入通知「知道了」与撤掉确认，绑定全页事件并导出PhoneUI与启动wire | R:code:local/ui/m/ui/ui-session.js,code:local/ui/m/ui/ui-plan.js,code:local/ui/m/ui/ui-relogin.js | A:openSheet,closeSheet,askConfirm,wire,PhoneUI | S:必须最后加载，启动两行只在这里；前面任一脚本缺席会在wire时报引用错误；关闭重登sheet且已到终态时清relActiveFlowId，避免下一轮沿用旧场次；autoJoinUnpick走确认槽
+ui-status.js[IU7L]: F:绘制手机页提示条与告警、控件门禁、底栏、计划点阵板、任务卡、自动加入通知与规则已选块 | R:code:local/ui/m/model/model-run.js,code:local/ui/m/ui/ui-session.js | A:setBanner,renderAlerts,refreshControls,renderBar,renderBoard,addLog | S:提示条带来源标签，只有状态过时类能自动清掉；举办时间检查底栏句排在离线之后、默认副题之前；离线红条在场时不再单独显示状态过时，重登进行中不收relogin-note；自动加入通知只显示12小时内且本页未点知道了；规则已选块的撤掉先过确认槽
+ui-sync.js[AU7M]: F:摄入电脑状态快照（含自动加入）与事件游标，并按整秒局部刷新北京时间、倒计时与计划板 | R:code:local/ui/m/model/model-conflict.js,code:local/ui/m/ui/ui-status.js | A:ingest,scheduleTick,tickClock,tickBoardLed,tickRowLeft | S:事件按序号去重，重置轮次才重新接纳；整秒刷新只改数字不重画、不额外联网；auto_join只存内存不落盘
 
 ===/<repository>/server/deploy/install/===
 deploy.sh[OV7T]: F:通过SSH上传私有业务包与会话并调用远程安装 | R:code:server/deploy/install/remote_install.sh,code:server/deploy/install/sync_token.sh | A:deploy.sh user@host | S:先探SSH且要求已有会话；真实配置随部署包上传、会话独立0600，不可作脱敏发布打包器。
@@ -2134,7 +2149,7 @@ split_branches.py[OV8S]: F:从干净main生成local/server根快照及可选推�
 
 ===/<repository>/tools/qa/===
 qa_business_clock_worker.py[TQ8M]: F:从候选EXE提取worker并隔离执行过期重试探针 | R:code:local/grab.py,code:local/infrastructure/clock/business_clock.py,code:tools/release/release.py | A:run_probe,main,--exe,--evidence-root | S:不执行主EXE；固定QA epoch非真实授时，tick同机；退出2且单个retry_duration终态及无登录产物才满足断言；零网络仍依赖生产边界验证。
-qa_runtime_reliability.py[TU8L]: F:以本地回环服务加载生产UI及测试桥驱动Edge验收 | R:code:local/ui/index.html,code:local/tests/fixtures/runtime_bridge.js | A:main,--run,--scenario,--ui-root,--evidence-root | S:桥插led.js前；外部请求全拦并记失败，页面及控制台错误也失败；仅回环且不杀占端口者，Edge缺失blocked不安装；无run也建证据目录启停服务。
+qa_runtime_reliability.py[TU8L]: F:以本地回环服务加载生产UI及测试桥驱动Edge验收 | R:code:local/ui/index.html,code:local/tests/fixtures/runtime_bridge.js | A:main,--run,--scenario,--ui-root,--evidence-root | S:桥插led.js前；外部请求全拦并记失败，页面及控制台错误也失败；仅回环且不杀占端口者，Edge缺失blocked不安装；无run也建证据目录启停服务；TERMS_VERSION须与local/app.py同值
 verify_autologin_loop.py[TI9S]: F:故意破坏服务器会话并等待timer检验无人值守闭环 | R:code:server/deploy/login/auto_login.py,code:server/scripts/login/token_probe.py,code:server/deploy/systemd/campus-autologin.timer | A:main,--dry-run,--timeout | S:真实运行先0600备份再破坏、超时恢复；只认本轮offset后登录开始、复探ok及指纹相符；会真实登录告警；dry仍建备份时间线并读会话。
 
 ===/<repository>/tools/release/===
@@ -2180,3 +2195,9 @@ capture_c2.py[XQ4L]: F:起两个本地静态服务托管真实界面与原型，
 
 ===/<repository>/design/evidence/2026-11-28/===
 release-1.3.4.md[SQ3T]: F:记录1.3.4不带增量包的取舍、修复后最长路径验收与真机升级结果 | R:code:tools/release/release.py,code:tools/release/rehearse_upgrade.py | A:1.3.4发版证据 | S:从下一版恢复增量前必须对上一版客户端与当前构建各跑一次升级演练并写入判定
+
+===/<repository>/design/evidence/2026-11-29/auto-join/===
+README.md[SQ3T]: F:记录自动加入第二批的界面核对范围、七块画板与手机页对照、已知差异与截图复现方式 | R:code:design/prototype/workbench-2026-11/AutoJoin.dc.html,code:design/prototype/workbench-2026-11/RunAppend.dc.html | A:界面核对记录 | S:本轮未生成截图；截图脚本需先预置自动加入快照
+
+===/<repository>/design/evidence/2026-11-29/===
+student-data-inventory.md[SS7S]: F:盘点学生端47个页面65个接口的字段、隐私分级与可进工具的范围建议 | R:code:design/decisions/020-second-classroom-score.md,code:contracts/school-api/README.md | A:只读数据盘点与取舍 | S:GET setReaded有写副作用，只读采集不得请求；他人排名、私信正文、稿件正文与附件不碰
