@@ -1287,8 +1287,8 @@
       "x": 0,
       "y": 37760,
       "w": 1280,
-      "h": 820,
-      "title": "提案：按规则自动加入（设置、首次确认、通知与撤掉）"
+      "h": 1240,
+      "title": "按规则自动加入（设置、确认、选中通知、占位、到点进计划）"
     },
     "FilterBar.dc.html": {
       "x": 2720,
@@ -1299,10 +1299,17 @@
     },
     "Fonts.dc.html": {
       "x": 0,
-      "y": 38700,
+      "y": 39120,
       "w": 1280,
       "h": 1560,
       "title": "字体方案对比（待选）"
+    },
+    "RunAppend.dc.html": {
+      "x": 1360,
+      "y": 37760,
+      "w": 1280,
+      "h": 800,
+      "title": "计划在跑时加进计划（决策 019 修订）"
     }
   },
   "order": [
@@ -1487,6 +1494,7 @@
     "MediumLogin.dc.html",
     "Polish.dc.html",
     "AutoJoin.dc.html",
+    "RunAppend.dc.html",
     "FilterBar.dc.html",
     "Fonts.dc.html"
   ],

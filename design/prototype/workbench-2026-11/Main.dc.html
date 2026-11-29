@@ -90,20 +90,21 @@ body{margin:0}
 .grp.open b{color:var(--warn)}.grp.signed b{color:var(--ok)}
 .grp .count{margin-left:auto;color:var(--ink-3);font-family:var(--n)}
 .nowline{position:relative;display:flex;align-items:center;height:1.75rem;padding:0 .75rem;background:var(--paper);border-bottom:1px solid var(--line)}
-.nowline::before{content:"";position:absolute;right:.75rem;left:4.9375rem;top:50%;border-top:1.5px solid #e07b12}
-.nowline::after{content:"";position:absolute;left:4.9375rem;top:50%;width:.5rem;height:.5rem;margin:-.25rem 0 0 -.25rem;border-radius:50%;background:#e07b12;box-shadow:0 0 0 3px rgba(224,123,18,.2)}
+.nowline::before{content:"";position:absolute;right:.75rem;left:5.6875rem;top:50%;border-top:1.5px solid #e07b12}
+.nowline::after{content:"";position:absolute;left:5.6875rem;top:50%;width:.5rem;height:.5rem;margin:-.25rem 0 0 -.25rem;border-radius:50%;background:#e07b12;box-shadow:0 0 0 3px rgba(224,123,18,.2)}
 .list.narrow .nowline::after{left:.6875rem}.list.narrow .nowline::before{left:.6875rem}
 .nowchip{position:relative;z-index:1;display:inline-flex;align-items:center;gap:.375rem;height:1.25rem;padding:0 .5rem;border-radius:4px;background:#fff4e6;color:#8f4a00;box-shadow:inset 0 0 0 1px #f2c58f;font-size:.75rem}
 .nowchip::before{content:"";width:.375rem;height:.375rem;border-radius:50%;background:#e07b12}
 .nowchip b{font-family:var(--n);font-variant-numeric:tabular-nums;font-weight:600}
 .tl-node{position:relative;display:grid;grid-template-columns:5rem minmax(0,1fr);gap:0 .875rem;padding:.5rem .75rem;border-bottom:1px solid var(--line);background:var(--paper)}
-.tl-node::before{content:"";position:absolute;left:4.9375rem;top:0;bottom:0;width:2px;background:var(--line-2)}
+.tl-node::before{content:"";position:absolute;left:5.6875rem;top:0;bottom:0;width:2px;background:var(--line-2)}
 .list.narrow .tl-node{grid-template-columns:minmax(0,1fr);gap:.375rem 0;padding:.5rem .5rem .625rem 1.5rem}.list.narrow .tl-axis{position:static;justify-content:flex-start;padding-top:0}.list.narrow .tl-time{flex-direction:row;align-items:center;gap:.4375rem}.list.narrow .tl-t{font-size:1rem}.list.narrow .tl-batch{margin-top:0}.list.narrow .tl-dot{position:absolute;left:.375rem;top:.75rem;margin:0}
 .list.narrow .tl-node::before{left:.6875rem}
 .tl-axis{position:relative;z-index:1;display:flex;align-items:flex-start;justify-content:space-between;gap:.25rem;padding-top:.4375rem}
 .tl-time{min-width:0;display:flex;flex-direction:column;gap:.125rem;line-height:1.1}
 .tl-t{font:600 1.125rem/1.1 var(--n);letter-spacing:-.025em;font-variant-numeric:tabular-nums;color:var(--ink)}
 .tl-t.txt{font:500 .75rem/1.3 var(--ui);color:var(--ink-3)}
+.tl-t .tl-s{font-size:.75rem;color:var(--ink-2)}
 .tl-d{color:var(--ink-3);font-size:.6875rem;white-space:nowrap}
 .tl-batch{display:inline-block;width:fit-content;margin-top:.125rem;padding:0 .3125rem;border-radius:4px;background:var(--amber-tint,var(--warn-tint));color:var(--warn);font-size:.625rem;font-weight:700;line-height:1.35;white-space:nowrap}
 .tl-dot{width:.75rem;height:.75rem;margin:.25rem -.3125rem 0 0;border-radius:50%;flex:none;background:var(--paper);border:2px solid var(--ink-3)}
@@ -194,6 +195,7 @@ body{margin:0}
 .rw{gap:0;border-radius:4px;background:var(--paper-2);box-shadow:inset 0 0 0 1px var(--line)}.rw .rw-c{background:none;box-shadow:none;min-width:0;padding:0 .4375rem}.rw .rw-c.wg{position:relative}.rw .rw-c.wg::before{content:"";position:absolute;left:0;top:.3125rem;bottom:.3125rem;width:1px;background:var(--line-2)}.rw:has(.rw-p){background:none;box-shadow:none}.card-4l.sel .rw{background:#fff}
 .cx-until{color:var(--ink-2);font-size:.6875rem;line-height:1.3;white-space:nowrap}
 .cx-btn{height:1.5rem;padding:0 .5rem;border-radius:6px;font-size:.75rem}
+.add-btn{color:var(--blue);border-color:color-mix(in srgb,var(--blue) 45%,var(--line))}
 .rx{padding:.125rem .75rem .625rem;border-bottom:1px solid var(--line);background:var(--paper)}
 .rx .ph-confirm{margin-top:.25rem}
 .cx-res{margin:.25rem 0 0;padding:.4375rem .625rem;border-radius:8px;font-size:.75rem}
@@ -734,7 +736,7 @@ kbd{display:inline-block;min-width:1.5rem;padding:0 .375rem;border-radius:4px;ba
                 <sc-for list="{{g.nodes}}" as="nd" hint-placeholder-count="3">
                   <div class="tl-node">
                     <div class="tl-axis">
-                      <div class="tl-time"><span class="tl-t {{nd.timeCls}}">{{nd.time}}</span><sc-if value="{{nd.hasDay}}" hint-placeholder-val="{{false}}"><span class="tl-d">{{nd.day}}</span></sc-if><sc-if value="{{nd.hasBatch}}" hint-placeholder-val="{{false}}"><span class="tl-batch">同抢 {{nd.batchN}} 场</span></sc-if></div>
+                      <div class="tl-time"><span class="tl-t {{nd.timeCls}}">{{nd.time}}<sc-if value="{{nd.hasSec}}" hint-placeholder-val="{{false}}"><span class="tl-s">{{nd.sec}}</span></sc-if></span><sc-if value="{{nd.hasDay}}" hint-placeholder-val="{{false}}"><span class="tl-d">{{nd.day}}</span></sc-if><sc-if value="{{nd.hasBatch}}" hint-placeholder-val="{{false}}"><span class="tl-batch">同抢 {{nd.batchN}} 场</span></sc-if></div>
                       <span class="tl-dot {{nd.dotCls}}" aria-hidden="true"></span>
                     </div>
                     <div class="tl-cards">
@@ -749,7 +751,7 @@ kbd{display:inline-block;min-width:1.5rem;padding:0 .375rem;border-radius:4px;ba
                           </div>
                           <div class="l2">
                             <div class="l2-l"><span class="type-tag">{{r.typeLabel}}</span><sc-for list="{{r.flags}}" as="f" hint-placeholder-count="1"><span class="flag {{f.cls}}">{{f.text}}</span></sc-for><sc-if value="{{r.hasRf}}" hint-placeholder-val="{{false}}"><span class="{{r.rfCls}}">{{r.rf}}</span></sc-if><sc-if value="{{r.hasSignEnd}}" hint-placeholder-val="{{false}}"><span class="sign-end">{{r.signEndText}}</span></sc-if></div>
-                            <div class="l2-r"><sc-if value="{{r.hasTag}}" hint-placeholder-val="{{false}}"><span class="tag {{r.tagCls}}">{{r.tag}}</span></sc-if><sc-if value="{{r.hasClash}}" hint-placeholder-val="{{false}}"><span class="tag t-clash" tabindex="0" aria-describedby="cx-tip" onMouseEnter="{{r.tipHover}}" onMouseLeave="{{tipLeave}}" onFocus="{{r.tipEnter}}" onBlur="{{tipLeave}}" onKeyDown="{{r.tipKey}}">不可加入<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5.5"></path><path d="M12 7.6h.01"></path></svg></span></sc-if><sc-if value="{{r.hasLeft}}" hint-placeholder-val="{{true}}"><span class="left {{r.leftCls}}">{{r.left}}</span></sc-if><sc-if value="{{r.hasSmall}}" hint-placeholder-val="{{false}}"><span class="small">{{r.small}}</span></sc-if><sc-if value="{{r.hasUntil}}" hint-placeholder-val="{{false}}"><span class="cx-until">{{r.until}}</span></sc-if><sc-if value="{{r.hasCancel}}" hint-placeholder-val="{{false}}"><button class="btn btn-line cx-btn" type="button" disabled="{{r.cancelOff}}" title="{{r.cancelTitle}}" onClick="{{r.cancelAsk}}">{{r.cancelLabel}}</button></sc-if></div>
+                            <div class="l2-r"><sc-if value="{{r.hasTag}}" hint-placeholder-val="{{false}}"><span class="tag {{r.tagCls}}">{{r.tag}}</span></sc-if><sc-if value="{{r.hasClash}}" hint-placeholder-val="{{false}}"><span class="tag t-clash" tabindex="0" aria-describedby="cx-tip" onMouseEnter="{{r.tipHover}}" onMouseLeave="{{tipLeave}}" onFocus="{{r.tipEnter}}" onBlur="{{tipLeave}}" onKeyDown="{{r.tipKey}}">不可加入<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5.5"></path><path d="M12 7.6h.01"></path></svg></span></sc-if><sc-if value="{{r.hasLeft}}" hint-placeholder-val="{{true}}"><span class="left {{r.leftCls}}">{{r.left}}</span></sc-if><sc-if value="{{r.hasSmall}}" hint-placeholder-val="{{false}}"><span class="small">{{r.small}}</span></sc-if><sc-if value="{{r.hasUntil}}" hint-placeholder-val="{{false}}"><span class="cx-until">{{r.until}}</span></sc-if><sc-if value="{{r.hasCancel}}" hint-placeholder-val="{{false}}"><button class="btn btn-line cx-btn" type="button" disabled="{{r.cancelOff}}" title="{{r.cancelTitle}}" onClick="{{r.cancelAsk}}">{{r.cancelLabel}}</button></sc-if><sc-if value="{{r.hasAdd}}" hint-placeholder-val="{{false}}"><button class="btn btn-line cx-btn add-btn" type="button" title="追加进正在运行的计划" onClick="{{r.addClick}}">加进计划</button></sc-if></div>
                           </div>
                           <sc-if value="{{r.l3Grid}}" hint-placeholder-val="{{true}}">
                             <div class="l3 l3-4">
@@ -791,7 +793,7 @@ kbd{display:inline-block;min-width:1.5rem;padding:0 .375rem;border-radius:4px;ba
                       </div>
                       <div class="l2">
                         <div class="l2-l"><span class="type-tag">{{r.typeLabel}}</span><sc-for list="{{r.flags}}" as="f" hint-placeholder-count="1"><span class="flag {{f.cls}}">{{f.text}}</span></sc-for><sc-if value="{{r.hasRf}}" hint-placeholder-val="{{false}}"><span class="{{r.rfCls}}">{{r.rf}}</span></sc-if><sc-if value="{{r.hasSignEnd}}" hint-placeholder-val="{{false}}"><span class="sign-end">{{r.signEndText}}</span></sc-if></div>
-                        <div class="l2-r"><sc-if value="{{r.hasTag}}" hint-placeholder-val="{{false}}"><span class="tag {{r.tagCls}}">{{r.tag}}</span></sc-if><sc-if value="{{r.hasUntil}}" hint-placeholder-val="{{false}}"><span class="cx-until">{{r.until}}</span></sc-if><sc-if value="{{r.hasCancel}}" hint-placeholder-val="{{false}}"><button class="btn btn-line cx-btn" type="button" disabled="{{r.cancelOff}}" title="{{r.cancelTitle}}" onClick="{{r.cancelAsk}}">{{r.cancelLabel}}</button></sc-if></div>
+                        <div class="l2-r"><sc-if value="{{r.hasTag}}" hint-placeholder-val="{{false}}"><span class="tag {{r.tagCls}}">{{r.tag}}</span></sc-if><sc-if value="{{r.hasUntil}}" hint-placeholder-val="{{false}}"><span class="cx-until">{{r.until}}</span></sc-if><sc-if value="{{r.hasCancel}}" hint-placeholder-val="{{false}}"><button class="btn btn-line cx-btn" type="button" disabled="{{r.cancelOff}}" title="{{r.cancelTitle}}" onClick="{{r.cancelAsk}}">{{r.cancelLabel}}</button></sc-if><sc-if value="{{r.hasAdd}}" hint-placeholder-val="{{false}}"><button class="btn btn-line cx-btn add-btn" type="button" title="追加进正在运行的计划" onClick="{{r.addClick}}">加进计划</button></sc-if></div>
                       </div>
                       <sc-if value="{{r.l3Grid}}" hint-placeholder-val="{{true}}">
                         <div class="l3 l3-4">
@@ -1281,7 +1283,7 @@ class Component extends DCLogic {
       { id: 'o2', type: '思想成长', pts: null, wage: null, name: '校园安全主题讲座', place: '一号教学楼 301', st: 'open', open: 37800, signEndText: '11月4日 12:00 截止', group: '正在开放', act: '活动 11月4日 14:00–15:30', actShort: '11月4日 14:00–15:30', d: 4, s: 840, e: 930, inV: 'null', inT: '签到信息同步中', outV: 'null', outT: '', scopeCode: 0, scope: '全校', cancel: false, desc: '讲解宿舍用电、防诈骗与实验室安全常识。' },
       { id: 't1', type: '实践学习', pts: 2, wage: 20, name: '人工智能与未来职业', place: '图书馆报告厅', st: 'pre', open: 52200, signEndText: '11月5日 18:00 截止', group: '今天', act: '活动 11月5日 19:00–20:30', actShort: '11月5日 19:00–20:30', d: 5, s: 1140, e: 1230, inV: 'yes', inT: '签到 18:40–19:00', outV: 'yes', outT: '签退 20:30–20:50', scopeCode: 3, scope: '年级：2026; 分公司：示例第一分公司、示例第二分公司、示例第三分公司、示例第四分公司、示例第五分公司;', cancel: true, desc: '介绍生成式人工智能在实际工程岗位中的应用场景、技能栈变化以及毕业设计选题方向。\n\n主讲人：信息学院张教授。\n温馨提示：需全程签到与签退，早退不计实践分。' },
       { id: 't2', type: '实践学习', pts: 4, wage: 40, name: '志愿服务培训', place: '二号楼多功能厅', st: 'pre', open: 52200, signEndText: '11月6日 12:00 截止', group: '今天', noEnd: true, act: '活动 11月6日 15:00–16:30', actShort: '11月6日 15:00–16:30', d: 6, s: 900, e: 990, inV: 'no', inT: '无需签到', outV: 'no', outT: '无需签退', scopeCode: 1, scope: '示例第三分公司', cancel: false, desc: '面向本学期大型校内外志愿活动开展通识礼仪、应急处置与分组对接培训。' },
-      { id: 't3', type: '', pts: 1, wage: 10, name: '心理健康工作坊', place: '学生事务中心', st: 'pre', open: 64800, signEndText: '11月5日 19:30 截止', group: '今天', act: '活动 11月5日 20:00–21:00', actShort: '11月5日 20:00–21:00', d: 5, s: 1200, e: 1260, inV: 'no', inT: '无需签到', outV: 'yes', outT: '签退 21:00–21:10', scopeCode: 0, scope: '全校', cancel: true, desc: '' },
+      { id: 't3', type: '', pts: 1, wage: 10, name: '心理健康工作坊', place: '学生事务中心', st: 'pre', open: 64799, signEndText: '11月5日 19:30 截止', group: '今天', act: '活动 11月5日 20:00–21:00', actShort: '11月5日 20:00–21:00', d: 5, s: 1200, e: 1260, inV: 'no', inT: '无需签到', outV: 'yes', outT: '签退 21:00–21:10', scopeCode: 0, scope: '全校', cancel: true, desc: '' },
       { id: 'm1', type: '宿舍文化', pts: 3, wage: 30, name: '“书香校园”经典诵读展演暨第十二届校园朗诵大赛决赛', place: '大学生活动中心一楼多功能报告厅（东侧入口，凭学生证入场）', st: 'pre', open: 118800, signEndText: '11月7日 17:00 截止', group: '明天', act: '活动 11月7日 19:00–21:00', actShort: '11月7日 19:00–21:00', d: 7, s: 1140, e: 1260, inV: 'yes', inT: '签到 18:30–19:00', outV: 'no', outT: '无需签退', scopeCode: 0, scope: '全校', cancel: true, desc: '一、活动宗旨\n为深入推进书香校园建设，引导同学们亲近中华经典诗文，提升语言文字应用能力与人文素养，校团委联合教务处举办第十二届校园朗诵大赛决赛。\n\n二、现场安排\n1. 18:30–19:00：观众凭学生证从大学生活动中心东侧入口核验签到入场，前排设为评审席与亲友观摩区。\n2. 19:00–20:20：来自各学院的 16 组决赛选手分篇章进行经典篇目诵读展演，每组时长 4–5 分钟。\n3. 20:20–20:45：现场评委点评并公布本学期“阅读之星”评选结果与获奖名单。\n4. 20:45–21:00：颁发证书及实践学分认定登记。\n\n三、注意事项\n请报名观众全程保持会场安静，手机调至静音状态；活动无需签退，现场签到记录将于次日同步至系统。' },
       { id: 'm2', type: '就业创业', pts: 0.5, wage: 5, name: '就业指导午间沙龙', place: '二号楼 204', st: 'pre', open: 129600, signEndText: '11月8日 12:00 截止', group: '明天', act: '活动 11月8日 14:30–15:30', actShort: '11月8日 14:30–15:30', d: 8, s: 870, e: 930, inV: 'no', inT: '无需签到', outV: 'no', outT: '无需签退', scopeCode: 2, scope: '2026', cancel: false, desc: '围绕简历结构、春招投递节奏与面试常见问题进行小班交流。' },
       { id: 'u1', type: '宿舍文化', pts: null, wage: null, name: '年度社团风采展', place: '地点待定', st: 'unknown', open: 0, signEndText: '报名截止待公布', group: '待公布', act: '举办时间待公布', actShort: '举办时间待公布', inV: 'null', inT: '', outV: 'null', outT: '', audience: '全校学生', desc: '全校 40 余个学生社团集中展示纳新成果与游园集章活动，具体场地和时间待通知。' },
@@ -1457,6 +1459,7 @@ class Component extends DCLogic {
     if (scene === 'phonets') { s.settings = true; s.phTs = 'nologin'; }
     if (scene === 'phonewait') { s.settings = true; s.ph = 'on'; s.phLeft = 272; }
     if (scene === 'phonelinked') { s.settings = true; s.ph = 'on'; s.phPaired = true; s.phCode = 1; }
+    if (scene === 'runadd') { s.selected = ['t1', 't2']; s = this.startState(s); s = this.advance(s); s = this.advance(s); s = this.appendState(s, 'w1'); }
     if (scene === 'running') { s.selected = pick; s = this.startState(s); s = this.advance(s); s = this.advance(s); }
     if (scene === 'waiting' || scene === 'editing') { s.selected = ['t1', 't2']; s = this.startState(s); s = this.advance(s); s = this.advance(s); }
     if (scene === 'editing') s = this.modifyS(s);
@@ -1585,6 +1588,16 @@ class Component extends DCLogic {
     });
     var a = tasks.filter(function (t) { return t.mode === 'instant'; }).length, b = tasks.length - a;
     return Object.assign({}, s, { phase: 'running', now: now, tasks: tasks, notice: '', stopped: false, editing: null, planOpen: true, editPolicy: false, lines: s.lines.concat(self.hms(now) + '  计划已开始：' + a + ' 场立即报名，' + b + ' 场预报名等开放') });
+  }
+
+  // 计划在跑时把一场追加进去（决策 019 修订：运行中能追加）：照开始时的同一套字段造场次，
+  // 立即报名的以追加时刻为准备时刻；预报名照常在开放前 100 秒准备
+  appendState(s, id) {
+    var i = this.find(id), now = s.now;
+    if (!i || s.phase !== 'running') return s;
+    var instant = this.stOf(i, s) === 'open';
+    var t = { id: i.id, name: i.name, open: i.open, mode: instant ? 'instant' : 'pre', status: 'waiting', attempts: 0, last: '', reason: '', outcome: 'success', started: instant ? now : null, prep: instant ? now + 1 : null, via: 'direct', viaWhy: '', deadline: instant ? now + this.win(s) : null, subAt: null };
+    return Object.assign({}, s, { tasks: s.tasks.concat([t]), lines: s.lines.concat(this.hms(now) + '  加进计划「' + i.name + '」：' + (instant ? '已开放，马上提交' : '预报名，等开放')) });
   }
 
   advance(s) {
@@ -2629,6 +2642,7 @@ class Component extends DCLogic {
     this.setState({ cxAsk: '', cxBusy: id, cxRes: null });
     setTimeout(() => this.setState({ cxBusy: '', cxRes: { id: id, kind: 'cancelled' }, lines: this.log(this.state, '取消报名：「' + it.name + '」已取消，学校记录已核对') }), 1600);
   }
+  appendTask(id) { this.setState(this.appendState(this.state, id)); }
   toggle(id, on) {
     var s = this.state, self = this, it = this.find(id);
     if (!on) { this.setState({ selected: s.selected.filter(function (x) { return x !== id; }), notice: '' }); return; }
@@ -2738,6 +2752,11 @@ class Component extends DCLogic {
       var hitSel = !selected && (st === 'open' || st === 'pre') ? sel.filter(function (o) { return self.overlap(o, i); })[0] : null;
       var off = busy || !s.terms || st === 'signed' || st === 'closed' || st === 'unknown' || !!hitSigned;
       var warn = hitSel ? '与已选的「' + hitSel.name + '」时间重叠' : '';
+      // 计划在跑：还没进计划、能报、不与已报名或计划里没结束的场次重叠的，给「加进计划」
+      var liveIn = busy && s.phase === 'running' && !task && (st === 'open' || st === 'pre') && !hitSigned && s.terms;
+      var hitPlan = liveIn ? s.tasks.filter(function (t) { return !self.isEnd(t.status) && self.overlap(self.find(t.id), i); })[0] : null;
+      var canAdd = liveIn && !hitPlan;
+      if (hitPlan) warn = '与计划里的「' + hitPlan.name + '」时间重叠';
       var flags = [];
       if (st === 'open') flags.push({ text: '立即报名', cls: 'warn' });
       if (st === 'pre') flags.push({ text: '预报名', cls: '' });
@@ -2775,7 +2794,7 @@ class Component extends DCLogic {
       var shortMD = function (t) { return String(t || '').replace(/(\d+)月(\d+)日/g, function (_, m, d) { return self.p2(Number(m)) + '-' + self.p2(Number(d)); }); };
       var signEndText = (st === 'open' || st === 'pre') ? shortMD(i.signEndText || '报名截止未知') : (st === 'unknown' ? '报名截止待公布' : '');
       var hasSync = s.signedLocal.indexOf(i.id) >= 0 || !!(task && task.status === 'success');
-      var hasWarn = !!(warn && !busy);
+      var hasWarn = !!(warn && (!busy || hitPlan));
       var missed = (s.sleepMissed || []).indexOf(i.id) >= 0;
       var missText = missed ? '电脑在 ' + self.hhmmss(i.open % 86400).slice(0, 5) + ' 开放时睡着了，没有提交 · ' + (st === 'closed' ? '已截止' : '还能报') : '';
       var hasAfter = askHere || !!rs;
@@ -2788,7 +2807,8 @@ class Component extends DCLogic {
         hasUntil: canCancel, until: canCancel ? '可取消至 ' + shortMD(self.fmtAbs(i.signEnd)) : '',
         hasCancel: canCancel, cancelOff: cxOff, cancelTitle: cxWhy, cancelLabel: cxHere ? '正在取消…' : '取消报名', cancelAsk: function () { self.setState({ cxAsk: i.id, cxRes: null }); },
         hasAfter: hasAfter, hasAsk: askHere, askNo: function () { self.setState({ cxAsk: '' }); }, askYes: function () { self.cxYes(i.id); },
-        hasRes: !!rs, res: resText, resCls: resCls
+        hasRes: !!rs, res: resText, resCls: resCls,
+        hasAdd: canAdd, addClick: function (e) { if (e) e.stopPropagation(); self.appendTask(i.id); }
       };
       var cxCls = (clash ? 'clash ' : '') + (s.tip === i.id ? 'tipon ' : '') + (s.flash === i.id ? 'flash ' : '');
       return Object.assign({
@@ -2798,7 +2818,7 @@ class Component extends DCLogic {
         inCell: inCell, inCls: inCls, outCell: outCell, outCls: outCls,
         l3Grid: two, l3Two: !two,
         flags: flags, selected: selected, disabled: off,
-        cls: cxCls + (selected ? 'sel ' : '') + (task && !self.isEnd(task.status) ? 'armed ' : '') + (off && !selected ? 'off ' : '') + (dim ? 'dim' : ''),
+        cls: cxCls + (selected ? 'sel ' : '') + (task && !self.isEnd(task.status) ? 'armed ' : '') + (off && !selected && !canAdd ? 'off ' : '') + (dim ? 'dim' : ''),
         hasTag: !!tag, tag: tag, tagCls: tagCls,
         hasLeft: !!leftText && !clash, left: leftText, leftCls: st === 'pre' && (gap < 600 || (futureEligible[0] && i.open === futureEligible[0].open)) ? 'soon' : '',
         hasSmall: !!small && !clash, small: small,
@@ -2835,6 +2855,8 @@ class Component extends DCLogic {
               key: nKey,
               time: isKnown ? self.hhmmss(i.open % 86400).slice(0, 5) : '待公布',
               timeCls: isKnown ? '' : 'txt',
+              // 学校常把开放时刻定在 59 秒这种点：有秒就在时分后面接小号「:秒」（照代码 state-timeline）
+              hasSec: isKnown && i.open % 60 !== 0, sec: isKnown && i.open % 60 ? ':' + self.p2(i.open % 60) : '',
               hasDay: isKnown && (i.group === '明天' || i.group === '后天') && st === 'pre',
               day: i.group,
               dotCls: st === 'unknown' ? 'unknown' : (st === 'open' ? 'open' : 'wait'),
