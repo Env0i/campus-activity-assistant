@@ -1,6 +1,6 @@
 # 019 · 按规则自动加入报名计划（开放前可撤销）
 
-- **状态**：confirmed（待实现；r7 条款逐字措辞用户 2026-11-29 已定稿，写在第二批实现计划里）
+- **状态**：confirmed（已实现，待用户真窗口验收；r7 措辞已定稿）
 - **日期**：2026-11-28
 - **上游**：[决策 004](004-multi-activity-and-conflict.md)（多活动计划与时段冲突）、[决策 012](012-independent-beijing-clock.md)（业务时间）、[决策 013](013-distribution-and-privacy.md)（条款同意）、[决策 014](014-workbench-ui.md)（计划栏与修改计划）、[决策 016](016-conflict-visibility-and-cancel.md)（冲突与取消）、[决策 018](018-owner-chat-self-service.md) F 项（本机飞书提醒）
 - **来源**：提案 [auto-join-rules.md](../proposals/auto-join-rules.md)（用户 2026-11-28 在三档里选第 2 档并定稿）；原型 `design/prototype/workbench-2026-11/AutoJoin.dc.html`
