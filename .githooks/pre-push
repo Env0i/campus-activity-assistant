@@ -1,0 +1,93 @@
+#!/bin/sh
+# pre-push：拦手动推版本 tag、删除与强推 main，推 main 前先跑发版审计与机器人测试。
+#
+# 为什么：版本 tag 只能由 tools/release/release.py --publish 推出（它推 tag 时把
+# CAMPUS_RELEASE_PUBLISH=1 传进来），手推 tag 会绕过发版守卫；强推 main 会改写共享
+# 工作区的历史；发版审计与机器人测试在 CI 之外再挡一次，省一次「推上去才发现红」。
+#
+# 启用：git config core.hooksPath .githooks
+# 停用：git config --unset core.hooksPath
+# 单次跳过：git push --no-verify
+#
+# 钩子可以被 --no-verify 跳过，CI 才是最后一道关。
+
+set -u
+
+zero="0000000000000000000000000000000000000000"
+push_main=0
+
+reject() {
+    echo ""
+    echo "$1"
+    echo ""
+    exit 1
+}
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+    [ -n "${remote_ref:-}" ] || continue
+
+    case "$remote_ref" in
+        refs/tags/v*)
+            if [ "${CAMPUS_RELEASE_PUBLISH:-}" != "1" ]; then
+                reject "拒绝手动推送版本 tag：$remote_ref
+版本 tag 只能由 tools/release/release.py --publish 推出，手推会绕过发版守卫。"
+            fi
+            ;;
+        refs/heads/main)
+            if [ "$local_sha" = "$zero" ]; then
+                reject "拒绝删除远端 main。"
+            fi
+            push_main=1
+            if [ "$remote_sha" != "$zero" ] \
+                && ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+                reject "拒绝强推 main：本地提交没有把远端 $remote_sha 作为祖先。
+共享工作区不能用 --force 覆盖别人的提交。"
+            fi
+            ;;
+    esac
+done
+
+if [ "$push_main" = "1" ]; then
+    pick_python() {
+        for cand in "py -3.12" "python3" "python"; do
+            # 按空格拆成命令与参数（py -3.12 是两个词）
+            set -- $cand
+            if command -v "$1" >/dev/null 2>&1; then
+                if "$@" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)' >/dev/null 2>&1; then
+                    printf '%s\n' "$cand"
+                    return 0
+                fi
+            fi
+        done
+        return 1
+    }
+
+    py=$(pick_python) || reject "拒绝推送 main：找不到可用的 Python（试过 py -3.12、python3、python），没法跑发版审计。"
+
+    if [ -d tools/release/tests ]; then
+        echo "[pre-push] 发版审计：$py -m pytest tools/release/tests -q"
+        # shellcheck disable=SC2086
+        if ! $py -m pytest tools/release/tests -q; then
+            reject "拒绝推送 main：发版审计没通过（python -m pytest tools/release/tests -q）。"
+        fi
+    else
+        echo "[pre-push] 没有 tools/release/tests，跳过发版审计"
+    fi
+
+    for f in server/bot/test_bot_runtime.js server/bot/test_handled_messages.js; do
+        if [ ! -f "$f" ]; then
+            echo "[pre-push] 没有 $f，跳过"
+            continue
+        fi
+        if ! command -v node >/dev/null 2>&1; then
+            echo "[pre-push] 没装 node，跳过 $f"
+            continue
+        fi
+        echo "[pre-push] node $f"
+        if ! node "$f" >/dev/null; then
+            reject "拒绝推送 main：node $f 没通过。"
+        fi
+    done
+fi
+
+exit 0

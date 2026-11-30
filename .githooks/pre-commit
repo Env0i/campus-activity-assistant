@@ -1,29 +1,197 @@
 #!/bin/sh
-# pre-commit：提交前跑全部三道守卫。
+# pre-commit：提交前拦敏感内容，再跑静态检查与结构守卫。
 #
-# 为什么放在这里而不放在 PostToolUse：test_code_shape 要扫全仓 1600+ 文件，
-# 单跑 7 秒，每次编辑都跑会把会话拖垮。放在提交前，慢这一次可以接受，
-# 而且"文件不超 500 行、名单只增不减"本来就是提交那一刻才需要成立的。
+# 为什么放在提交前：漏一次就进历史了。数据目录、配置、会话文件、本机绝对路径，
+# 或者 SCHOOL_ORIGIN 的真实主机名一旦提交，回滚也只是多一条记录。
 #
-# 只改文档或 .claude/ 时跳过，省 8 秒。
+# 顺序：
+#   1. 敏感路径：暂存了 local/data/、server/data/、两个 config.json、.env、
+#      会话 / cookie / storage state / token 类文件，一律拒绝。
+#   2. 敏感内容：新增行里出现本机绝对路径（盘符加冒号后跟 Users 或 Env 目录）、
+#      字面量 <tmp>，或当前 SCHOOL_ORIGIN 的主机名，一律拒绝。只报文件与类别，
+#      不回显命中的整行——回显等于把要拦的内容又写进一次日志。
+#      .githooks/、.claude/、AGENTS.md、CLAUDE.md 不做内容扫描：这些规则文本本身
+#      要把上面的模式写成反例。
+#   3. 静态检查：暂存的 .py 跑 ruff check（只查不改），.js / .mjs 逐个 node --check。
+#      工具不存在时提示并跳过，不拦提交。
+#   4. 三道结构守卫（test_layer_boundaries / test_ui_layers / test_code_shape）：
+#      只改了文档或 .claude/ 时跳过，省 9 秒。
+#
+# 启用：git config core.hooksPath .githooks
+# 停用：git config --unset core.hooksPath
 # 单次跳过：git commit --no-verify
+#
+# 钩子可以被 --no-verify 跳过，CI 才是最后一道关。
 
-PY="/d/Env/Python/3.12/python.exe"
-[ -x "$PY" ] || PY="python"
+set -u
 
 changed=$(git diff --cached --name-only --diff-filter=ACMR)
 if [ -z "$changed" ]; then
     exit 0
 fi
 
+notes=""
+add_note() {
+    if [ -z "$notes" ]; then
+        notes="$1：$2"
+    else
+        notes="$notes
+$1：$2"
+    fi
+}
+
+# 1. 敏感路径
+bad_paths=$(printf '%s\n' "$changed" \
+    | grep -Ei '(^|/)(local|server)/data/|(^|/)(local|server)/config\.json$|(^|/)\.env$|\.session|cookie|storage_state|token' \
+    || true)
+if [ -n "$bad_paths" ]; then
+    while IFS= read -r f; do
+        add_note "敏感路径" "$f"
+    done <<NOTES
+$bad_paths
+NOTES
+fi
+
+# 2. 敏感内容（只扫非规则文本文件的新增行）
+scan_files=$(printf '%s\n' "$changed" \
+    | grep -Ev '^\.githooks/|^\.claude/|^AGENTS\.md$|^CLAUDE\.md$' || true)
+origin_host=""
+if [ -n "${SCHOOL_ORIGIN:-}" ]; then
+    origin_host=$(printf '%s' "$SCHOOL_ORIGIN" \
+        | sed -E 's#^[A-Za-z][A-Za-z0-9+.-]*://##; s#/.*$##; s#^[^@]*@##; s#:[0-9]+$##')
+fi
+if [ -n "$scan_files" ]; then
+    # 逐个文件取新增行：xargs 传参在 MSYS 下会把参数弄成字面量，所以用循环
+    diff_text=""
+    while IFS= read -r f; do
+        [ -n "$f" ] || continue
+        part=$(git diff --cached -U0 --diff-filter=ACMR -- "$f")
+        diff_text="$diff_text
+$part"
+    done <<NOTES
+$scan_files
+NOTES
+    if [ -n "$diff_text" ]; then
+        # 类别用 ASCII 代号再从 shell 映射成中文：awk 在这台机器上输出中文会串码
+        content_hits=$(printf '%s\n' "$diff_text" | awk -v host="$origin_host" '
+function path_hit(l,    i, m, p, c) {
+    for (i = 1; i <= 2; i++) {
+        m = (i == 1) ? ":/users/" : ":/env/"
+        p = index(l, m)
+        if (p > 1) {
+            c = substr(l, p - 1, 1)
+            if (c ~ /^[a-z]$/) return 1
+        }
+    }
+    return 0
+}
+/^\+\+\+ / { file = substr($0, 5); sub(/^b\//, "", file); next }
+/^\+/ {
+    line = substr($0, 2)
+    lower = tolower(line)
+    gsub(/\\/, "/", lower)
+    if (path_hit(lower)) { print "path\t" file; next }
+    if (index(line, "<tmp>") > 0) { print "tmp\t" file; next }
+    if (host != "" && index(line, host) > 0) { print "host\t" file }
+}')
+        if [ -n "$content_hits" ]; then
+            while IFS="$(printf '\t')" read -r kind file; do
+                case "$kind" in
+                    path) add_note "本机绝对路径" "$file" ;;
+                    tmp) add_note "<tmp> 占位符" "$file" ;;
+                    host) add_note "SCHOOL_ORIGIN 主机名" "$file" ;;
+                    *) add_note "$kind" "$file" ;;
+                esac
+            done <<NOTES
+$(printf '%s\n' "$content_hits" | sort -u)
+NOTES
+        fi
+    fi
+fi
+
+if [ -n "$notes" ]; then
+    echo ""
+    echo "提交被拒绝：暂存的改动里有不该入库的内容。"
+    printf '%s\n' "$notes" | sort -u | sed 's/^/  - /'
+    echo ""
+    echo "按 AGENTS.md「安全与敏感信息」与「文档与记录规范」改掉再提交。"
+    echo "确实要单次跳过用 git commit --no-verify，并在报告里说明原因。"
+    echo ""
+    exit 1
+fi
+
+# 3. 静态检查：只查不改
+py_files=$(printf '%s\n' "$changed" | grep -E '\.py$' || true)
+if [ -n "$py_files" ]; then
+    if command -v ruff >/dev/null 2>&1; then
+        echo "[pre-commit] ruff check 暂存的 .py（只查不改）"
+        ruff_failed=0
+        while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            ruff check --no-fix --quiet "$f" || ruff_failed=1
+        done <<NOTES
+$py_files
+NOTES
+        if [ "$ruff_failed" -ne 0 ]; then
+            echo ""
+            echo "提交被拒绝：ruff check 没通过。"
+            echo "按 AGENTS.md「代码结构规则」，ruff 只查不改，不要用它自动修复存量。"
+            echo ""
+            exit 1
+        fi
+    else
+        echo "[pre-commit] 没装 ruff，跳过静态检查（python -m pip install -r requirements-dev.txt）"
+    fi
+fi
+
+js_files=$(printf '%s\n' "$changed" | grep -E '\.(js|mjs)$' || true)
+if [ -n "$js_files" ]; then
+    if command -v node >/dev/null 2>&1; then
+        bad_js=$(printf '%s\n' "$js_files" | while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            node --check "$f" >/dev/null 2>&1 || printf '%s\n' "$f"
+        done)
+        if [ -n "$bad_js" ]; then
+            echo ""
+            echo "提交被拒绝：这些 .js / .mjs 没通过 node --check："
+            printf '%s\n' "$bad_js" | sed 's/^/  - /'
+            echo ""
+            exit 1
+        fi
+    else
+        echo "[pre-commit] 没装 node，跳过前端语法检查"
+    fi
+fi
+
+# 4. 结构守卫
 code=$(printf '%s\n' "$changed" | grep -E '\.(py|js|mjs)$' || true)
 if [ -z "$code" ]; then
-    echo "[pre-commit] 本次只有文档/配置改动，跳过守卫"
+    echo "[pre-commit] 本次只有文档/配置改动，跳过结构守卫"
     exit 0
 fi
 
-echo "[pre-commit] 跑三道守卫（约 9 秒）"
-"$PY" -m pytest \
+pick_python() {
+    for cand in "py -3.12" "python3" "python"; do
+        # 按空格拆成命令与参数（py -3.12 是两个词）
+        set -- $cand
+        if command -v "$1" >/dev/null 2>&1; then
+            if "$@" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)' >/dev/null 2>&1; then
+                printf '%s\n' "$cand"
+                return 0
+            fi
+        fi
+    done
+    return 1
+}
+
+py=$(pick_python) || {
+    echo "[pre-commit] 找不到可用的 Python（试过 py -3.12、python3、python），跳过结构守卫"
+    exit 0
+}
+
+echo "[pre-commit] 跑三道结构守卫（约 9 秒）"
+# shellcheck disable=SC2086
+$py -m pytest \
     local/tests/architecture/test_layer_boundaries.py \
     local/tests/architecture/test_ui_layers.py \
     local/tests/architecture/test_code_shape.py \

@@ -1055,7 +1055,7 @@ def ensure_tag(tag: str, expect_commit: str) -> None:
     if not local_pointed:
         # 显式把新 tag 绑定到已核验提交——不靠「执行当时的 HEAD」默认值
         run(["git", "tag", "-a", tag, expect_commit, "-m", "%s %s" % (PRODUCT_NAME, tag)])
-    run(["git", "push", "--quiet", "origin", tag])
+    run(["git", "push", "--quiet", "origin", tag], env=dict(os.environ, CAMPUS_RELEASE_PUBLISH="1"))
     pushed = remote_tag_commit(tag)
     if pushed != expect_commit:
         raise SystemExit("[publish] push 后远端 tag %s 指向 %s ≠ %s：落地核验失败，"

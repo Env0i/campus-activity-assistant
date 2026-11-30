@@ -1,11 +1,13 @@
 #!/bin/sh
 # commit-msg：按 AGENTS.md「提交规范」做机械检查。
 #
-# 检查四项：
+# 检查五项：
 #   1. 首行格式 type(scope): 结果，type 在允许集合内
 #   2. 首行冒号后不超过 25 字
 #   3. 正文（不含首行、尾注、空行、# 注释）不超过 200 字
 #   4. Agent: 的下一行必须是 Co-Authored-By:（中间有空行会让 Agent 掉出 trailer 区）
+#   5. 提交信息里不出现计划编号、本机绝对路径、AppData、/tmp/ 与 <tmp>
+#      ——这四种都是本机一时之物，写进历史既泄位置也读不懂。注释行（# 开头）不查。
 #
 # 启用（仓库级，不写 .git/hooks，不动共享配置里的其他钩子）：
 #   git config core.hooksPath .githooks
@@ -44,6 +46,33 @@ if [ "$blen" -gt 200 ]; then
     fail "正文 ${blen} 字，超过 200 字上限。
 AGENTS.md 的判断标准是「写不短，多半是一次提交做了几件事，应该拆开提交」。
 确实拆不开就 git commit --no-verify，并在报告里说明原因。"
+fi
+
+scan=$(sed -e '/^#/d' "$msg_file")
+
+if printf '%s\n' "$scan" | grep -qE '[0-9]{8}-[a-z]'; then
+    fail "提交信息里有计划编号（8 位日期加连字符加小写字母开头，如 20261130-xxx）。
+按 AGENTS.md「提交规范」，提交信息只写结果，不写计划内部编号。"
+fi
+
+if printf '%s\n' "$scan" | grep -qE '[A-Za-z]:[\\/](Users|Env)[\\/]'; then
+    fail "提交信息里有本机绝对路径（盘符加冒号后跟 Users 或 Env 目录）。
+按 AGENTS.md「文档与记录规范」，改用 ~、%LOCALAPPDATA% 或占位符。"
+fi
+
+if printf '%s\n' "$scan" | grep -q 'AppData'; then
+    fail "提交信息里有 AppData。
+按 AGENTS.md「文档与记录规范」，改用 %LOCALAPPDATA% 等占位。"
+fi
+
+if printf '%s\n' "$scan" | grep -q '/tmp/'; then
+    fail "提交信息里有 /tmp/。
+按 AGENTS.md「文档与记录规范」，临时目录写 %TEMP% 或 tempfile.gettempdir()，不写死盘符。"
+fi
+
+if printf '%s\n' "$scan" | grep -q '<tmp>'; then
+    fail "提交信息里有 <tmp>。
+它是文档里的占位符，不是路径；写进提交信息等于给出一条会失效的死链。"
 fi
 
 exit 0
