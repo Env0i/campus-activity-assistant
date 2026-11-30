@@ -177,7 +177,7 @@ python tools/release/rehearse_upgrade.py --client-ref v<上一版本号> --base-
 
 ### 本机版：界面进程加一次性 worker 进程
 
-- **界面进程**：`local/app.py` 是组合根。
+- **界面进程**：`local/app.py` 是组合根（服务组装在 `local/composition/`）。
   - pywebview 起窗时传入 `js_api=Api`，前端经 `window.pywebview.api` 调 `Api` 的方法。
   - 后端经 `evaluate_js("window.onBackend.<kind>(...)")` 往前端推 log、state、done 事件。
 - **worker 进程**：要联网的事（check、list、grab、login）不在界面进程里做，每次都经 `worker_command()` 起一个新的 worker 进程。

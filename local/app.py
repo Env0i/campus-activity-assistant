@@ -106,6 +106,24 @@ from application.desktop import clock_service as _clock_service
 from application.desktop import update_service as _update_service
 from application.settings import feishu_settings as _feishu_settings
 
+# 服务组装搬进 local/composition/：工厂从这里按名字取常量、函数与导入别名，
+# 测试按 app.X 打的补丁因此在调用时照常生效。反过来不行——composition 不 import app。
+from composition import wiring_components as _wiring_components
+from composition import wiring_desktop as _wiring_desktop
+from composition import wiring_login as _wiring_login
+from composition import wiring_phone as _wiring_phone
+from composition import wiring_plan as _wiring_plan
+
+_APP = sys.modules[__name__]
+
+# D4：模块级辅助函数搬进 composition/app_support.py，这里留同名再导出，
+# app.X 照常可调用、可打补丁。
+from composition.app_support import (
+    _UnavailableClock, _component_error, _credential_id, _last_check_fields, _now_text,
+    _retry_options_payload, _seconds_until, demo_items, make_tray_icon,
+    version_sweep_target,
+)
+
 HERE = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 RESOURCE_ROOT = Path(getattr(sys, "_MEIPASS", HERE))
 # 和报名进程同一份配置：界面只读其中的 feishu_webhook 一个键
@@ -299,27 +317,6 @@ def auto_update_outdated_components(**kwargs) -> list:
         features=AUTO_UPDATE_FEATURES, title=_component_title, **kwargs)
 
 
-def _retry_options_payload() -> dict:
-    """三种重试模式的权威选项与默认值：桌面/手机共用这一份口径。
-
-    缺截止的 0 模式回退秒数也在这里声明，不各维护第二套清单。
-    """
-    return {
-        "default": int(_retry_rules.DEFAULT_RETRY_SECONDS),
-        "fallback_seconds": int(_retry_rules.DEFAULT_RETRY_SECONDS),
-        "adaptive_cap_seconds": int(_retry_rules.ADAPTIVE_SECONDS),
-        "choices": [
-            {"value": 120, "label": "2 分钟"},
-            {"value": 600, "label": "10 分钟"},
-            {"value": 1800, "label": "30 分钟"},
-            {"value": 3600, "label": "1 小时"},
-            {"value": int(_retry_rules.ADAPTIVE_RETRY),
-             "label": "自动延长（最多 25 分钟）"},
-            {"value": 0, "label": "直到报名截止"},
-        ],
-    }
-
-
 CREATE_NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 
 # 组件诊断：结构化错误码 → 人话主文案。技术细节只进运行记录（日志），
@@ -352,25 +349,12 @@ def worker_problem() -> str:
     return ""
 
 
-def _component_error(exc: Exception) -> str:
-    """把**进程创建**抛出的异常归类为结构化组件错误码（check/list/login 收尾共用）。
-
-    实现已下沉 domain.login.login_rules（纯分类）；此处保留旧名字兼容包装。
-    """
-    return _login_rules.component_error(exc)
-
-
 # 关闭屏障语义类型在 domain.common.errors；旧名字保留为再导出（同 class 对象）。
 # 调用方必须把它与组件异常分开处理——关闭拒绝不得归类为 worker_* 组件码，
 # 也不得冒充报名失败向上抛。
 
 # --demo：用假数据起界面，方便调样式、截图，不需要登录
 DEMO = False
-
-
-def demo_items() -> list[dict]:
-    """演示样例集：纯数据模型在 domain.common.demo_data，时间与格式化在此注入。"""
-    return _demo_data.demo_items(time.time(), school_time_text)
 
 
 # main 建立 BusinessClock 后登记快照路径与 owner（_env 给 worker 用）
@@ -420,19 +404,6 @@ def update_launcher_command(mode: str, *, staging: str = "", version_root: Path 
         command += ["--staging", str(staging), "--target-version", str(target_version),
                     "--parent-pid", str(parent_pid if parent_pid is not None else os.getpid())]
     return command
-
-
-def version_sweep_target(*, frozen, here, version):
-    """冻结且正从 versions/<当前版本>/ 运行时返回 (版本根, current.json, 运行目录)，否则 None。
-
-    独立 EXE、源码态没有版本目录，什么都不清理：不能把别人的 versions 当成自己的。
-    """
-    if not frozen:
-        return None
-    base = Path(here)
-    if base.name != str(version) or base.parent.name != "versions":
-        return None
-    return base.parent, base.parent.parent / "current.json", base
 
 
 def sweep_versions_in_background(*, frozen=None, here=None, version=None,
@@ -548,38 +519,6 @@ def _phone_qr_data(address: str) -> str:
 # ---- 独立北京时间（决策 012）-----------------------------------------------
 # 生产 main 恒注入 BusinessClock；未注入时这里是显式不可用，绝不回退本机墙钟。
 # 测试需要可读时钟时必须显式注入 Fake（见 local/tests/fixtures/business_clock.py）。
-class _UnavailableClock:
-    """未配置时钟：所有业务读数显式失败，不提供任何墙钟替身。"""
-
-    owner_id = ""
-    generation = 0
-
-    def now(self) -> float:
-        raise ClockUnavailable("业务时钟未配置")
-
-    def bounds(self):
-        raise ClockUnavailable("业务时钟未配置")
-
-    def elapsed_s(self) -> float:
-        return time.monotonic()      # 仅用于本地监督，不当作业务时刻
-
-    def state(self) -> str:
-        return "unavailable"
-
-    @property
-    def reason(self) -> str:
-        return "业务时钟未配置"
-
-    def request_resync(self) -> None:
-        pass
-
-    def snapshot(self) -> dict:
-        raise ClockUnavailable("业务时钟未配置")
-
-
-def _credential_id(token: str) -> str:
-    """本机内部凭证摘要（纯规则在 domain.login.login_rules）：只用于把 v2 锚点和具体凭证绑定。"""
-    return _login_rules.credential_id(token)
 
 
 def save_session_timing_anchor(token: str, epoch: float, uncertainty_s: float = 0.0) -> None:
@@ -637,17 +576,6 @@ def defer_close_action(callback, delay: float = 0.25) -> None:
     timer = threading.Timer(max(0.0, float(delay)), _run)
     timer.daemon = True
     timer.start()
-
-
-def make_tray_icon(*, on_show, on_exit):
-    """托盘图标的唯一创建点（纯装配，供 application.desktop_window 注入）。
-
-    import 留在组合根：只有真要建托盘时才加载 pystray 依赖，启动路径不受影响；
-    application 层因此不必也不许直接 import infrastructure。
-    """
-    from infrastructure.desktop import tray_icon as _tray_icon
-
-    return _tray_icon.TrayIcon(on_show=on_show, on_exit=on_exit)
 
 
 def handle_window_close(api, window, *, defer=None) -> bool:
@@ -722,45 +650,12 @@ def login_state(clock=None) -> dict:
     return _login_rules.build_session_state(token, saved_text, None, now, timing=timing)
 
 
-def _last_check_fields(last: dict) -> dict:
-    """上次登录校验的时刻与结论（北京时间文本 + valid/expired/unknown）。
-
-    S3：界面显示「上次校验」而不是按写死的寿命倒推剩余小时数。
-    只有学校明确给出「有效」或「过期」才原样上报；none / checking / demo /
-    认不出的结论一律归 unknown，避免把未确认当成失效或有效。
-    """
-    result = str((last or {}).get("result") or "unknown")
-    state = result if result in ("valid", "expired") else "unknown"
-    checked_at = (last or {}).get("checked_at")
-    text = None
-    if isinstance(checked_at, (int, float)) and checked_at > 0:
-        try:
-            text = school_time_text(float(checked_at))
-        except Exception:
-            text = None
-    return {"last_check_at": text, "last_check_state": state}
-
-
 # 时间文本换算已下沉 domain.common.time_text；旧名字保留为兼容包装（学校时间换算
 # 在此注入 infrastructure.clock.time_contract.school_epoch，domain/application 不直连混合模块；
 # 墙钟读取也留在此界面层，domain 只做纯格式化）。
 _parse_local_time = _time_text.parse_local_time
 _latest_moment = _time_text.latest_moment
 
-
-def _now_text() -> str:
-    """本地墙钟文本（兼容名；实现在 domain.common.time_text.format_local_text，取时在此）。"""
-    return _time_text.format_local_text(datetime.now())
-
-
-def _seconds_until(ts: str | None, now: "float | None") -> "int | None":
-    """学校时间文本距现在多少秒（实现在 domain.common.time_text，换算函数在此注入）。"""
-    return _time_text.seconds_until(ts, now, school_epoch)
-
-
-def _task_deadline(spec) -> "float | None":
-    """父层视角的本场绝对截止（实现在 domain.common.time_text，换算函数在此注入）。"""
-    return _time_text.task_deadline(spec, school_epoch)
 
 # 生命周期纯记账已下沉 domain.desktop.lifecycle_rules；旧名字保留为再导出。
 compute_lifecycle = _lifecycle_rules.compute_lifecycle
@@ -868,22 +763,7 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
                    "after_list": lambda items: self._auto_join.on_list(items)})
 
     def _make_signup_cancellation(self):
-        return _signup_cancellation.SignupCancellation(
-            lock=self._lock, coordination=self._coord, activity_list=self._activity_list,
-            busy_text=self.CANCEL_BUSY_TEXT,
-            ports={"terms_gate": lambda: self._terms_gate(),
-                   "run": lambda aid: self._cancel_signup_run(aid),
-                   "after": lambda aid: self._after_cancelled(aid),
-                   "emit": lambda kind, payload: self._emit(kind, payload),
-                   "demo": lambda: DEMO, "worker_problem": lambda: worker_problem(),
-                   "diagnose_problem": lambda problem: self._emit(
-                       "log", "[X] 组件诊断 %s：组件路径 %s" % (problem, GRAB)),
-                   "diagnose_error": lambda exc: self._emit(
-                       "log", "[X] 组件诊断 %s：%s" % (_component_error(exc), type(exc).__name__)),
-                   "worker": lambda aid: self._run(
-                       worker_command("cancel", "--id", aid, "--json"),
-                       timeout=self.CANCEL_WORKER_TIMEOUT_S),
-                   "closing_error": _ClosingError})
+        return _wiring_plan.build_signup_cancellation(self, _APP)
 
     def _make_plan_manager(self):
         return _plan_service.PlanAdmission(
@@ -908,46 +788,13 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
                    "notify_done": lambda snapshot: self._notify_plan_done(snapshot)})
 
     def _make_worker_service(self):
-        return _worker_service.WorkerService(
-            lock=self._lock, coordination=self._coord, login=self._login_recovery,
-            ports={"spawn": lambda args, **kwargs: spawn_owned(args, cwd=str(HERE), env=_env(), **kwargs),
-                   "kill_tree": lambda proc: _kill_tree(proc),
-                   "worker_problem": lambda: worker_problem(),
-                   "problem_text": lambda problem: WORKER_PROBLEM_TEXT[problem],
-                   "busy": lambda: self._is_busy_locked(),
-                   "diagnose_problem": lambda problem: self._emit(
-                       "log", "[X] 组件诊断 %s：组件路径 %s" % (problem, GRAB)),
-                   "component_error": lambda exc: _component_error(exc),
-                   "spawn_failure": _SpawnFailure, "closing_error": _ClosingError,
-                   "relay_tree": lambda tree: _RelayTree(tree),
-                   "pump": lambda *args: self._pump(*args),
-                   "emit": lambda kind, payload: self._emit(kind, payload),
-                   "observe_relay": lambda line: self._relay.observe_line(line),
-                   "done_result": lambda *args: _login_service.done_result(*args),
-                   "anchor_login": lambda: self._anchor_login_success()})
+        return _wiring_plan.build_worker_service(self, _APP)
 
     def _make_desktop_lifecycle(self):
-        return _desktop_lifecycle.DesktopLifecycle(
-            lock=self._lock, coordination=self._coord, plan_manager=self._plan_manager,
-            ports={"stop_tray": lambda: self._stop_tray(),
-                   "components": lambda: (getattr(self, "_component_service", None),
-                                           getattr(self, "_ocr_component_service", None)),
-                   "stop_auto_relogin": lambda: (self._auto_relogin.stop(), self._auto_join.close()),
-                   "shutdown_relay": lambda: self._relay.shutdown(),
-                   "stop_tunnel": lambda: self._stop_cloudflare_checked(),
-                   "shutdown_phone": lambda: self._phone.shutdown(preserve_devices=True),
-                   "clear_phone_channel": lambda: setattr(self, "_phone_channel", ""),
-                   "kill_tree": lambda proc: _kill_tree(proc)})
+        return _wiring_desktop.build_desktop_lifecycle(self, _APP)
 
     def _make_clock_service(self, clock):
-        return _clock_service.ClockService(
-            clock=clock if clock is not None else _UnavailableClock(),
-            lock=self._lock, coordination=self._coord, plan_manager=self._plan_manager,
-            ports={"demo": lambda: DEMO, "ready": lambda: self._clock_ready(),
-                   "now": lambda: self._clock_now(), "snapshot": lambda: self.clock_snapshot(),
-                   "payload": lambda: self._clock_payload(),
-                   "list_wait": lambda: LIST_CLOCK_WAIT_S, "list_poll": lambda: LIST_CLOCK_POLL_S,
-                   "emit": lambda kind, payload: self._emit(kind, payload)})
+        return _wiring_desktop.build_clock_service(self, _APP, clock)
 
     def _make_desktop_window(self):
         return _desktop_window.DesktopWindow(
@@ -1080,45 +927,12 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
             })
 
     def _make_auto_join(self):
-        svc = _auto_join_service.AutoJoinService(ports={
-            "load_prefs": lambda: load_prefs(), "update_prefs": lambda p: update_prefs(p),
-            "load_record": lambda: _auto_join_store.load(AUTO_JOIN_FILE), "save_record": lambda r: _auto_join_store.save(AUTO_JOIN_FILE, r),
-            "demo": lambda: DEMO, "terms_ok": lambda: self._terms_gate() is None, "ocr_ready": lambda: self._relogin_ocr_ready(),
-            "credentials_saved": lambda: _credential_store.has_credentials(CREDENTIAL_FILE), "keep_awake": lambda: KEEP_AWAKE,
-            "clock_ready": lambda: self._clock_ready(), "clock_now": lambda: self._clock_now(), "feishu_webhook": lambda: _feishu_webhook(),
-            "validate": lambda *a, **kw: validate_plan(*a, **kw), "activities": lambda: self._activity_list.snapshot(),
-            "emit": lambda k, p: self._emit(k, p), "notify_if_hidden": lambda t, x: self._desktop_window.notify_if_hidden(t, x),
-            "post_json": lambda u, b: _feishu_webhook_post.post_json(u, b), "list_now": lambda: self.list_activities(""),
-            "plan_snapshot": lambda _p=None: self._plan.snapshot() if self._plan else None,
-            "append_plan": lambda items, source="rule": _plan_append.append_to_running_plan(self._plan_manager, items, source=source),
-            "start_plan": lambda items, h, rp, rid, source="rule": self.start_plan(items, h, rp, rid, source),
-            "runtime_facts": lambda: {"closing": self._closing, "listing": self._listing, "cancelling": self._cancelling,
-                "checking": self._checking, "login_pending": bool((self._relay.state() or {}).get("live")),
-                "login_result": str((self._last_check or {}).get("result") or ""),
-                "relogin_ready": bool(self._silent_relogin_ready()[0]), "relogin_paused": bool(self._auto_relogin_paused()),
-                "plan_snapshot": self._plan.snapshot() if self._plan else None}})
-        if not DEMO and isinstance((raw := (load_prefs() or {}).get("auto_join")), dict) and raw.get("enabled") is True:
-            svc.start()
-        return svc
+        return _wiring_plan.build_auto_join(self, _APP)
 
     def _stop_phone_for_component_locked(self):
         result = self._stop_phone_access()
         self._cloudflare_exit_notice = None
         return result
-
-    def _component_login_ports(self):
-        return {"has_credentials": lambda: _credential_store.has_credentials(CREDENTIAL_FILE),
-                "username": lambda: _credential_store.stored_username(CREDENTIAL_FILE),
-                "available": lambda: _credential_store_available(),
-                "ocr_ready": lambda prefs: _advanced_features.feature_ready(
-                    prefs, _advanced_features.RELOGIN_OCR, root=DATA_DIR),
-                "automatic": lambda: self._auto_relogin.snapshot(),
-                "staged": lambda: self._relay.has_staged(),
-                "staged_hint": lambda: self._relay.staged_hint(),
-                "last_origin": lambda: self._last_login_origin,
-                "is_bad": lambda: _credential_store.is_bad(CREDENTIAL_FILE),
-                "cancel_auto": lambda: self._relay.cancel(origin="auto"),
-                "clear_staged": lambda: self._relay.clear_staged()}
 
     def _make_component_actions(self):
         return _component_actions.ComponentActions(
@@ -1156,7 +970,7 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
                    "running": lambda: self._phone.is_running(),
                    "stop_locked": lambda: self._stop_phone_for_component_locked(),
                    "preferences": lambda prefs: _phone_access_prefs(prefs)},
-            login=self._component_login_ports(),
+            login=_wiring_components.component_login_ports(self, _APP),
             component={"install": lambda *args, **kwargs: _component_packages.install(*args, **kwargs),
                        "phone_service": lambda: self._component_service,
                        "ocr_service": lambda: self._ocr_component_service,
@@ -1173,6 +987,30 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
             demo=lambda: DEMO, auto_update=lambda **kwargs: auto_update_outdated_components(**kwargs),
             download=lambda key: self.download_advanced_feature(key),
             wait_idle=lambda key: self._wait_component_settled(key))
+
+    # ---------- __init__ 里直接构造的服务：同样各留一行转发 ----------
+    # 并发守卫只认「self._x = self._make_x()」这种写法，所以每个服务都补一个工厂。
+
+    def _make_update_service(self):
+        return _wiring_desktop.build_update_service(self, _APP)
+
+    def _make_phone_service(self):
+        return _wiring_phone.build_phone_service(self, _APP)
+
+    def _make_cloudflare_tunnel(self):
+        return _wiring_phone.build_cloudflare_tunnel(self, _APP)
+
+    def _make_phone_component_service(self):
+        return _wiring_components.build_phone_component_service(self, _APP)
+
+    def _make_ocr_component_service(self):
+        return _wiring_components.build_ocr_component_service(self, _APP)
+
+    def _make_relay_service(self):
+        return _wiring_login.build_relay_service(self, _APP)
+
+    def _make_auto_relogin(self):
+        return _wiring_login.build_auto_relogin(self, _APP)
 
     def _component_service_kwargs(self, feature, resolver, install, commit, on_installed):
         return {
@@ -1226,34 +1064,12 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
         self._last_check: dict = {}
         # 最近一次自动登录发起时刻（单调钟）：成功/失败落盘日志时算整轮耗时
         self._auto_relogin_started_at = None
-        # 更新检查独立于登录/报名，只由帮助按钮触发；页面重载复用内存中的在途请求。
-        # 状态与单飞槽位在 application.desktop.update_service.UpdateService：_updating 表示
-        # 「任一更新动作在途」（检查或下载），_update_installer 是检查阶段选好的安装器
-        # 资产（URL/大小/哈希），下载只信它、不收界面传来的地址；_update_installer_path
-        # 是校验通过后的本地产物。这里只留转发与端口注入；请求号格式只在服务里检查，Api 不再重复。
-        self._updates = _update_service.UpdateService(
-            emit=lambda kind, payload: self._emit(kind, payload),
-            is_closing=self._update_is_closing)
-        # 手机受限访问（默认关闭）：配对/会话只活在内存里，事件走有界缓冲。
-        # 这里不建 socket——只有显式 start_phone_access 才监听。
-        self._phone = _phone_service.PhoneAccessService(
-            actions=self._phone_actions(), now=self._clock_now, state_of=self._phone_raw_state,
-            device_store=_phone_session_store.PhoneSessionStore(DEVICE_FILE),
-            log=phone_log,
-            server_factory=lambda host, port, svc, public_host="", public_scheme="http": _phone_http.PhoneHttpServer(
-                host, port, svc, public_host=public_host, public_scheme=public_scheme,
-                log=phone_log))
+        self._updates = self._make_update_service()
+        self._phone = self._make_phone_service()
         self._phone_controller = self._make_phone_controller()
         self._phone_channel = ""
-        # 组件包下载：手机控制、验证码识别各一条事务。只有用户点「下载并安装」才动网络；
-        # 失败不影响已有组件
-        self._component_service = _advanced_component.AdvancedComponentService(
-            **self._component_service_kwargs(_advanced_features.PHONE_CONTROL, self._resolve_component_asset,
-                self._install_downloaded_component, self._commit_downloaded_component_group, self._component_installed))
-        self._ocr_component_service = _advanced_component.AdvancedComponentService(
-            **self._component_service_kwargs(_advanced_features.RELOGIN_OCR,
-                lambda v: self._resolve_component_asset(v, _advanced_features.RELOGIN_OCR),
-                self._install_downloaded_ocr, self._commit_downloaded_ocr_group, self._ocr_component_installed))
+        self._component_service = self._make_phone_component_service()
+        self._ocr_component_service = self._make_ocr_component_service()
         # 上一次登录真实成功后由谁完成（auto_ocr / phone_manual）：只用于说明文案
         self._last_login_origin = ""
         # 登录失效推飞书：本次运行里校验过有效，之后变成失效才推；同一次失效只推一次
@@ -1261,12 +1077,7 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
         self._expiry_pushed = False
         # 同一段失效只落一次 login_expired_detected：检查每 60 秒一轮，不重复刷日志
         self._login_expired_logged = False
-        self._cloudflare = _tunnel_manager.CloudflareTunnel(
-            _tunnel_manager.resolve_cloudflared(resource_root=RESOURCE_ROOT, here=HERE, root=DATA_DIR),
-            popen=_tunnel_manager.spawn_cloudflared,
-            # 每次真正拉起隧道前再核一遍组件：缓存路径可能已被替换或删除
-            verify=lambda path: _tunnel_manager.verify_managed_cloudflared(path, root=DATA_DIR),
-            usage=lambda path: _component_packages.cloudflared_usage(path, root=DATA_DIR))
+        self._cloudflare = self._make_cloudflare_tunnel()
         # 隧道异常退出只报一次 exited，之后 status() 读到的就是 stopped：
         # 退出提示必须自己存住，否则同一次状态组装里的第二次读取会把它降级成「可用」。
         # None 表示「没有未收起的退出提示」，用户手动 stop 或成功 start 后清空。
@@ -1274,26 +1085,9 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
         # Cloudflare 拉起隧道是一段有网络等待的同步过程：期间再点一次「开启」，
         # 必须明确回「正在启动」，而不是排队后又叠一条隧道。
         self._cloudflare_starting = False
-        # 手机重登中继：凭据只在进程内存，singleflight，成功才建时钟锚点
         self._relogin_entry = self._make_relogin_entry()
-        self._relay = _login_relay_service.LoginRelayService(
-            spawn=self._spawn_relay_worker, now=time.monotonic,
-            emit=self._emit, log=self._log_event,
-            on_success=self._anchor_login_success,
-            on_finish=self._relay_finished,
-            classify_captcha=self._classify_captcha, manual_after=_MANUAL_RELOGIN_AFTER)
-        # 调度器的端口写成 lambda：它读的是 Api 上那几个旧名字，替身改哪个名字都立刻生效
-        self._auto_relogin = AutoReloginMonitor(
-            now=time.monotonic, check=self.check,
-            start=lambda: self._begin_auto_relogin(),
-            eligible=lambda: self._auto_relogin_eligible(),
-            state=lambda: self._relay.state(),
-            paused=lambda: self._auto_relogin_paused(),
-            log=lambda *args, **kwargs: self._log_event(*args, **kwargs),
-            ready=lambda: self._silent_relogin_ready(),
-            on_change=lambda view: self._emit("login_auto", view))
-        if not DEMO:
-            self._auto_relogin.start()
+        self._relay = self._make_relay_service()
+        self._auto_relogin = self._make_auto_relogin()
         self._auto_join = self._make_auto_join()
 
     # ---------- 协调对象字段的兼容代理 ----------

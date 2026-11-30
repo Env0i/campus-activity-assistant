@@ -1,0 +1,42 @@
+"""高级组件链路：登录端口与两个组件服务的组装。
+
+依赖方向：app.py 可以导入本包，本包可以导入三层；反过来不行——domain /
+application / infrastructure 都不许导入 composition。每个 build_xxx(api, ns)
+只做原来写在 app.py 里那一处构造所做的事：self 换成 api，app.py 的模块级名字
+（常量、函数、类、导入进来的模块别名）一律经 ns 取，测试按 app.X 打的补丁
+因此照常在调用时生效，不因为搬家而失效。
+
+@author Author
+"""
+
+
+def component_login_ports(api, ns):
+    return {"has_credentials": lambda: ns._credential_store.has_credentials(ns.CREDENTIAL_FILE),
+            "username": lambda: ns._credential_store.stored_username(ns.CREDENTIAL_FILE),
+            "available": lambda: ns._credential_store_available(),
+            "ocr_ready": lambda prefs: ns._advanced_features.feature_ready(
+                prefs, ns._advanced_features.RELOGIN_OCR, root=ns.DATA_DIR),
+            "automatic": lambda: api._auto_relogin.snapshot(),
+            "staged": lambda: api._relay.has_staged(),
+            "staged_hint": lambda: api._relay.staged_hint(),
+            "last_origin": lambda: api._last_login_origin,
+            "is_bad": lambda: ns._credential_store.is_bad(ns.CREDENTIAL_FILE),
+            "cancel_auto": lambda: api._relay.cancel(origin="auto"),
+            "clear_staged": lambda: api._relay.clear_staged()}
+
+
+def build_phone_component_service(api, ns):
+    # 组件包下载：手机控制、验证码识别各一条事务。只有用户点「下载并安装」才动网络；
+    # 失败不影响已有组件
+    built = ns._advanced_component.AdvancedComponentService(
+        **api._component_service_kwargs(ns._advanced_features.PHONE_CONTROL, api._resolve_component_asset,
+            api._install_downloaded_component, api._commit_downloaded_component_group, api._component_installed))
+    return built
+
+
+def build_ocr_component_service(api, ns):
+    built = ns._advanced_component.AdvancedComponentService(
+        **api._component_service_kwargs(ns._advanced_features.RELOGIN_OCR,
+            lambda v: api._resolve_component_asset(v, ns._advanced_features.RELOGIN_OCR),
+            api._install_downloaded_ocr, api._commit_downloaded_ocr_group, api._ocr_component_installed))
+    return built

@@ -2,7 +2,7 @@
   "files": {
     "over800": {
       "local/app.py": {
-        "value": 2577,
+        "value": 2361,
         "reason": "步骤 2 拆 Api"
       },
       "server/bot/bot.js": {
@@ -18,7 +18,7 @@
         "reason": "不在本轮重构范围"
       },
       "tools/release/release.py": {
-        "value": 1320,
+        "value": 1284,
         "reason": "不在本轮重构范围"
       }
     },
@@ -30,22 +30,16 @@
         "value": 761
       },
       "local/build/build_installer.py": {
-        "value": 518
+        "value": 514
       },
       "local/infrastructure/login/login_relay.py": {
         "value": 717
-      },
-      "local/signup_plan.py": {
-        "value": 501
       },
       "local/ui/app.js": {
         "value": 512
       },
       "local/ui/controllers/refresh.js": {
-        "value": 596
-      },
-      "local/ui/views/terms.js": {
-        "value": 507
+        "value": 595
       },
       "local/infrastructure/update/update_check.py": {
         "value": 548
@@ -60,10 +54,6 @@
   },
   "functions": {
     "over100": {
-      "local/app.py::Api.__init__": {
-        "value": 139,
-        "reason": "步骤 2 拆 Api"
-      },
       "local/ui/controllers/terms.js::acceptTerms": {
         "value": 106,
         "reason": "存量，未排期"
@@ -76,16 +66,12 @@
         "value": 108,
         "reason": "存量，未排期"
       },
-      "local/ui/m/ui/ui-sync.js::ingest": {
-        "value": 101,
-        "reason": "步骤 1 手机页"
-      },
       "local/ui/m/ui/ui-shell.js::wire": {
         "value": 163,
         "reason": "步骤 1 手机页"
       },
       "local/ui/views/update.js::paintUpdate": {
-        "value": 146,
+        "value": 143,
         "reason": "步骤 2 更新"
       },
       "server/bot/bot.js::#anon12": {
@@ -109,7 +95,7 @@
         "reason": "不在本轮重构范围"
       },
       "tools/release/release.py::stage_local_assets": {
-        "value": 140,
+        "value": 134,
         "reason": "不在本轮重构范围"
       },
       "tools/release/release.py::verify_release_assets": {
@@ -122,6 +108,12 @@
       }
     },
     "over60": {
+      "local/app.py::Api.__init__": {
+        "value": 64
+      },
+      "local/ui/m/ui/ui-sync.js::ingest": {
+        "value": 100
+      },
       "local/ui/controllers/refresh.js::refresh": {
         "value": 67
       },
@@ -171,7 +163,7 @@
         "value": 63
       },
       "local/ui/controllers/tick.js::tick": {
-        "value": 88
+        "value": 87
       },
       "local/ui/features/phone-access/actions-panel.js::wire": {
         "value": 65
@@ -190,9 +182,6 @@
       },
       "local/ui/m/ui/ui-status.js::renderBoard": {
         "value": 65
-      },
-      "local/ui/views/clock-pop.js::renderClockPop": {
-        "value": 74
       },
       "local/ui/views/list.js::paintEmpty": {
         "value": 95

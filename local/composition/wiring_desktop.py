@@ -1,0 +1,47 @@
+"""桌面链路：生命周期、时钟服务与更新服务的组装。
+
+依赖方向：app.py 可以导入本包，本包可以导入三层；反过来不行——domain /
+application / infrastructure 都不许导入 composition。每个 build_xxx(api, ns)
+只做原来写在 app.py 里那一处构造所做的事：self 换成 api，app.py 的模块级名字
+（常量、函数、类、导入进来的模块别名）一律经 ns 取，测试按 app.X 打的补丁
+因此照常在调用时生效，不因为搬家而失效。
+
+@author Author
+"""
+
+
+def build_desktop_lifecycle(api, ns):
+    return ns._desktop_lifecycle.DesktopLifecycle(
+        lock=api._lock, coordination=api._coord, plan_manager=api._plan_manager,
+        ports={"stop_tray": lambda: api._stop_tray(),
+               "components": lambda: (getattr(api, "_component_service", None),
+                                       getattr(api, "_ocr_component_service", None)),
+               "stop_auto_relogin": lambda: (api._auto_relogin.stop(), api._auto_join.close()),
+               "shutdown_relay": lambda: api._relay.shutdown(),
+               "stop_tunnel": lambda: api._stop_cloudflare_checked(),
+               "shutdown_phone": lambda: api._phone.shutdown(preserve_devices=True),
+               "clear_phone_channel": lambda: setattr(api, "_phone_channel", ""),
+               "kill_tree": lambda proc: ns._kill_tree(proc)})
+
+
+def build_clock_service(api, ns, clock):
+    return ns._clock_service.ClockService(
+        clock=clock if clock is not None else ns._UnavailableClock(),
+        lock=api._lock, coordination=api._coord, plan_manager=api._plan_manager,
+        ports={"demo": lambda: ns.DEMO, "ready": lambda: api._clock_ready(),
+               "now": lambda: api._clock_now(), "snapshot": lambda: api.clock_snapshot(),
+               "payload": lambda: api._clock_payload(),
+               "list_wait": lambda: ns.LIST_CLOCK_WAIT_S, "list_poll": lambda: ns.LIST_CLOCK_POLL_S,
+               "emit": lambda kind, payload: api._emit(kind, payload)})
+
+
+def build_update_service(api, ns):
+    # 更新检查独立于登录/报名，只由帮助按钮触发；页面重载复用内存中的在途请求。
+    # 状态与单飞槽位在 application.desktop.update_service.UpdateService：_updating 表示
+    # 「任一更新动作在途」（检查或下载），_update_installer 是检查阶段选好的安装器
+    # 资产（URL/大小/哈希），下载只信它、不收界面传来的地址；_update_installer_path
+    # 是校验通过后的本地产物。这里只留转发与端口注入；请求号格式只在服务里检查，Api 不再重复。
+    built = ns._update_service.UpdateService(
+        emit=lambda kind, payload: api._emit(kind, payload),
+        is_closing=api._update_is_closing)
+    return built

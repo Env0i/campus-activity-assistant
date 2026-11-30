@@ -192,6 +192,10 @@ ui/（WebView 界面）→ app.py（Api 外观/组合根）→ application/（�
 | interface | `ui/controllers/**` | 用例编排与桥接（bridge/refresh/terms/prefs/tick） | app.js 事件绑定 | state + api()；terms controller 与 `ui/features/update/actions.js` 零 DOM（结构契约测试守护）；时钟手动校准与本机快照轮询位于 `ui/features/clock/actions.js`；计划栏与浏览器登录的编排已迁成模块，见 `ui/features/plan/actions*.js` 与 `ui/features/login/actions-browser.js`，入口 `main.js` 与过渡名单 `legacy-globals.js` 不限层；模块的层规则与检查见 `tools/code_shape/README.md` |
 | interface | `ui/views/**` | DOM 呈现（list/board/login/clock/clock-pop/log/selection/terms/help/update） | render/tick 与 controller 调用 | state 投影；terms/update 的 DOM 查询与呈现全部在此；原则上只依赖 state、不发桥接请求、不调控制器，存量例外同样记在 `tools/code_shape/ui_layer_allow.json`；迁成模块的视图文件将是 `ui/features/<功能>/view*.js`（共用结果条呈现在 `ui/features/shell/view-result.js`，引导呈现在 `ui/features/shell/view-tour.js`，引导编排在 `ui/features/shell/actions-tour.js`）；过渡期普通脚本先跑、模块后跑，两边经 window 上挂的名字互调；模块的层规则与检查见 `tools/code_shape/README.md` |
 
+组合根分两处：`app.py` 只放对外桥接方法、条款与启动入口，服务的组装与端口接线在
+`local/composition/`（按功能分文件，工厂经 app 模块对象取名字，测试按 `app.X` 打的补丁
+照常生效）。新功能的接线写进 composition，`app.py` 只加桥接方法。
+
 前端脚本按 index.html 的加载序执行（保持原 app.js 的顶层初始化依赖；views/terms.js、
 views/update.js 排在各自的消费者之前（更新用例已迁入 `features/update/actions.js`）），app.js 只保留 boot 初始化、
 `window.onBackend` 事件分发和 DOM 事件绑定。状态唯一持有者是 `state/store.js` 的 `S`；

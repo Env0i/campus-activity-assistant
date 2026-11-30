@@ -883,6 +883,20 @@ class _LockGraph:
                 return self._known("ReloginEntry")
             if _dotted(value.func) == "self._make_desktop_window":
                 return self._known("DesktopWindow")
+            # __init__ 里原本直接写的构造已改成 _make_ 转发（组装搬进 local/composition/）：
+            # 认这些名字，Api 属性 → 服务类的对照表才不会少条目。
+            if _dotted(value.func) == "self._make_update_service":
+                return self._known("UpdateService")
+            if _dotted(value.func) == "self._make_phone_service":
+                return self._known("PhoneAccessService")
+            if _dotted(value.func) == "self._make_relay_service":
+                return self._known("LoginRelayService")
+            if _dotted(value.func) == "self._make_auto_relogin":
+                return self._known("AutoReloginMonitor")
+            if _dotted(value.func) == "self._make_phone_component_service":
+                return self._known("AdvancedComponentService")
+            if _dotted(value.func) == "self._make_ocr_component_service":
+                return self._known("AdvancedComponentService")
             return self._known(_last_name(value.func))
         if isinstance(value, ast.Name):
             for node in ast.walk(fn):
