@@ -14,7 +14,7 @@ normcase(realpath(...)) 的字符串键，再沿事件路径的祖先链用 (st_
 用法（从仓库根，装齐依赖的解释器）：
 python -B design/evidence/2026-11-17/api-guards/scripts/data_dir_probe.py
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

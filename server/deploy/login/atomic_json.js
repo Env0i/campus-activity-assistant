@@ -15,7 +15,7 @@
  * - 失败时只清理「本次」的临时文件，不动目录里别的东西；
  * - 只给「新建的」目录 0700，已存在目录的权限保持原样，不擅自收紧。
  *
- * @author Author
+ * @author Env0i
  */
 const crypto = require('crypto');
 const fs = require('fs');

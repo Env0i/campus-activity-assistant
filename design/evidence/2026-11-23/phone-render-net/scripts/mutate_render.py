@@ -7,7 +7,7 @@
   python design/evidence/2026-11-23/phone-render-net/scripts/mutate_render.py --baseline
   python design/evidence/2026-11-23/phone-render-net/scripts/mutate_render.py --workers 4 --out design/evidence/2026-11-23/phone-render-net/before.md
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

@@ -17,7 +17,7 @@
 重试窗口另有一个 ``RetryBudget``：用户选的「持续时长」一旦开始，就只能被
 单调时钟收紧，不能被系统墙钟回拨延长；学校的 sign_end 仍是独立的绝对硬边界。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

@@ -9,7 +9,7 @@
 - 冻结进程首次使用新数据根时，把旧 EXE 旁 data 里的会话/偏好文件原子搬过来：
   只补缺失、绝不覆盖目标已有文件，也不读取或改写 token 内容。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

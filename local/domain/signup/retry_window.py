@@ -13,7 +13,7 @@ CLI 对未定义输入的口径一致），只有 -1 改变含义。
 
 关键算式（父监督扩窗）：new_hard_stop = hard_stop + (candidate - accepted)。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

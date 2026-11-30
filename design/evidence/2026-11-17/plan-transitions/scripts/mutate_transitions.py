@@ -9,7 +9,7 @@ test_ui_contract_plan.py，首红即停；全绿才记 green。改完立刻还�
 用法（仓库根执行）：
   python -B design/evidence/<日期>/plan-transitions/scripts/mutate_transitions.py [--workers 4]
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

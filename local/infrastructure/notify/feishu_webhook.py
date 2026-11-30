@@ -5,7 +5,7 @@
 「什么时候推、推什么」不该自己 import urllib。这里不记日志、不重试：
 调用方拿异常类型自己决定怎么记，重试会把一次失效通知变成一串重复消息。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

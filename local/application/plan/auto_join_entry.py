@@ -4,7 +4,7 @@
 拆出列表核对/筛选、到点进计划批处理与飞书/托盘投递细节，保持 auto_join.py 简短
 （两文件都只依赖标准库与 domain.plan.auto_join_rules）。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

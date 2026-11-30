@@ -7,7 +7,7 @@ app.X 打补丁或直接调用的语义不变（app.py 里是 from composition.a
 
 依赖方向：三层不得 import 本模块；本模块按需 import 三层。
 
-@author Author
+@author Env0i
 """
 
 import time

@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """合并测试模块：test_ui_layers.py（来源：test_ui_layers.py, test_ui_modules.py, test_webview_mime.py）。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

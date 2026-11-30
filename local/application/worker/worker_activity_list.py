@@ -9,7 +9,7 @@
 时间解析与原异常类型、输出改道与计时日志边界）；本模块不 import grab 或 local
 根目录模块，也不持有任何全局状态。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

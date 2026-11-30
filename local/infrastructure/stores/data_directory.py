@@ -5,7 +5,7 @@
 infrastructure.stores.runtime_paths 与 infrastructure.components.component_packages 都复用这里的计算，
 后者因此不必反向 import 顶层模块（分层边界见 test_layer_boundaries）。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

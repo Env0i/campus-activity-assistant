@@ -17,7 +17,7 @@
 
 输出结构化 JSON 清单到 stdout；只读：不改任何文件、不联网、不执行被解析代码。
 
-@author Agent
+@author Env0i
 """
 
 import ast

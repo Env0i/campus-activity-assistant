@@ -7,7 +7,7 @@ Playwright 驱动系统 Edge 无头截图。程序侧只注入脱敏编造的成
 
 用法：py -3.12 design/evidence/2026-11-29/second-classroom/scripts/capture_score.py
 """
-# @author Author
+# @author Env0i
 from __future__ import annotations
 
 import importlib.util

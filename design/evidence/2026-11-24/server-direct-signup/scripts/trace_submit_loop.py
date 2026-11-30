@@ -7,7 +7,7 @@
   python trace_submit_loop.py --compare <before.json> <after.json>
 
 只做离线替身录制，不写目标仓库，不读写真实 data/ 或配置。
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

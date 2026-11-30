@@ -4,7 +4,7 @@
 只做编排，不碰界面与进程：条款、登录、时钟与活动缓存都经 PlanAdmission 的
 端口；重复与冲突判断复用 domain.plan.plan_rules 的纯函数。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

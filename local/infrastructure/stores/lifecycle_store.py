@@ -8,7 +8,7 @@ prefs_store 的同一把锁，做原子读-合并-写，互不覆盖。
 偏好路径由调用方注入（生产传 PREFS，测试传临时目录）：心跳线程绝不会
 写回真实数据根。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

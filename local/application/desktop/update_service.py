@@ -5,7 +5,7 @@
 其余端口每次调用时由 interface 传入，测试打在界面层模块与 updater 上的补丁才在
 调用时刻生效。本模块不反向依赖界面层，也不读版本文件、不拼文件路径。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

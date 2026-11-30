@@ -5,7 +5,7 @@
 学号不在这一层出现——worker 从本机登录态自己取；这里只把学期参数和一所学校的
 只读查询连起来。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

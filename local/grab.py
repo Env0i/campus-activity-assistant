@@ -12,7 +12,7 @@
     - 日志不记录 token、姓名、学号、密码、验证码；
     - 只对传入的单个 activity-id 动作，不批量扫活动、不做任何超出报名的操作。
 
-@author Author
+@author Env0i
 """
 
 import argparse

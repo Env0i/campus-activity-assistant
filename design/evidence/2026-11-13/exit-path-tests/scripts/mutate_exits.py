@@ -22,7 +22,7 @@
 不联网、不构建、不起真实窗口；测试集合固定为 D3（test_ui_*.py、
 test_prerefactor_fixes.py、test_phone_ui.py 加本计划新建的四个文件）。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

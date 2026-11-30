@@ -5,7 +5,7 @@
 全程离线替身：假 which/runner/Popen、假 segno、假 ddddocr 无关；
 不启真实隧道、不装真实依赖、不连学校。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

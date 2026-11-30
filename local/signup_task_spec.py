@@ -6,7 +6,7 @@
 as_dict 与拆分前一字不差。只依赖学校时间解析口径，不做 IO、不读墙钟
 （接纳时刻一律由调用方传入）。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

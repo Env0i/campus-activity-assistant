@@ -9,7 +9,7 @@
 用法（仓库根）：
     python -B design/evidence/2026-11-15/component-transitions/scripts/mutate_transitions.py
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

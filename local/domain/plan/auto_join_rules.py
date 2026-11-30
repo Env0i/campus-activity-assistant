@@ -4,7 +4,7 @@
 纯函数：不做 IO、不读墙钟、不起线程；当前时刻、已占用场次与冲突校验函数
 由调用方传入。规则判断、到点进计划状态与后台刷新条件与前端保持同一口径。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

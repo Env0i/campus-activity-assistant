@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """领域层共享语义类型（无行为，仅标识）。
 
-@author Author
+@author Env0i
 """
 
 

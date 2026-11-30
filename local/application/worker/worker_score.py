@@ -7,7 +7,7 @@
 学校查询、登录探测、输出改道与日志全部由调用方注入，本模块不 import grab 或
 infrastructure，也不读业务时钟。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

@@ -16,7 +16,7 @@ stdout 只打印 [login] 安全 JSON 行——uuid/token/user/password 一律不
 「本场新 token 校验通过」同时成立，旧 token 轮询成功不能冒充新登录；
 持久化失败不报告成功，网络错误安全失败，凭据不进异常或日志。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

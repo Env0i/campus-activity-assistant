@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """合并测试模块：test_phone_ui.py（来源：test_phone_ui.py, test_phone_conflict.py）。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from __future__ import annotations
 验证码代次与状态呈现；另做 375/430 布局静态检查与旧桌面契约回归。
 不连学校、不开 100.x 监听、不启真实浏览器、不假截图。
 
-@author Author
+@author Env0i
 """
 
 import json
@@ -8184,7 +8184,7 @@ out.push([
 再把 renderItems 画出来的树拿来核对。手机页不放取消按钮：整个 ui/m 下不得出现 cancel_signup。
 不连学校，断行与像素以 Edge / 手机浏览器截图为准，这里不测。
 
-@author Author
+@author Env0i
 """
 
 

@@ -20,7 +20,7 @@
     python3 scripts/ops/net_probe.py           # 跑一次，写一行日志
     cron: */5 * * * * python3 scripts/ops/net_probe.py >> data/net_probe.log 2>&1
 
-@author Author
+@author Env0i
 """
 import json
 import os

@@ -9,5 +9,5 @@
   异常类型等混合模块能力一律经参数注入，不直接 import；
 - 绝不 import app（app 有导入期副作用，反向引用会成环）。
 
-@author Author
+@author Env0i
 """

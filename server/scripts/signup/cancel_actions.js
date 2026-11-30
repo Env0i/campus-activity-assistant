@@ -8,7 +8,7 @@
  * 前置校验（点击人、会话、owner）在 bot.js 的 handleCardAction 已经做完，
  * 这里不重复实现：两处各写一份，只要有一处放松就会越权。
  *
- * @author Author
+ * @author Env0i
  */
 const CANCEL_CONFIRM_TTL_MS = 10 * 60 * 1000;
 const CANCEL_GROUP_DENIED = '群里只提供查询；取消报名只对本人私聊开放';

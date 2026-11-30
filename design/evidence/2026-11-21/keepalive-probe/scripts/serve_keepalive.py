@@ -12,7 +12,7 @@
   python serve_keepalive.py --channel tailscale --arm close --bind <Tailscale 地址> --public-host <MagicDNS 名> --port 8765
   python serve_keepalive.py --channel cloudflare --arm keepalive --cloudflared <cloudflared.exe 路径> --port 8765
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

@@ -5,7 +5,7 @@
 用法（仓库根，Python 3.12）：
   python design/evidence/2026-11-21/phone-split/scripts/net_after_move.py --workers 4
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

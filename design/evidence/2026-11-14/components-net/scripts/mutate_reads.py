@@ -18,7 +18,7 @@ local/data、server/data 下的文件不进副本。每条变异先 node --check
 用法（仓库根执行，Python 一律带 -B）：--verify 只定位核对；--baseline 未变异基线；全部行或
 指定编号可开最多四个副本并行（--shard 0..n 配 --shards n）；分片跑完用 --merge s0.json …合成一张表。
 不联网、不构建、不起真实窗口。
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

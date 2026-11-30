@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """合并测试模块：test_phone_infra.py（来源：test_phone_http.py, test_phone_session_store.py）。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from __future__ import annotations
 
 只开 127.0.0.1 临时端口；不碰 100.x 监听、不改防火墙、不连学校、不读凭据。
 
-@author Author
+@author Env0i
 """
 
 import json
@@ -673,7 +673,7 @@ class BackupHostTests(unittest.TestCase):
 
 只验证哈希落盘、幂等、过期清理与撤销语义；不读、不写任何真实设备信任文件。
 
-@author Author
+@author Env0i
 """
 
 from unittest import mock

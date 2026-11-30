@@ -11,7 +11,7 @@ bootstrap 里的 update_check 录下来，用于「拆结构前后一模一样�
 只替换网络与磁盘端口：check_latest_release、updater 的下载/落盘/启动、版本路径、
 线程创建、关窗推迟动作。产品逻辑一行不改，也不联网。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

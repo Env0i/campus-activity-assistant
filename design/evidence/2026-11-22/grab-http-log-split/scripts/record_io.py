@@ -11,7 +11,7 @@
 3. 日志写入、轮转与降级：将 LOG_FILE / LOG_LOCK_FILE 指到系统临时目录下的新建目录、
    ensure_data_dir 换为空操作、business_now 固定时刻，记录日志文件集合及内容、stdout、stderr。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

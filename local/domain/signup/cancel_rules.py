@@ -11,7 +11,7 @@ worker 输出行的解析与归一化。纯函数：不做 IO、不读墙钟、�
 - precheck_failed  前置条件不满足或查不到，没有调取消接口，带 reason；
 - busy             界面进程这边与别的学校动作互斥（X3），没有起 worker。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

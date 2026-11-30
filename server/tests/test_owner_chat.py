@@ -3,7 +3,7 @@
 全部不联网、不读 data/ 与 config.json：学校请求与飞书发送都换成替身，
 临时目录落在 tempfile.gettempdir() 下面，可用 CAMPUS_TEST_ROOT 覆盖。
 
-@author Author
+@author Env0i
 """
 import contextlib
 import io

@@ -7,7 +7,7 @@
 
 行格式：``[event] level=INFO source=cli activity=<活动ID或-> event=login_ok k=v ...``
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

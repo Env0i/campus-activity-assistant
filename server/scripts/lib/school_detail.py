@@ -9,7 +9,7 @@ X-Nonce、X-Token）。签名只用标准库实现，不引入依赖。
 code=-1 的回包，也不打印请求头、token 或活动名。取消接口只发一次，重试由调用方按
 「成败以复查为准」的口径决定——本模块绝不自动重试。
 
-@author Author
+@author Env0i
 """
 import base64
 import hashlib

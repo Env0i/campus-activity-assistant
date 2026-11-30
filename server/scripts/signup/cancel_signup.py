@@ -13,7 +13,7 @@
     python3 scripts/signup/cancel_signup.py confirm --id <活动id> --name <名称>
     python3 scripts/signup/cancel_signup.py run --id <活动id> --name <名称>
 
-@author Author
+@author Env0i
 """
 import argparse
 import hashlib

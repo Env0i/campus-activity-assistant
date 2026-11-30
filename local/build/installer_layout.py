@@ -5,7 +5,7 @@
 版本目录模式（同时给出 payload_dir 与 updater）由独立启动器拉起 versions/<版本>/，
 不再把根目录 onefile 主 EXE 打进安装器，并清理升级前旧版遗留的根目录主 EXE。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

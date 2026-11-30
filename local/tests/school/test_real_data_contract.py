@@ -10,7 +10,7 @@
 - 报名成功但学校列表仍为 signed=false 时的回写与门禁；
 - 已报名活动占用举办时段，必须参与冲突基线。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

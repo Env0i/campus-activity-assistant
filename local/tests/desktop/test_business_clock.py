@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """合并测试模块：test_business_clock.py（来源：test_business_clock.py, test_clock_tail.py, test_time_contract.py）。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from __future__ import annotations
 旧 owner/坏 JSON/过期、holdover 漂移与 900 秒上限、代次单调与迟到结果丢弃、
 关闭后不写快照。全部网络替换，不真正修改系统时钟。
 
-@author Author
+@author Env0i
 """
 
 import contextlib
@@ -919,7 +919,7 @@ class RetryBackoffTests(unittest.TestCase):
 # ==================== 源自 test_clock_tail.py ====================
 """校时收尾回归：生产入口，显式隔离真实数据。
 
-@author Author
+@author Env0i
 """
 
 LOCAL_PATH = Path(__file__).resolve().parents[2]
@@ -1227,7 +1227,7 @@ out.push(filtered().map(x=>x.id));
 * HTTP Date 只能做粗校验：差值区间跨过阈值时说「不确定」，不能断言
   「本机慢 4 秒」；网络不通/没有 Date 一律 unknown。
 
-@author Author
+@author Env0i
 """
 
 import types

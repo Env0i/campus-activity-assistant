@@ -8,7 +8,7 @@
   全部替换，绝不连学校，更不会调真实的取消接口；
 - app.Api.cancel_signup：列表缓存门、互斥、结果回写，worker 进程（_run）替换成内存替身。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

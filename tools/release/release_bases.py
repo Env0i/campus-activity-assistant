@@ -4,7 +4,7 @@
 
 独立于 release.py 的本地缓存和打包辅助，供 release.py 按文件路径加载。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

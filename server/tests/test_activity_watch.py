@@ -8,7 +8,7 @@
 重复轮询不重复事件 / 活动暂时缺失不立即结束 / 接口失败保留快照 /
 轮询频率选择 / 单飞锁让路 / dry-run 不写盘 / 推送失败保留待推事件。
 
-@author Author
+@author Env0i
 """
 import contextlib
 import json

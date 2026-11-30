@@ -10,7 +10,7 @@ test_plan_machine.py → test_ui_plan_board.py → test_ui_plan_flow.py，首红
 用法（仓库根执行）：
   python -B design/evidence/<日期>/plan-machine/scripts/mutate_board.py [--workers 4]
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

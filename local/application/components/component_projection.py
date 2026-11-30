@@ -7,7 +7,7 @@
 - 让组合根只负责「取数 + 转发」，簿记逻辑不再堆在 `Api` 里；
 - 投影本身可以拿内存输入直接验，不必造一个完整的 `Api`。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

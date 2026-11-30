@@ -13,7 +13,7 @@ features/components/view-ocr.js；函数名与那一行的原文一个字不改�
 
 行按「文件、函数、那一行的文字」定位，不按行号；定位不到就整体停下报告。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

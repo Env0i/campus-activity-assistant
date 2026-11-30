@@ -7,7 +7,7 @@
 
     python design/check_refs.py      # 全部对得上退出 0；有对不上的逐条列出并退出 1
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

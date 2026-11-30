@@ -1,7 +1,7 @@
 # 1.2.1 发布版 local/update_check.py 的原文（取自提交 b39b81e，除本行外一字未改）：用来回放旧客户端怎样读新清单，免得测试依赖 git 历史。
 """手动查询固定仓库的正式版本并挑选可校验的安装器资产；不接触凭证、数据根或安装流程。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

@@ -7,7 +7,7 @@
 
 所有外部边界均通过每次调用时组装的 ports 对象传入，本模块不持有任何模块级可变状态。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

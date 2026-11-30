@@ -10,7 +10,7 @@
 取消结果按四类展示：cancelled / refused / unknown / precheck_failed；
 busy 只是「上一单还没跑完」，不是结果。
 
-@author Author
+@author Env0i
 """
 import mine_rules
 from card import _btn_value, _card

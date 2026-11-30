@@ -10,7 +10,7 @@
 export 关键字已经并进声明行 / 迁移时新写的分隔注释 / main.js 的接线）。
 有任何一段找不到、或不相同的行分不进这几类，退出 1。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

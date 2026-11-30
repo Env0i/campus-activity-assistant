@@ -4,7 +4,7 @@
 覆盖：更新检查用例（fetch 端口）、check 事件整理（纯分类）、计划项归一化
 （domain 纯策略经 application 边界暴露的形状）。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

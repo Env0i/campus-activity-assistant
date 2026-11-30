@@ -3,7 +3,7 @@
 
 纯函数测试：不起 socket、不读墙钟、不碰真实凭据与学校接口。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

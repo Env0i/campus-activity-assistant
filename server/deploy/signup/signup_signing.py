@@ -4,7 +4,7 @@
 
 只做签名与运行时密钥形状校验，不读时钟、不联网、不回退自造算法、不打印密钥。
 依赖缺失或加密调用失败统一抛出 SignerUnavailable，由调用方退回点击兜底。
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

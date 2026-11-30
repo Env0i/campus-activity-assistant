@@ -15,7 +15,7 @@ busy.md 的 G1/G2。拆分只搬状态与判定，不改语义：
 - 判定方法带 `_locked` 后缀：调用方必须已经持有 `lock`。这里不再自己取锁，
   否则同一线程会在这把不可重入锁上自锁。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

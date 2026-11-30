@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """单体组件包的替换恢复、状态查询、安装与移除。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

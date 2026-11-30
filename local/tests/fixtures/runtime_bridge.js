@@ -6,7 +6,7 @@
  * - 不发任何学校 / GitHub 请求，不保存真实会话，只在内存里记录调用；
  * - QA 通过 window.__QA_STATE 在场景中途切换行为，通过 window.__QA_EMIT 推事件。
  *
- * @author Author
+ * @author Env0i
  */
 (function () {
   "use strict";

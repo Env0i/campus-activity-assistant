@@ -3,7 +3,7 @@
 """主动换新（--preempt）避让守卫：有报名在跑或 20 分钟内将开放时跳过。
 
 只影响主动换新；token 已失效的被动重登与 --force 不受本守卫限制。
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

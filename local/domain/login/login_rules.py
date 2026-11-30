@@ -4,7 +4,7 @@
 纯函数：token / 会话文本 / 剩余小时数由调用方（app 外观）读好传入；
 本模块不读 session.json、不读 ui.json、不调用任何时钟对象。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

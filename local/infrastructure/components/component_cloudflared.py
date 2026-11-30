@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """cloudflared 自检、受管目录安装/恢复/查询与使用租约。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

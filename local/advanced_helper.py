@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """可选组件的单次 JSON 入口；账号与会话不属于这个进程的协议。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

@@ -9,7 +9,7 @@
   不属于这几类的必须为零。
 - app.js 与开工 HEAD 相比只许少那 8 行；main.js 多出来的行只能是 import、那句注释与这 8 行。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

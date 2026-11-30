@@ -5,7 +5,7 @@
 函数（time_text_of）由 composition root 注入——domain 不直接依赖 time_contract。
 样例字段与 grab.py list --json 的缺失形态一致。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

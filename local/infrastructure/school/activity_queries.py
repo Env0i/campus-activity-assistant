@@ -12,7 +12,7 @@ import 发现本模块。
 详情缓存只有这一份 DETAIL_CACHE；grab.DETAIL_CACHE 引用的是同一对象，
 所以 grab.DETAIL_CACHE.clear() 清的就是这里正在用的缓存。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

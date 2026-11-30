@@ -12,7 +12,7 @@
 
 运行方式（需用户授权后）：PYTHONPATH=. python -m unittest local.tests.test_runtime_bundle
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

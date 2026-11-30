@@ -3,7 +3,7 @@
 """学校报名回包分类与直发请求头（与本机决策 015 同口径，独立实现）。
 
 纯函数：不做网络、不读时钟、不写状态。
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

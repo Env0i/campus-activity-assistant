@@ -14,7 +14,7 @@
 
 全部用替身：假 call_api、临时日志文件。不读真实 token，不发任何请求。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

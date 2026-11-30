@@ -1,6 +1,6 @@
 """手动查询固定仓库的正式版本并挑选可校验的安装器资产；不接触凭证、数据根或安装流程。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

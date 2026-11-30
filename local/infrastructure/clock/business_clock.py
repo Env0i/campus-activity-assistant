@@ -17,7 +17,7 @@
 - Windows 经过时长用 Win32 GetTickCount64（跨进程同源、含睡眠）；其他平台注入
   time.monotonic 兜底，禁止把进程 CPU 时间当经过时长。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

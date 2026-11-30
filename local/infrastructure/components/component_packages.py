@@ -2,7 +2,7 @@
 """固定高级组件 ZIP 的校验、替换及隔离 helper 调用。
 
 SHA256 只验证完整性，用户必须自行确认组件来源可信。
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

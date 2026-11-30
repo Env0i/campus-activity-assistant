@@ -14,7 +14,7 @@ scripts/shots.py 在 Edge 里读真实计算值核对；把 `.pill.blink svg` �
 用法（仓库根）：
     python -B design/evidence/2026-11-15/topbar-phone/scripts/mutate_topbar.py
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

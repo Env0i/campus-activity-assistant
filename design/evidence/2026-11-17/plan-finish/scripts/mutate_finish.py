@@ -10,7 +10,7 @@
 用法（仓库根执行）：
   python -B design/evidence/<日期>/plan-finish/scripts/mutate_finish.py [--workers 4]
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

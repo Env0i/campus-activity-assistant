@@ -7,7 +7,7 @@
 关闭屏障锁；shutdown/stop_phone_access 有界取消。任何响应只暴露布尔与
 安全状态，不回显账号密码。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

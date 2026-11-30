@@ -26,7 +26,7 @@ openComponents 等），在哪个文件、哪个函数、是不是加载期就�
 不写任何仓库文件；不联网。用法（仓库根，Python 一律带 -B）：
   python -B design/evidence/2026-11-14/components-net/scripts/move_facts.py
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

@@ -3,7 +3,7 @@
 """服务器自动报名的事件驱动提交循环、响应结算与终态收口。
 
 只做「盯按钮 → 点击 → 记账 → 收口」，不做登录和浏览器生命周期。
-@author Author
+@author Env0i
 """
 import time
 from datetime import datetime

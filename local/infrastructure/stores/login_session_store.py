@@ -16,7 +16,7 @@
 进来）。本模块不 import grab、runtime_paths 或 local 根模块：测试可以直接换
 路径、换日志端口，也可以换掉写文件的 open 原语。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

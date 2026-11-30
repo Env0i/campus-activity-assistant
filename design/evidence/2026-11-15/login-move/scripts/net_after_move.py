@@ -12,7 +12,7 @@
 --compare 读该目录下所有 shard-*.json，与 login-net/after.md 的结论逐行比对：变了红的行，
 变红的用例名也要相同。有任何不同退出 1。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

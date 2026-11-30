@@ -4,7 +4,7 @@
 只处理文本/数值：不读管道、不起进程。解析失败一律返回 None/0 兜底，
 调用方按「无策略信息」处理，绝不影响既有退出码语义。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

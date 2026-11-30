@@ -6,7 +6,7 @@
 - 每个适配器提供可替换接口（显式路径/依赖参数或模块级替身点），测试可整体换桩；
 - 可以引用 domain 的纯规则；不得 import app（app 有导入期副作用）。
 
-@author Author
+@author Env0i
 """
 
 

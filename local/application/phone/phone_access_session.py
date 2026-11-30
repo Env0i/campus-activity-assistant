@@ -6,7 +6,7 @@
 重开工具必须回电脑重新配对。所有锁都是本模块自己的，绝不与 Api/协调器的
 锁互相等待（_emit 投递走独立事件锁）。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

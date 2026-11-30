@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """合并测试模块：test_retry_policy.py（来源：test_retry_events.py, test_retry_policy.py, test_retry_phone_policy.py, test_retry_phone_integration.py）。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ class ProgressEventStatusTests(unittest.TestCase):
 时间用例对应 <tmp>/campus-retry-policy-20261024/timeline-cases.json；
 fake worker 场景不连学校站点，只验证 worker 输出 → task 事件的载荷链路。
 
-@author Author
+@author Env0i
 """
 
 import os
@@ -1050,7 +1050,7 @@ cap 1500、父监督按「候选 − 已接纳」增量平移单调截止、伪�
 0 缺截止 2 分钟兜底。全部离线：fake worker 脚本、假时钟、127.0.0.1 不开，
 真实学校/浏览器/凭据一律不用。
 
-@author Author
+@author Env0i
 """
 
 
@@ -1662,7 +1662,7 @@ class CanonicalOptionsTests(unittest.TestCase):
 
 临时数据根 + fake worker/clock/Api + loopback HTTP；不读真实账号、不连学校。
 
-@author Author
+@author Env0i
 """
 
 import json

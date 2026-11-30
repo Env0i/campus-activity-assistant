@@ -9,7 +9,7 @@
 
 扫描范围：local/ui/**/*.js 去掉 local/ui/m/（手机页单独一份）。表一的「加载期」按顶层语句判定，见 name_refs。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

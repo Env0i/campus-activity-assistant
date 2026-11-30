@@ -22,7 +22,7 @@ C:\\Users\\<用户名>\\AppData\\Local\\Programs\\CampusActivityWatch\\versions
 目标清单由父进程用当前工作区的 update_delta 计算，经 JSON 传给子进程，
 子进程不再 import 工作区代码。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

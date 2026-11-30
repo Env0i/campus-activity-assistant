@@ -10,7 +10,7 @@
   python3 /root/campus-login/set_credentials.py            # 写正式文件
   python3 /root/campus-login/set_credentials.py /tmp/x.json # 指定路径（自测用）
 
-@author Author
+@author Env0i
 """
 import getpass
 import json

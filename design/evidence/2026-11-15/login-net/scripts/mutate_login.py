@@ -17,7 +17,7 @@
   python -B design/evidence/<日期>/login-net/scripts/mutate_login.py --ids J02,Y31
   python -B design/evidence/<日期>/login-net/scripts/mutate_login.py --shard-index 0 --shard-count 6 --out 结果目录/shard-0.json
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

@@ -5,7 +5,7 @@
 Playwright 与 login_relay 的延迟导入及全局名字读取仍留在 grab.py 每次调用时装配后传入，
 本模块不 import grab、playwright 或 login_relay。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

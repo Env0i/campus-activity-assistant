@@ -3,7 +3,7 @@
 """服务器直发签名报名主控、运行时密钥读取与只读演练。
 
 直发为主、三种条件单向退回点击兜底，与点击路径共用同一份 BurstPolicy。
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

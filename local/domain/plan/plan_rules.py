@@ -6,7 +6,7 @@
 都由 composition root（local/app.py）注入——domain 不得直接依赖 signup_plan
 等混合具体模块。错误载荷形状与用户文案是冻结契约，原样保留。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

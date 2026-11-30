@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """合并测试模块：test_ui_contracts.py（来源：test_ui_contract_clock.py, test_ui_contract_components.py, test_ui_contract_feedback.py, test_ui_contract_list.py, test_ui_contract_login.py, test_ui_contract_plan.py, test_ui_contract_settings.py, test_ui_contract_shell.py, test_ui_contract_terms.py, test_ui_contract_update.py）。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

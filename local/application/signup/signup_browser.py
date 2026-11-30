@@ -4,7 +4,7 @@
 从 grab.py 的 cmd_grab 搬出：与直发通道、调度账本和统一有界收尾协同工作，
 在 finally 中解除页面监听、关闭直发传输与浏览器实例，且绝不在 finally 中 return。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

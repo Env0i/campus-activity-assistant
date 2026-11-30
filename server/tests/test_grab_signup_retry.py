@@ -13,7 +13,7 @@
 全部用替身：假页面 / 假请求响应 / 假时钟 / 假通知 / 假 notify 模块。
 绝不读取真实 /root/campus-login、server/data 或 Feishu 凭据，不发任何网络请求。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

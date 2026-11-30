@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """业务时钟只读快照客户端与跨进程单调计时读取。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

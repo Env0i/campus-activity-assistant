@@ -10,7 +10,7 @@
 - urllib 的 urlopen 在进程内被替换成直接抛错，漏出的网络调用会让测试失败；
 - 测试结束恢复所有环境变量与 mock。
 
-@author Author
+@author Env0i
 """
 import contextlib
 import io

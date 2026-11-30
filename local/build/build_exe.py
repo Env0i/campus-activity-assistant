@@ -14,7 +14,7 @@ onefile 在运行期解包根；主程序内执行的是完整既有 worker，�
 版本号来自仓库根的 VERSION（唯一来源），并随 --add-data 打进冻结资源根，
 运行时 app.py 按 RESOURCE_ROOT/VERSION 读到同一个值。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

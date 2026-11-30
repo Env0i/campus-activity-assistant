@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """合并测试模块：test_worker_logs.py（来源：test_grab_log.py, test_worker_line_stamp.py）。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 
@@ -317,7 +317,7 @@ class FrozenLogDoesNotMigratePerLineTests(_LogBase):
 时钟不可用时的回退格式。全部离线：假 worker 脚本，不调用 grab.log
 （它会写数据目录），不联网，不读真实配置。
 
-@author Author
+@author Env0i
 """
 
 import shutil

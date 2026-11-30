@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """合并测试模块：test_login_relay.py（来源：test_login_relay.py, test_login_relay_service.py）。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from __future__ import annotations
 
 不启动真实浏览器、不读实际 session、不连学校；凭据绝不落盘、不进 HTTP。
 
-@author Author
+@author Env0i
 """
 
 import io
@@ -1102,7 +1102,7 @@ class VerifiedFilesTests(unittest.TestCase):
 
 替身子进程/管道/时钟；不启动真实浏览器、不读实际 session、不写任何凭据文件。
 
-@author Author
+@author Env0i
 """
 
 

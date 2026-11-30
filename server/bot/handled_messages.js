@@ -14,7 +14,7 @@
  * - 解析失败直接抛错，不静默重建：静默清空等于把这 48 小时的去重记录丢掉，
  *   群里会突然重复回复，而且从日志看不出是缓存坏了。
  *
- * @author Author
+ * @author Env0i
  */
 const fs = require('fs');
 const path = require('path');

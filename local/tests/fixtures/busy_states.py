@@ -33,7 +33,7 @@ design/evidence/2026-11-17/api-coordination/busy.md）；到时行/列断言
 环境缺 pywebview 时按仓库惯例整批跳过（同 test_application_services 的写法）：
 跳过不冒充通过，装齐依赖的解释器上这些用例会真跑。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

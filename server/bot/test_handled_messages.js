@@ -7,7 +7,7 @@
  *
  * 用法：node bot/test_handled_messages.js
  *
- * @author Author
+ * @author Env0i
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

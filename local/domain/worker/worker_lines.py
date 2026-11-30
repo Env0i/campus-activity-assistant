@@ -4,7 +4,7 @@
 只解析文本：坏 JSON、未知 kind 一律返回 None，调用方保持已有状态不变，
 绝不用接收时刻补一个假节点。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

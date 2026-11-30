@@ -5,7 +5,7 @@
 只替换网络边界（_post 列表、_get 详情、check_token），cmd_list、fetch_activities、
 enrich_attendance_items、fetch_activity_detail、parse_attendance_detail 全走生产代码。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """组件清单、路径校验与只读自检。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

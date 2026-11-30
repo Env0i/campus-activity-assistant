@@ -2,14 +2,14 @@
 # -*- coding: utf-8 -*-
 """合并测试模块：test_updater.py（来源：test_update_check.py, test_update_delta.py, test_update_launcher.py, test_update_service.py, test_updater.py）。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 
 # ==================== 源自 test_update_check.py ====================
 """手动更新纯逻辑与桥接契约；所有HTTP均为替身，不访问学校或GitHub。
 
-@author Author
+@author Env0i
 """
 import io
 import hashlib
@@ -1035,7 +1035,7 @@ class DeltaTests(unittest.TestCase):
 Windows 句柄接口（OpenProcess / WaitForSingleObject / GetLastError）用替身注入，
 不调用真实的 kernel32。
 
-@author Author
+@author Env0i
 """
 
 import uuid
@@ -1312,7 +1312,7 @@ class LaunchCurrentFallbackTests(VersionRootCase):
 
 覆盖单飞（检查在途时再检查、在途时下载）、关闭中拒绝、取消、snapshot 的四个键。
 
-@author Author
+@author Env0i
 """
 
 
@@ -1494,7 +1494,7 @@ class UpdateServiceLaunchTests(ServiceCase):
 # ==================== 源自 test_updater.py ====================
 """安装器流式下载与启动桥接的安全边界；全部替身，不访问网络、不启动正式安装器。
 
-@author Author
+@author Env0i
 """
 from hashlib import sha256
 import os

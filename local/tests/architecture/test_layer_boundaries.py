@@ -6,7 +6,7 @@ SNTP/系统时钟、time_contract 含全局时间源、updater/update_check 含�
 所需纯函数、时钟函数与异常类型一律由 composition root（local/app.py）注入。
 本文件同时用内存替身验证注入缝真实生效。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

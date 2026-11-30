@@ -4,7 +4,7 @@
 从 grab.py 的 run_cancel 搬出（决策 016）：所有外部依赖均由 grab.run_cancel
 在每次调用时从模块当前全局组装后传入，本模块不 import grab，也不持有全局状态。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

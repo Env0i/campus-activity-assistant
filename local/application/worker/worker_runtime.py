@@ -4,7 +4,7 @@
 从 grab.py 搬出：Playwright 延迟导入与路径/网络/日志端口都在调用时由 grab 传入，
 本模块不 import grab、playwright 或任何 infrastructure 模块。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

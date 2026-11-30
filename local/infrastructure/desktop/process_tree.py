@@ -12,7 +12,7 @@
 kernel32 通过模块级 win_kernel32()/KERNEL32 缓存提供，测试可整体替换
 （替身接口），不必起真进程制造归属失败。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

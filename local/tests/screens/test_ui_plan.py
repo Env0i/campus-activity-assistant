@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """合并测试模块：test_ui_plan.py（来源：test_plan_machine.py, test_plan_transitions.py, test_ui_plan_board.py, test_ui_plan_flow.py）。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from __future__ import annotations
 
 网格就在本文件里（`GRID`），用的是测试自带的沙箱：不读证据目录、不复制仓库。
 
-@author Author
+@author Env0i
 """
 
 import json
@@ -369,7 +369,7 @@ class BoardTextTests(unittest.TestCase):
 先断言用户看得到的（运行提示、按钮、说明、记录），再断言内部标记。
 沙箱按 index.html 的加载顺序回放真实脚本；学校请求一律用本地桩。
 
-@author Author
+@author Env0i
 """
 
 
@@ -701,7 +701,7 @@ out.push({ logs: S.recentLogs.join("|"), busy: S.busy, id: S.plan.id, status: S.
 # ==================== 源自 test_ui_plan_board.py ====================
 """计划栏认状态、认按钮和任务卡的行为测试。
 
-@author Author
+@author Env0i
 """
 
 
@@ -1495,7 +1495,7 @@ out.push({ far, near, submitting, noClock });
 # ==================== 源自 test_ui_plan_flow.py ====================
 """计划开始、对账、停止、修改和结果出口的行为测试。
 
-@author Author
+@author Env0i
 """
 
 
@@ -1944,7 +1944,7 @@ out.push({ armedMs, afterTimeout, armedCount, afterDoneCount });
 结构断言读 index.html 的计划栏片段（沙箱桩没有真实层级）；行为断言走整页沙箱，
 开始前提醒的触发数据用「断网 + 1 小时后开放」凑出两条，不碰真实网络。
 
-@author Author
+@author Env0i
 """
 
 

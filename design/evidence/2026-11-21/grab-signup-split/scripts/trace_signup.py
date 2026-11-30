@@ -15,7 +15,7 @@
 16 位十六进制运行标识（如 a1b2c3d4e5f60718-1 或 a1b2c3d4e5f60718-pre1）
 在标准化时替换为固定占位 <RUN_ID>，避免 os.urandom(8).hex() 造成假差异。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

@@ -11,7 +11,7 @@ post 指向 features/login/actions-relogin.js。行清单与用例名两阶段�
 
 只读仓库、只写临时目录；输出只有「哪一处、跑哪条用例、红没红、第一条失败断言」。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

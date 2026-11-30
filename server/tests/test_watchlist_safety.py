@@ -9,7 +9,7 @@
 
 所有文件都在临时目录里，`WATCHLIST_FILE` / `WATCHLIST_LOCK` 显式覆盖。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

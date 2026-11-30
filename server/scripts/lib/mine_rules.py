@@ -7,7 +7,7 @@ local/infrastructure/school/activity_queries.py 与 local/application/worker/wor
 签到签退只做三态：True 需要、False 明确无需、None 未知。未知绝不写成「无需」——
 把「学校没说」说成「不用签」比不写更糟。
 
-@author Author
+@author Env0i
 """
 from datetime import datetime, timedelta
 

@@ -5,7 +5,7 @@
 这里刻意不依赖 pywebview、Playwright 或学校站点：报名开放时间只负责分批，
 活动举办起止时间只负责冲突校验，实际提交由 app.py 注入的 runner 完成。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

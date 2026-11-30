@@ -5,7 +5,7 @@
 `urllib` 与 `time` 一律由调用方按调用时命名空间传入，避免在模块导入时绑定而
 切断测试对 `grab.urllib`、`grab.time` 或请求端口的替换接缝。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

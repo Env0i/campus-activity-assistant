@@ -3,7 +3,7 @@
 """服务器自动报名的日志、学校接口查询、token 检查与 owner 私聊通知。
 
 路径和配置由调用方在每次调用时传入，便于测试按环境变量重定向路径并替换入口。
-@author Author
+@author Env0i
 """
 import json
 import os

@@ -4,7 +4,7 @@
 启动时只读探测，不自动联网、不自动装依赖。用户在帮助弹窗明确点击安装后，
 调用方才可以执行 pip；冻结程序不把自身 EXE 当作 Python 解释器。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

@@ -6,7 +6,7 @@
 只把文件路径换成搬完的新位置。执行方式与那批一致——先跑记录的那个测试文件，没变红再跑其余四个；
 每条都在 tempfile.gettempdir() 下的仓库副本里改一处，改完先过 node --check。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

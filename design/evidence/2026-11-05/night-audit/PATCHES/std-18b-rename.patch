@@ -78,7 +78,7 @@ index 729f912..9741120 100644
 +的表驱动样例（仓库内无独立 json）；复现：python -m unittest local.tests.test_retry_policy。
  fake worker 场景不连学校站点，只验证 worker 输出 → task 事件的载荷链路。
  
- @author Author
+ @author Env0i
 @@ -36,7 +37,7 @@ configure_time_source(time.time)   # 旧用例显式注入本机时钟；新用
  
  from grab import attempts_allowed, compute_retry_window, retry_anchor

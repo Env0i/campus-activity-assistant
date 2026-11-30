@@ -12,7 +12,7 @@
 用法：
   python design/evidence/2026-11-21/keepalive-probe/scripts/summarize.py
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

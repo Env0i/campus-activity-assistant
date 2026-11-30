@@ -5,7 +5,7 @@
 保证测试对 `grab.LOG_FILE`、`grab.rotate_log_file` 等替身仍照旧生效；
 进程内日志线程锁 `_LOG_THREAD_LOCK` 在本模块与 `grab` 之间只保有一份实例。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

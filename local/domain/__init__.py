@@ -7,5 +7,5 @@
 - 只依赖标准库与本包自身；时间换算、模式分类等一律由 composition root
   （local/app.py）以参数注入，不直接引用 time_contract / signup_plan 等混合模块。
 
-@author Author
+@author Env0i
 """

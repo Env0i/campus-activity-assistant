@@ -5,7 +5,7 @@
 全部替身：假 Api、假时钟、假 server factory；不连学校、不读真实凭据、
 不开 100.x 监听、不启真实浏览器。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

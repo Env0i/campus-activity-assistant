@@ -4,7 +4,7 @@
 从 login_relay_service 拆出，封装 [login] 结构行解析、challenge/rejected/
 verifying/success/failed 状态转移、安全错误码收敛与回调签名探测。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

@@ -5,7 +5,7 @@
 按回包分类表下结论、结算页面 Request/Response/requestfailed 与直发传输事件，
 以及在自适应扩窗时同步重建 RetryBudget 并发出 window_extended 事件。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

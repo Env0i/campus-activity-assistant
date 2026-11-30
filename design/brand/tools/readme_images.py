@@ -12,7 +12,7 @@
 
 用法（仓库根）：py -3.12 design/brand/tools/readme_images.py
 """
-# @author Author
+# @author Env0i
 from __future__ import annotations
 
 import base64

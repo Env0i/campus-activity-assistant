@@ -6,7 +6,7 @@
   python design/evidence/2026-11-23/phone-session-tidy/scripts/net_after_tidy.py --list
   python design/evidence/2026-11-23/phone-session-tidy/scripts/net_after_tidy.py --workers 4
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

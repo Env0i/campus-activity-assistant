@@ -11,7 +11,7 @@ FILE_SHARE_DELETE 的方式开着它（本进程无锁的 load_from、杀毒或�
 读当前偏好失败时更要放弃整次事务——拿空字典合并再写回，会把条款同意、
 筛选、关窗偏好一次全冲掉。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

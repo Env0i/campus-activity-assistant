@@ -6,7 +6,7 @@
 依赖 business_clock/time_contract 等混合具体模块；进程树所有权在
 infrastructure.desktop.process_tree。取消只终止对应进程，不影响同批其他任务。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

@@ -2,14 +2,14 @@
 # -*- coding: utf-8 -*-
 """合并测试模块：test_component_packages.py（来源：test_component_packages.py, test_component_builder.py）。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 
 # ==================== 源自 test_component_packages.py ====================
 """独立 ZIP 的真实文件校验与替换失败回滚；helper 仅用替身。
 
-@author Author
+@author Env0i
 """
 import contextlib
 import hashlib
@@ -1233,7 +1233,7 @@ with cp.cloudflared_usage(path, root=root):
 # ==================== 源自 test_component_builder.py ====================
 """构建入口与 helper 的固定协议；不执行依赖安装或真实构建。
 
-@author Author
+@author Env0i
 """
 import io
 

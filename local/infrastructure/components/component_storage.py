@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """组件底层存储原语：路径计算、跨进程锁、helper 隔离执行、阶段/缓存回收与解压。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

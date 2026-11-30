@@ -20,7 +20,7 @@
 
 判据：auto_login.log 先出现「开始自动登录」，随后出现「[OK] 登录成功」→ 闭环通过。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

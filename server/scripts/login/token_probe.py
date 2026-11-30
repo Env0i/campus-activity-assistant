@@ -17,7 +17,7 @@
 - 日志里只出现 token 的 sha1 前 8 位，绝不打印 token 原文、姓名、学号；
 - 任何异常都只记一行，退出码恒为 0，避免 cron 反复告警。
 
-@author Author
+@author Env0i
 """
 import hashlib
 import json

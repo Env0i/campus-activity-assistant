@@ -11,7 +11,7 @@ index 729f912..c5be260 100644
 +的表驱动样例（仓库内无独立 json）；复现：python -m unittest local.tests.test_retry_policy。
  fake worker 场景不连学校站点，只验证 worker 输出 → task 事件的载荷链路。
  
- @author Author
+ @author Env0i
 diff --git a/local/tests/test_updater.py b/local/tests/test_updater.py
 index 5233fb7..f9e6dac 100644
 --- a/local/tests/test_updater.py

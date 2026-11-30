@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """服务器自动报名的登录失效复查、限时重登与锁冲突等待。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

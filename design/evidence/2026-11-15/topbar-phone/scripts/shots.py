@@ -27,7 +27,7 @@ waiting 带 is-warn 与 blink、connected 带 is-ok 不带 is-warn、已断开�
 #phone-pop-cap 是长期地址 / 临时地址、#phone-pop-note 非空、#phone-pop-rows 配对 4 组
 dt/dd、没配对 3 组（只看结构不看数字）。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

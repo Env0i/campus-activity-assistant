@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """独立于手机开关的自动恢复调度，只消费注入的检查结果与会话终态。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

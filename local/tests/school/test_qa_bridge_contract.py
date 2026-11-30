@@ -6,7 +6,7 @@
 local/tests 对工具与桥的引用当时是 0 处，所以没人发现。这里把「桥跟得上
 生产接口」「静态服务认得出所有资源」写成断言，让腐烂立刻变红。
 
-@author Author
+@author Env0i
 """
 import importlib.util
 import re

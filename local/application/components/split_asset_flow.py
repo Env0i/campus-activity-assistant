@@ -3,7 +3,7 @@
 
 只做流程编排；服务状态字段变更与锁管理由 AdvancedComponentService 自己的
 方法完成，本模块不直接触碰 service._lock。
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

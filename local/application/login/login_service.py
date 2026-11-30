@@ -4,7 +4,7 @@
 纯输出塑形：分类规则在 domain.login.login_rules，这里只把分类结果、会话三态、
 校时粗测拼成冻结契约的事件字段。不读文件、不起进程。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

@@ -5,7 +5,7 @@
 不会再出现。分数线是用户自己填的，本模块只把它当输入算「还差多少」，不判断奖学金
 资格。不做 IO、不读墙钟（决策 020）。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

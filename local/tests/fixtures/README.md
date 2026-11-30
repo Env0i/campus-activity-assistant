@@ -13,4 +13,4 @@
 - **`scrollIntoView` 等浏览器 API 不存在**：界面代码先 `typeof === "function"`
   再调用；用例要断言时自己给桩挂一个记录函数。
 
-@author Author
+@author Env0i

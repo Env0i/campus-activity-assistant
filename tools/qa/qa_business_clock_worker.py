@@ -28,7 +28,7 @@ ClockClient 进入生产 RetryBudget，并在「重试窗口在启动前已结�
 6) 受控超时按进程树收走本轮拥有的子进程；路径/哈希/输出/exit_code 落盘，
    绝不覆盖历史证据根。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

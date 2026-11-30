@@ -5,7 +5,7 @@
 学校时间文本→epoch 的换算函数由 composition root 注入（epoch_of）：domain 不得
 直接依赖 time_contract 等带全局时间源的具体模块。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

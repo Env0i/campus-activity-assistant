@@ -4,7 +4,7 @@
 
 只验证落盘形状、明文边界与降级结论；不读、不写任何真实凭据文件。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

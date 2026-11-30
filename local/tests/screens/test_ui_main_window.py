@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """合并测试模块：test_ui_main_window.py（来源：test_ui_main_window_list.py, test_ui_main_window_plan.py, test_ui_conflict_cancel.py, test_ui_rewards.py, test_terms_consent.py）。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from __future__ import annotations
 全部在 node 沙箱里跑真实的界面脚本（按 index.html 加载序），学校接口一律用本地桩，不连网。
 断行与像素以 Edge/WebView2 截图为准，这里不测。
 
-@author Author
+@author Env0i
 """
 
 import hashlib
@@ -762,7 +762,7 @@ out.push({ withSleep, withClock, alone });
 全部在 node 沙箱里跑真实的界面脚本（按 index.html 加载序），学校接口一律用本地桩，不连网。
 断行与像素以 Edge/WebView2 截图为准，这里不测。
 
-@author Author
+@author Env0i
 """
 
 
@@ -1242,7 +1242,7 @@ out.push({ auto, ten: $("#policy-text").innerHTML });
 全部在 node 沙箱里跑真实的界面脚本（按 index.html 加载序），学校接口一律用本地桩，不连网。
 断行与像素以 Edge/WebView2 截图为准，这里不测；定位（翻到行上方）用桩出来的矩形验算。
 
-@author Author
+@author Env0i
 """
 
 
@@ -1837,7 +1837,7 @@ class CancelWiringContractTests(unittest.TestCase):
 脚本按 index.html 加载序在 node 沙箱里回放；原型真源是 Main.dc.html 的 rwOf / .rw* 规则。
 断行与像素以 Edge/WebView2 截图为准，这里只测文本、类名与 CSS 规则是否存在。
 
-@author Author
+@author Env0i
 """
 
 import re

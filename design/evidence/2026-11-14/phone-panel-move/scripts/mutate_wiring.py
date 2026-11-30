@@ -19,7 +19,7 @@ local/tests/test_ui_panel_wiring.py（只跑这一份），变红的用例里第
   --ids 只跑指定编号；--out 写 markdown 结论表；--json 写机器可读结果。
 不联网、不构建、不起真实窗口。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

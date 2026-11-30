@@ -6,7 +6,7 @@
 里的 id 全部丢掉，所以日志、桥接返回和界面都拿不到学号与姓名。post 由调用方注入
 （grab.py 的 _post），本模块不做网络、不读文件、不读墙钟。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

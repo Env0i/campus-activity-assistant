@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """schema2 拆分资产缓存、指针组切换与功能级路由。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

@@ -5,7 +5,7 @@
 飞书通知、退出码映射，以及校时中途失效与预算到点两个收口函数。
 REPLY_STOP_HINTS 与 SubmitAborted 也在此定义，由 grab.py 保留同名引用。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

@@ -17,7 +17,7 @@ mutate_exits.py 相同——把那一行的状态赋值整行换成空语句；�
 
 行按「文件、函数、那一行的文字」定位，不按行号；定位不到就整体停下报告。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

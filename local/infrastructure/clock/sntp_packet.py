@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """SNTP 报文构造、校验解析与传输失败原因白名单分类。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

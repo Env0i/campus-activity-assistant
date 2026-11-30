@@ -3,7 +3,7 @@
 
 纯函数，供契约测试隔离求值：只接受值并返回值，不读 ui.json、不取时钟。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

@@ -33,7 +33,7 @@
 - 使用已安装的 Edge（channel=msedge）；装不了就标 blocked，禁止安装依赖；
 - 每个场景保存 DOM 断言、viewport、截图绝对路径与失败原因。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

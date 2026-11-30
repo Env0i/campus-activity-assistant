@@ -5,7 +5,7 @@
 显式 epoch/tick/quality，支持 wall_jump/advance/resync/expire；
 不做「所有方法均成功」的万能桩，未知配置抛错，默认零网络零真实数据。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

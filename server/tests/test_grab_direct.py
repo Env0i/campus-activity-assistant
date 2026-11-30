@@ -4,7 +4,7 @@
 
 全部用替身：假网络 / 假时钟 / 假 systemctl / 假重登子进程，绝不联网、
 不读取真实 server/data 或 config.json、不起 systemd。
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

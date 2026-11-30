@@ -7,7 +7,7 @@
 再反过来把新文件里不属于原文的行分类，分不进任何一类的必须为零。
 最后核对 plan-panel.js 留下的部分与开工 HEAD 相比只少了搬走的段。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

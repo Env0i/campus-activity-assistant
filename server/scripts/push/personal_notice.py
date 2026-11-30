@@ -12,7 +12,7 @@
 - 只在内存里比对：不回写预报名清单，也不触发任何报名动作；
 - 只处理「字段变化」与「连续缺失下架」，报名开放提醒仍归预报名 runner。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

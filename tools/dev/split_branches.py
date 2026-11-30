@@ -15,7 +15,7 @@ main 上是两版并存（server/ 与 local/），这里生成两条根目录即
     python tools/dev/split_branches.py            # 重建并推送
     python tools/dev/split_branches.py --dry-run  # 只在本地建，不推送
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

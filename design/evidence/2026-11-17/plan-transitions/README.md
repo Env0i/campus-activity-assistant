@@ -2,7 +2,7 @@
 
 开工 HEAD `c3eb9d0`，分支 `refactor/step1`。这一批只动前端，按用户定稿与画板改三处转移，并把旧行为的不变区逐格对照一遍。
 
-@author Author
+@author Env0i
 
 ## 改了哪些转移
 

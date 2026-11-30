@@ -10,7 +10,7 @@
 用法（仓库根执行，Python 一律带 -B）：
   python -B design/evidence/2026-11-14/phone-panel-move/scripts/revert_settings_check.py
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

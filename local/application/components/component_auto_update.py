@@ -3,7 +3,7 @@
 
 只处理 status == outdated 的组件：没启用过的不动，下载与等待由调用方通过参数注入。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

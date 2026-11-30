@@ -5,7 +5,7 @@
 ClockUnavailable/BudgetExhausted/time/log 等外部边界都在调用时经参数注入；
 本模块不 import grab、business_clock 或 time_contract。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

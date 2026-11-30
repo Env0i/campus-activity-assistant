@@ -12,7 +12,7 @@
   python -B design/evidence/<日期>/plan-machine/scripts/board_grid.py
       开工 HEAD 与当前工作区比：0 不同才算行为没变；同时打印每个阶段命中的组数
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """合并测试模块：test_concurrency_guards.py（来源：test_busy_matrix.py, test_lock_order.py）。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ _last_check 这类业务前置都经它摆）；本文件只负责「选动作�
 `_plan.published_status()` 与 `_plan_procs`（计划任务进程登记表）混在一起，
 这里拆成 plan 与 plan_procs 两列分别钉。
 
-@author Author
+@author Env0i
 """
 
 import sys
@@ -591,7 +591,7 @@ Api；规则三进服务类，其中「持 _emit_lock 调 emit」单独记进 OR
 事件发布在锁外；谁把发布挪进锁内，这道断言与规则一（_lock(5)→_emit_lock(3)
 降级）两道都抓。
 
-@author Author
+@author Env0i
 """
 
 import ast

@@ -11,7 +11,7 @@
 再把 grab.py / app.py / ui 拷进去。浏览器不打包——Windows 10/11 自带 Edge，
 grab.py 会按 Chrome → Edge → 自带内核的顺序找，省掉 150MB+。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

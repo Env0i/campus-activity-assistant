@@ -6,7 +6,7 @@
 - 读写异常一律按「没有持久设备信任」处理，调用方回落到重新配对。
 - 过期记录在下一次校验时顺便清理，不额外跑定时任务。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

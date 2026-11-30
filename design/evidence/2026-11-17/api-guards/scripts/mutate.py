@@ -15,7 +15,7 @@
 复跑（仓库根，用装齐本仓库依赖的解释器）：
     PYTHONIOENCODING=utf-8 python -B design/evidence/2026-11-17/api-guards/scripts/mutate.py
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

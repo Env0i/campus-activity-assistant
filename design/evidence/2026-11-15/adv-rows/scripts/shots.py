@@ -22,7 +22,7 @@ PhonePanel.busy / PhonePanel.pending / OcrPanel.note 等 → PhonePanel.paint() 
 严格判失败（任一即非 0 退出）：pageerror、console 里 type 为 error、任何不是
 127.0.0.1/localhost 的请求、端口绑定失败、PNG 不是有效图片。输出与 pairs.md 不写主机路径。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

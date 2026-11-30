@@ -33,7 +33,7 @@ OVERRIDES：人工复判的结论改写。脚本机械地只出「行为测试�
   dl === "failed"，两者互斥；installing 为假时 !installing 本来就为真，换掉不改变
   任何输入下的输出与请求，判「等价」。
 
-@author Author
+@author Env0i
 """
 
 # 认阶段

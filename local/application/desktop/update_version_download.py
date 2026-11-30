@@ -4,7 +4,7 @@
 从 update_service.run_version_download 拆出，隔离进度节流、增量/完整包选择、
 暂存清理与完整安装器兜底下载；UpdateService._lock 的读写仍留在 update_service。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

@@ -26,7 +26,7 @@ make_portable.py 的构建能力。
     python local/build/build_installer.py --source dist/campus-grab-exe-onedir
     python local/build/build_installer.py --iscc "D:/Inno Setup 6/ISCC.exe"
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

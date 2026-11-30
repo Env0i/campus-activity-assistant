@@ -9,7 +9,7 @@
 边界：只读 data/token_probe.log，只写 reports/token-lifetime.md；
 不发起任何网络请求，不改 session.json / state.json。
 
-@author Author
+@author Env0i
 """
 import os
 import re

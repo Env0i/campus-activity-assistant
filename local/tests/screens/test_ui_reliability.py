@@ -12,7 +12,7 @@
 每个用例都在独立的 node vm 上下文里跑完整 app.js，入口是真实事件回调
 （window.onBackend.*）与真实按钮动作，不直接改写渲染结果。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
 # 规范 · 组件细节取值（component-polish）
 
-@author Author
+@author Env0i
 
 > 2026-11-28 C2 精细化定稿。组件的圆角、阴影、描边、字号、交互态与动效一律按本页取档，
 > 不再各写各的；**视觉权威是原型 [Polish 画板](../prototype/workbench-2026-11/Polish.dc.html)**，

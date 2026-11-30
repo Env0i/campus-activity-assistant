@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """服务端验证码 OCR 模型解析与按需加载。
 
-@author Author
+@author Env0i
 """
 import os
 

@@ -14,7 +14,7 @@ legacy-globals.js）里找一字不差的一段；声明行允许在前面多一
   python -B design/evidence/2026-11-14/phone-panel-move/scripts/move_check.py [--json <文件>]
 
 不写主机路径；--json 把逐段落点写到给定文件（相对路径），供搬家对照表引用。
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

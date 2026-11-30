@@ -5,7 +5,7 @@
 50ms 切片短事件泵、统一有界收尾（冻结接纳、1 秒尾窗、成功粘性、单次最终核对）
 以及收尾异常退路优先级。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

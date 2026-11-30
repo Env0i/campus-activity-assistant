@@ -10,7 +10,7 @@
 用法（仓库根）：
     python -B design/evidence/2026-11-15/phone-link/scripts/mutate_link.py
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

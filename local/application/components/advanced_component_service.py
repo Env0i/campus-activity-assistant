@@ -15,7 +15,7 @@ import 任何网络/进程模块（分层边界契约），只做它之上的编
 取元数据 → 下载 → 用装机同一套规则校验 → 原子安装 → 失败回滚。
 
 规矩：下载只能由用户动作触发，不后台下载、不自动升级；不新增任何代理配置。
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

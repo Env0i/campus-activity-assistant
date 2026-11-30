@@ -17,7 +17,7 @@
  * 有个人动作、不能写收件人表，owner 入口的三重校验仍然生效，同一进程只建
  * 一条长连接。
  *
- * @author Author
+ * @author Env0i
  */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

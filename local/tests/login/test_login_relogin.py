@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """合并测试模块：test_login_relogin.py（来源：test_auto_login_rules.py, test_auto_relogin.py, test_silent_relogin.py, test_relogin_busy_order.py, test_login_probe.py）。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 
@@ -95,7 +95,7 @@ class AutoLoginStateTests(unittest.TestCase):
 # ==================== 源自 test_auto_relogin.py ====================
 """自动恢复调度的假时钟与接线回归；不读取本机凭据。
 
-@author Author
+@author Env0i
 """
 import threading
 import json
@@ -532,7 +532,7 @@ class LateWindowRuleTests(unittest.TestCase):
 全部离线：学校请求、时钟、OCR、中继都用替身。创建 app.Api 的用例一律经
 stop_auto_relogin_on_cleanup 收掉自动重登线程。
 
-@author Author
+@author Env0i
 """
 import tempfile
 import time
@@ -894,7 +894,7 @@ _is_busy_locked 看它；relogin_cancel 里 terminate 最多等 1 秒再按需�
 才退，与 process_tree.ProcessTree 一致。不起真实进程、不联网、不读真实数据目录；
 Api 经 stop_auto_relogin_on_cleanup 构造。
 
-@author Author
+@author Env0i
 """
 
 

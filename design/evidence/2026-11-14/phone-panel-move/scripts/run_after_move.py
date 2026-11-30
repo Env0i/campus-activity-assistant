@@ -10,7 +10,7 @@ mutate_reads.py 的行清单换成 rows_after_move.py 的 92 行（83 行安全�
   --shard i --shards n 分片；--out 写 markdown；--json 写机器可读结果；
   --merge s0.json … 合成分片。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

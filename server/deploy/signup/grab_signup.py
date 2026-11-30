@@ -23,7 +23,7 @@
       --name "活动名" [--lead 100] [--window 120] [--sign-end "2026-10-23 23:59:59"] \
       [--dry-run]
 
-@author Author
+@author Env0i
 """
 import argparse
 import os

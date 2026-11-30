@@ -3,7 +3,7 @@
 
 只用替身 opener 与源码静态检查，不发任何真实请求。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

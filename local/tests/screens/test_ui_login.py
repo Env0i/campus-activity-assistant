@@ -2,14 +2,14 @@
 # -*- coding: utf-8 -*-
 """合并测试模块：test_ui_login.py（来源：test_login_looks.py, test_login_machine.py, test_login_transitions.py, test_ui_login_capsule.py, test_ui_relogin_dialog.py）。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 
 # ==================== 源自 test_login_looks.py ====================
 """登录胶囊、详情卡和横幅的样式契约测试。
 
-@author Author
+@author Env0i
 """
 
 import re
@@ -234,7 +234,7 @@ out.push(readCard());
 # ==================== 源自 test_login_machine.py ====================
 """登录胶囊状态机与重新登录清单的结构测试。
 
-@author Author
+@author Env0i
 """
 
 
@@ -391,7 +391,7 @@ out.push(result);
 # ==================== 源自 test_login_transitions.py ====================
 """登录后端状态接线与新转移的用户可见行为测试。
 
-@author Author
+@author Env0i
 """
 
 
@@ -715,7 +715,7 @@ out.push({ count: inputs.length, bad });
 只看用户看得到的东西：胶囊文字、色调、副句、登录按钮文案与实心/描边。
 不对源码文本做断言，搬文件也不会红。
 
-@author Author
+@author Env0i
 """
 
 
@@ -1119,7 +1119,7 @@ out.push({ blocked, allowed });
 走不同入口，看用户看得到的东西：标题、副句、当前哪一步、底栏按钮、红字。
 不对源码文本做断言，搬文件也不会红。
 
-@author Author
+@author Env0i
 """
 
 

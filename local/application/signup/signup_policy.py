@@ -6,7 +6,7 @@
 子类覆盖的钩子（_log 与 _clock_error）延迟解析，本模块不 import grab 或
 business_clock，也不在 import 时绑定外部函数。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

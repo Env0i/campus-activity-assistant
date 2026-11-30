@@ -7,7 +7,7 @@
 
 用法：py -3.12 design/evidence/2026-11-29/fonts/scripts/capture_fonts.py
 """
-# @author Author
+# @author Env0i
 from __future__ import annotations
 
 import importlib.util

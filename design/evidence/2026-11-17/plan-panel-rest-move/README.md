@@ -1,6 +1,6 @@
 # 计划栏剩余段搬成模块（只搬）
 
-@author Author
+@author Env0i
 
 开工 HEAD `580c1c4`，分支 `refactor/step1`，执行日期 2026-11-17。`views/plan-panel.js`（748 行）整段搬空后只从磁盘删，暂存区一步没碰。只搬不改——函数体、常量、注释一字不差，只加 `export`、单行具名 `import` 与一行文件头注释。
 

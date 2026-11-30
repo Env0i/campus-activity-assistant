@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """合并测试模块：test_component_domain.py（来源：test_component_rules.py, test_advanced_features.py, test_reason_maps.py）。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ class ComponentCheckTimeoutTests(unittest.TestCase):
 全程离线：pip runner 用替身，ddddocr 用假模块，绝不执行真实安装、
 不取真实凭据、不加载真实识别模型。
 
-@author Author
+@author Env0i
 """
 
 import base64

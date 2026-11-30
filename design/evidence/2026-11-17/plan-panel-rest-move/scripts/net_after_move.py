@@ -10,7 +10,7 @@
 用法（仓库根执行）：
   python -B design/evidence/<日期>/plan-panel-rest-move/scripts/net_after_move.py --workers 4 --out <file>
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

@@ -10,7 +10,7 @@
 的写法与各动作读 `api._window` 的语义都不变。关停屏障仍归
 `application.desktop_lifecycle`，这里只管窗口本身。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

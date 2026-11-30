@@ -4,7 +4,7 @@
 从 grab.py 搬出，外部依赖（活动拉取、时钟、时间换算与筛选）在每次调用时经参数注入；
 本模块不 import grab 或任何基础设施/根模块，也不持有全局状态。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

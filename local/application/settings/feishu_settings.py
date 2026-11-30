@@ -5,7 +5,7 @@
 读不出来时拒绝保存——宁可这一次没存上，也不能把用户的其它配置覆盖掉。测试消息
 沿用现有 webhook 适配器，成功与失败原因都交给设置里就地显示。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

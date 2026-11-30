@@ -11,7 +11,7 @@
 * 预算从进程入口就生效，鉴权/校时/查目标都要受限；确认前再拦一次。
 * 已发出但没有确定结果的请求会一直算未决，下一次本地失败不能把它清掉。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

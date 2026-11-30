@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """合并测试模块：test_ui_components_and_phone.py（来源：test_component_machine.py, test_component_transitions.py, test_settings_adv_rows.py, test_phone_link.py, test_topbar_phone.py）。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from __future__ import annotations
 全部走 fixtures.ui_harness 的整页沙箱（run_js）：加载真实模块图，在沙箱里调
 componentState、phonePhase、ocrPhase，断言状态与派生事实；不开浏览器、不发请求。
 
-@author Author
+@author Env0i
 """
 
 import sys
@@ -272,7 +272,7 @@ out.push({ on: on, links: PHONE_LINK_STATES.slice(),
 「重试」或主按钮，只看用户看得到的结果（按钮在不在、能不能点、说明写的是哪句、有没有
 再取一次快照），不对源码文本做断言。两行都适用的转移，两行都断言。
 
-@author Author
+@author Env0i
 """
 
 
@@ -625,7 +625,7 @@ dom-contract.md）：状态句、圆点颜色、主按钮的文字与显隐、�
 进度条宽度、展开区开合，以及「同一时刻标题行只有一只按钮看得见」。
 走 fixtures.ui_harness 的整页沙箱（run_js），只看用户看得到的结果，不对源码文本断言。
 
-@author Author
+@author Env0i
 """
 
 
@@ -1243,7 +1243,7 @@ phone_access_state 快照，画一遍抽屉与顶栏，只看用户看得到的�
 「配过对没有」那几块（说明行、配对区、绿条、再配一台）与连接状态无关，同一快照
 下换 link 必须一个字不变。
 
-@author Author
+@author Env0i
 """
 
 
@@ -1462,7 +1462,7 @@ PhonePanel.pending，画一遍，只看用户看得到的结果——标识写�
 转圈出不出来、读屏念什么，详情卡的小 chip、大字、副句、底部提醒与每一行。
 样式表不在沙箱里，颜色与慢闪的最终样子由 design/evidence 里的截图脚本在 Edge 里核对。
 
-@author Author
+@author Env0i
 """
 
 

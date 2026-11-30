@@ -19,7 +19,7 @@
 
 运行方式：PYTHONPATH=. python -m unittest local.tests.test_installer_script
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

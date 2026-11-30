@@ -6,7 +6,7 @@
 绑定只允许回环或 Tailscale 专属 IPv4（由调用方先校验）；异常一律回可读
 错误码，绝不回堆栈、不记 body/cookie/配对码。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

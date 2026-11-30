@@ -4,7 +4,7 @@
 工厂函数体放这里（照 composition 下其他文件的写法）：self 写成 api，app.py 的模块级
 名字经 ns 取，不 import app。学号不在这条链上出现，worker 自己从登录态取。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

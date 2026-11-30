@@ -4,7 +4,7 @@
 读不出或格式异常返回空记录，绝不把坏文件抛成启动故障；写入复用
 prefs_store.atomic_write，不落盘活动名、通知文字或任何账号信息。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """合并测试模块：test_session_persistence.py（来源：test_session_persistence.py, test_session_writer.py）。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ build_exe 清理保留 OUT/data。
 
 运行方式（需用户授权后）：PYTHONPATH=. python -m unittest local.tests.test_session_persistence
 
-@author Author
+@author Env0i
 """
 
 import importlib

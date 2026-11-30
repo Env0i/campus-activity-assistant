@@ -4,7 +4,7 @@
 从 grab.py 的 cmd_grab 搬出：运行时密钥只绑进签名函数的 functools.partial，
 不另存为属性、不写日志、不落盘；预检不占调度账本次数与在途名额。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

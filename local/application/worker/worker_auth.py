@@ -4,7 +4,7 @@
 从 grab.py 搬出：全部外部依赖（HTTP 请求、token 读取、密钥解析、时钟采样、
 睡眠与日志）都在每次调用时由调用方注入，本模块不 import grab 或 infrastructure。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

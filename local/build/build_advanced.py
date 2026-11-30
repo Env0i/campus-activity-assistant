@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """在显式临时目录构建两个独立组件，不安装依赖，不改基础程序。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

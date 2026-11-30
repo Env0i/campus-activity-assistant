@@ -5,7 +5,7 @@
 断言以「状态 + 事件载荷」为准，不只断言布尔值；覆盖跨批冲突、空/倒置时间、
 重复 id、已报名项、同批并发、失败隔离、取消等待、停止后终态和 busy 锁。
 
-@author Author
+@author Env0i
 """
 
 from __future__ import annotations

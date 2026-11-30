@@ -39,7 +39,7 @@
 
 @article 安装器产物本地名是中文（校园活动预报名工具-安装版-<版>.exe），上传 GitHub 时
 统一改用 ASCII 资产名（GitHub 会规范化中文前缀，v1.1.0 已人工补救过一次）。
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

@@ -12,7 +12,7 @@ login_wait、最早一场离开放三十秒/三百秒/不可知铺开；只比�
   python -B design/evidence/2026-11-17/plan-transitions/scripts/run_warn_grid.py --self
   python -B design/evidence/2026-11-17/plan-transitions/scripts/run_warn_grid.py
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

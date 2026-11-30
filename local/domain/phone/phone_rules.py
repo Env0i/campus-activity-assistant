@@ -6,7 +6,7 @@
 被撑爆；验证码图（data:image/png;base64,）合法且有界时整段保留，非法/超限
 不放行。所有判断返回可判定的值或错误码，不抛异常给上层拼堆栈。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

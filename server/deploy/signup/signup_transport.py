@@ -3,7 +3,7 @@
 """服务器直发传输：守护线程发 GET signUp，物理并发上限 2，禁止自动重定向。
 
 不打印 token 与完整 URL；网络异常只回安全错误类别。
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

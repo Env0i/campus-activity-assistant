@@ -5,7 +5,7 @@
 开放前 10 分钟分批送进计划、修改计划暂停以及站内/托盘/飞书通知推送。
 持锁期间只读写内存状态，绝不持锁调端口、做 IO 或发事件。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

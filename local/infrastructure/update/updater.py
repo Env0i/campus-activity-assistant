@@ -4,7 +4,7 @@
 成功后 `os.replace` 原子保留，失败一律清理半成品。启动只接受临时目录里
 已校验的产物，绝不执行任意路径。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

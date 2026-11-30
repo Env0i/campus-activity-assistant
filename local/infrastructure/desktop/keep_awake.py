@@ -5,7 +5,7 @@ SetThreadExecutionState 的声明跟着调用它的线程走，所以声明与�
 按需启动的守护线程串行执行；只声明系统保持运行，不要求屏幕常亮。非 Windows
 或系统调用失败时不抛出，只把原因记在 last_error——防睡眠失败不能影响报名。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 

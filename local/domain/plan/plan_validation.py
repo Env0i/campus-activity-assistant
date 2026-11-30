@@ -5,7 +5,7 @@
 时间解析、模式分类、区间重叠判定与 TaskSpec 构造均由调用方注入。
 错误字典结构与 kind 名称是冻结契约，必须逐字保持一致。
 
-@author Author
+@author Env0i
 """
 from __future__ import annotations
 
