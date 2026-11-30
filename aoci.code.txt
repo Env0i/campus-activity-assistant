@@ -4,11 +4,11 @@
 .gitattributes[FC6T]: F:统一文本行尾为LF，保留Windows脚本和文本分发所需CRLF，AOCI索引单独固定LF | R:- | A:Git文本属性 | S:aoci索引必须是LF，切分支检出成CRLF会让索引服务读不出根清单
 .gitignore[FS6T]: F:排除机器配置、登录运行数据、构建产物、本地工具与本机AI工具目录、本机MCP宿主配置、计划草稿与证据截图 | R:- | A:Git忽略规则 | S:已跟踪文件仍受Git管理，忽略规则不能代替敏感内容审查；证据目录只忽略png/jpg/webp截图，文字台账与复现脚本仍入库
 AGENTS.md[SG8L]: F:规定协作者授权、敏感数据边界、架构分层与组合根分工、发版命令、升级演练、测试、AOCI治理与证据留存纪律，前端功能目录含score | R:code:CLAUDE.md | A:仓库Agent规则 | S:共享工作区不得覆盖他人修改；构建、测试、联网拉基线与提交分别受授权边界约束；自动加入规则选中的活动视为用户指定，但每场提交前必须通知并留撤销时间；新功能接线写进composition，app.py只加桥接方法；证据截图留本地，文字台账与复现脚本入库；发版前须用上一版客户端与当前代码各跑一次升级演练，旧客户端允许按预算失败但需记录判定与最长路径
-CHANGELOG.md[SV4L]: F:按版本倒序记录各正式版本与未发布段的用户可见变化，未发布段含自动加入与我的二课 | R:code:VERSION,code:tools/release/release.py | A:变更记录 | S:发版说明取最新正式版本一节，发版时把未发布段改成版本号；旧版本段不追改，也不写内部编号与临时路径
+CHANGELOG.md[SV4L]: F:按版本倒序记录各正式版本与未发布段的用户可见变化，顶部为1.4.0（我的二课、按规则自动加入、界面换新字体） | R:code:VERSION,code:tools/release/release.py | A:变更记录 | S:发版说明取最新正式版本一节，发版时把未发布段改成版本号；旧版本段不追改，也不写内部编号与临时路径；1.3.4安装版走增量，1.3.3及更早下载完整更新包
 CLAUDE.md[SG5T]: F:导入共同规则并补充Claude原型预览、尾注与测试边界 | R:code:AGENTS.md | A:Claude宿主指引 | S:-
 LICENSE[SG4T]: F:声明MIT授权、保留版权许可条件及免责条款 | R:- | A:MIT许可 | S:-
-README.md[SG6M]: F:介绍工具的下载、时间轴界面、手机遥控、隐私边界与常见问题，是发布页之外的总入口 | R:code:local/README.md,code:server/README.md | A:使用与文档导航 | S:截图必须是脱敏演示数据；下载表里的资产名必须与Release实际附件一致，区分单EXE/ZIP与安装版程序目录，并标明1.2.1及更早停止维护
-VERSION[FV7T]: F:提供发行和运行版本号的唯一文本来源（当前为1.3.4） | R:code:tools/release/release.py | A:版本字符串 | S:不能只修改界面显示版本，构建和发布也从该文件取值；发布tag只由它推导，已发布的tag不重用
+README.md[SG6M]: F:介绍工具的下载、时间轴界面、手机遥控、隐私边界与常见问题，含头图、二课与自动加入截图，是发布页之外的总入口 | R:code:local/README.md,code:server/README.md,code:design/brand/tools/readme_images.py | A:使用与文档导航 | S:截图必须是脱敏演示数据；下载表资产名与Release附件一致，区分单EXE/ZIP与安装版程序目录；头图与截图由readme_images.py生成并尊重减少动画；1.2.1及更早停止维护
+VERSION[FV7T]: F:提供发行和运行版本号的唯一文本来源（当前为1.4.0） | R:code:tools/release/release.py | A:版本字符串 | S:不能只修改界面显示版本，构建和发布也从该文件取值；发布tag只由它推导，已发布的tag不重用
 requirements-dev.txt[FQ3T]: F:固定开发静态检查器版本 | R:code:ruff.toml | A:开发依赖安装 | S:开发检查依赖不进入运行包。
 ruff.toml[FQ5T]: F:配置Python静态检查范围及存量例外 | R:code:requirements-dev.txt | A:ruff check local server tools | S:仅E9及F；例外只减不增，不能新增忽略来消告警。
 
@@ -65,6 +65,7 @@ README.md[SU4T]: F:说明入场券标志的尺寸、配色、导出方式与历�
 ===/<repository>/design/brand/tools/===
 export.js[XU5T]: F:使用无头Edge将SVG拼板栅格化，校验透明度并导出PNG及ICO | R:code:design/brand/tools/pngkit.js | A:品牌资源导出脚本 | S:-
 pngkit.js[LU4T]: F:以Node内置压缩库读写PNG、裁图并封装多尺寸ICO | R:code:design/brand/tools/export.js | A:decode,encode,crop,ico | S:-
+readme_images.py[TN6M]: F:生成README头图SVG与界面截图：点阵屏倒数到开放、三场依次报名成功，真实local/ui注入演示数据，减少动画时停在成功帧 | R:code:docs/images/readme-hero.svg,code:design/evidence/2026-11-28/c2-polish/scripts/capture_c2.py,code:design/evidence/2026-11-29/second-classroom/scripts/capture_score.py,code:README.md | A:build_hero,render_title,open_page,main | S:只注入假桥接与编造活动；不连外网、不读真实配置；标题用自带得意黑渲成透明PNG嵌SVG；减少动画只留成功帧；产物写docs/images
 
 ===/<repository>/design/decisions/===
 001-product-naming.md[SU6T]: F:确定正式产品名称、窄窗短标签及发行资产命名 | R:code:VERSION | A:产品命名决策 | S:历史视觉名称不可作为当前运行时产品名
@@ -1602,7 +1603,7 @@ push_card.py[IU5T]: F:向指定飞书会话发送菜单或空列表测试卡 | R
 
 ===/<repository>/tools/code_shape/===
 README.md[SQ7S]: F:定义代码大小分层、名单收紧及模块守卫口径 | R:code:tools/code_shape/check.py,code:tools/code_shape/ui_modules.mjs | A:规则说明,检查命令 | S:名单只减不增；匿名函数按出现顺序标识，前插导致键错位需人工批准仅改键不改数值。
-baseline.json[FQ7M]: F:记录存量超限文件函数测试与多赋值属性类，含app.py拆分后的收紧值 | R:code:tools/code_shape/check.py | A:files,functions,test_functions,classes | S:记录值只允许收紧，甲档与类含原因；不是豁免新增或增长的许可。按路径::名字记账，函数搬到新文件即算新函数须≤60行；收紧只用check.py --tighten；composition拆分后app.py与Api.__init__退出大盘名单
+baseline.json[FQ7M]: F:记录存量超限文件函数测试与多赋值属性类，含app.py拆分后与1.4.0前的收紧值 | R:code:tools/code_shape/check.py | A:files,functions,test_functions,classes | S:记录值只允许收紧，甲档与类含原因；不是豁免新增或增长的许可；按路径::名字记账，函数搬到新文件即算新函数须≤60行；收紧只用check.py --tighten；composition拆分后app.py与Api.__init__退出大盘名单；发版前收紧app.py与grab.py记录
 check.py[XQ8L]: F:按统一物理行与属性量法比对和收紧代码大小名单 | R:code:tools/code_shape/baseline.json,code:tools/code_shape/jsfuncs.mjs | A:collect,compare,tighten,main | S:新未跟踪源码也查；Python函数不含装饰器且嵌套单算；属性仅三方法以上赋值；缺node只读可跳JS，init/tighten拒写防删名单。
 jsfuncs.mjs[XQ6T]: F:向大小守卫输出JS函数范围与物理行JSON | R:code:tools/code_shape/jsscan.mjs,code:tools/code_shape/check.py | A:命令行文件列表 | S:末行无换行补一行；量法保留匿名函数位置供调用方归一化。
 jslex.mjs[KQ7M]: F:无依赖扫描JS记号、模板插值及括号深度 | R:code:tools/code_shape/jsscan.mjs,code:tools/code_shape/ui_refs.mjs | A:tokenize,matchBrackets,braceDepths,KEYWORDS | S:模板插值展开普通记号并计花括号深度；正则不闭合回退为除号，文本段本身不当引用。

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-19T01:08:33Z",
-  "updated_at": "2026-11-30T06:54:37Z",
+  "updated_at": "2026-11-30T07:25:27Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -65,9 +65,9 @@
     },
     "CHANGELOG.md": {
       "role": "index",
-      "sha256": "e5d5d35442fa21875288c7673b0e7301af9e14800663e1070cf9be6324192378",
-      "size": 57429,
-      "normalized_sha256": "e5d5d35442fa21875288c7673b0e7301af9e14800663e1070cf9be6324192378"
+      "sha256": "8ee6c11a1e38cb1226ac358001b9637f3c79aa85ea39403e0bee9e2a0ea57d5f",
+      "size": 57841,
+      "normalized_sha256": "8ee6c11a1e38cb1226ac358001b9637f3c79aa85ea39403e0bee9e2a0ea57d5f"
     },
     "CLAUDE.md": {
       "role": "index",
@@ -83,21 +83,21 @@
     },
     "README.md": {
       "role": "index",
-      "sha256": "97b97ccfec304d9a2f3aa687cdbc90e83dead1d9b992458ac8b7eda28f98a4c1",
-      "size": 15377,
-      "normalized_sha256": "97b97ccfec304d9a2f3aa687cdbc90e83dead1d9b992458ac8b7eda28f98a4c1"
+      "sha256": "9b8dba992c64f3e6f9169964bf0183bf2d18ac99aac73a715042bdc4fc23574f",
+      "size": 15535,
+      "normalized_sha256": "9b8dba992c64f3e6f9169964bf0183bf2d18ac99aac73a715042bdc4fc23574f"
     },
     "VERSION": {
       "role": "index",
-      "sha256": "d8d73c570e870230d60ad3c1a73315c61e3e61d0149defcd662bbecf91e26ad3",
+      "sha256": "74b860b3270666137a4d543c3e3d1e4e473d54636f7593d1c17bf693e6540bbe",
       "size": 5,
-      "normalized_sha256": "d8d73c570e870230d60ad3c1a73315c61e3e61d0149defcd662bbecf91e26ad3"
+      "normalized_sha256": "74b860b3270666137a4d543c3e3d1e4e473d54636f7593d1c17bf693e6540bbe"
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "a7d26f20ec4d132f35d9eb6c570c3cbd174126719117937cc9ec20d2232bccbe",
-      "size": 446146,
-      "normalized_sha256": "a7d26f20ec4d132f35d9eb6c570c3cbd174126719117937cc9ec20d2232bccbe"
+      "sha256": "353a74e3409cf731964d872b1f1b6ea1177cde95100c4516f2c18f786e372f1b",
+      "size": 447009,
+      "normalized_sha256": "353a74e3409cf731964d872b1f1b6ea1177cde95100c4516f2c18f786e372f1b"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -436,6 +436,12 @@
       "sha256": "4e2511ba818b752578cda76c30124c76422f9469a6fbeb4ff02e5b47c7a8018f",
       "size": 4537,
       "normalized_sha256": "4e2511ba818b752578cda76c30124c76422f9469a6fbeb4ff02e5b47c7a8018f"
+    },
+    "design/brand/tools/readme_images.py": {
+      "role": "index",
+      "sha256": "ec0e39aed34f18d5381fc028621d98c684789be37cd3a426457957d7c17d0d30",
+      "size": 15315,
+      "normalized_sha256": "13db518b165c8edc79a77aa324df1fb73d1478386fc090c8f80d7b3ac2f39386"
     },
     "design/check_refs.py": {
       "role": "index",
@@ -9799,6 +9805,12 @@
       "sha256": "33589cb116c830813b5dd1e5532f25f4dd8fe3ad528bceacae0a718540bec08f",
       "size": 246984
     },
+    "docs/images/readme-hero.svg": {
+      "role": "observe",
+      "sha256": "99e641cc0e75d08dcefb25e9aaae026d23b73fa69d471313c6a4aad075227395",
+      "size": 160791,
+      "normalized_sha256": "08d38db7a3d636c38822e852ef27592c32e7f3b1490f38290d5f31894c323f22"
+    },
     "docs/superpowers/specs/2026-10-31-phone-access-channel-design.md": {
       "role": "index",
       "sha256": "38dc3cc832b1465f821429736d28b472fe6f76794a35e46a4d2b8ce750ed3f24",
@@ -12942,9 +12954,9 @@
     },
     "tools/code_shape/baseline.json": {
       "role": "index",
-      "sha256": "dd1b90808280f6c646783f368c3df9723285da46a5927fcb01818a7a9c839c60",
+      "sha256": "f396885ab4d19c318f29ee728f9d919811a0de17a42bafd480ca6f5ccb0414f8",
       "size": 10893,
-      "normalized_sha256": "dd1b90808280f6c646783f368c3df9723285da46a5927fcb01818a7a9c839c60"
+      "normalized_sha256": "f396885ab4d19c318f29ee728f9d919811a0de17a42bafd480ca6f5ccb0414f8"
     },
     "tools/code_shape/check.py": {
       "role": "index",
