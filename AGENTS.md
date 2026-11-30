@@ -105,6 +105,9 @@ python -m unittest discover -s local/tests -p "test_signup_plan.py" -k <用例�
 python -m pytest server/tests
 python -m pytest server/tests/test_watchlist_safety.py -k <用例名片段>
 
+# 发版审计：打包、依赖锁、安装脚本与发版产物检查；CI 每次推送也跑一遍
+python -m pytest tools/release/tests -q
+
 # Node 离线测试：不连网，不读真实配置
 node server/bot/test_bot_runtime.js
 node server/bot/test_handled_messages.js
