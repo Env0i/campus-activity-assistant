@@ -1317,6 +1317,13 @@
       "w": 1280,
       "h": 1080,
       "title": "我的二课：成绩单、活动得分与及格线（决策 020）"
+    },
+    "Autostart.dc.html": {
+      "x": 0,
+      "y": 40840,
+      "w": 1280,
+      "h": 900,
+      "title": "登录 Windows 后自动在后台启动（昨晚到今早的故事板：开关与确认、托盘待命、后台通知、没跑完的计划；挪了位置等三种情况）"
     }
   },
   "order": [
@@ -1504,7 +1511,8 @@
     "RunAppend.dc.html",
     "Score.dc.html",
     "FilterBar.dc.html",
-    "Fonts.dc.html"
+    "Fonts.dc.html",
+    "Autostart.dc.html"
   ],
   "notes": {},
   "designSystems": []

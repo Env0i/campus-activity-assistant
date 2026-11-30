@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>登录 Windows 后自动在后台启动（决策 021 原型）</title>
+<!-- 静态画板：决策 design/decisions/021-autostart-background.md 的原型，假数据。
+     一张故事板：上面是「昨晚到今早」的时间轴，下面每块界面对齐到它出现的那个时刻；
+     字体与色值照 Score 画板（Inter + 得意黑，深色点阵板、琥珀）。 -->
+<style>
+@font-face{font-family:"Inter";src:url("fonts/InterVariable.woff2") format("woff2");font-weight:100 900}
+@font-face{font-family:"Smiley Sans";src:url("fonts/SmileySans-Oblique.ttf.woff2") format("woff2");font-weight:400}
+:root{--hall:#e8ecef;--paper:#fff;--paper-2:#f4f6f8;--ink:#1a1f24;--ink-2:#4e5964;--ink-3:#616c76;--line:#dde3e8;--line-2:#c5cdd4;
+--blue:#1e5a8c;--blue-tint:#e3edf6;--board:#121513;--board-2:#1b201c;--board-line:#2c332e;--board-line-2:#4b544d;--on-board:#ecefea;--on-board-2:#a7afa9;--on-board-3:#7e8781;
+--amber:#ffb020;--amber-dim:#b98319;--led-off:#232823;--ok:#146c43;--warn:#6b4100;--warn-tint:#fff0d4;--line-warn:#e9c98a;
+--ui:"Inter","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;--title:"Smiley Sans","Microsoft YaHei UI",sans-serif;
+--dots:radial-gradient(circle at 1.5px 1.5px,rgba(255,255,255,.045) 1px,transparent 1.4px) 0 0/6px 6px}
+*{box-sizing:border-box}
+body{margin:0;width:1280px;height:900px;background:var(--hall);color:var(--ink);font:13px/1.5 var(--ui);font-feature-settings:"tnum" 1;-webkit-font-smoothing:antialiased}
+.wrap{padding:28px}
+
+/* 时间轴：整张画板唯一的重点 */
+.story{position:relative;height:262px;border-radius:16px;background:var(--dots),var(--board);color:var(--on-board);box-shadow:inset 0 0 0 1px var(--board-line);overflow:hidden}
+.story h1{position:absolute;left:28px;top:22px;margin:0;padding-left:11px;border-left:3px solid var(--amber);font:400 24px/1.1 var(--title);letter-spacing:.03em}
+.story .sub{position:absolute;left:42px;top:54px;margin:0;color:var(--on-board-2);font-size:13px}
+.story .where{position:absolute;right:28px;top:26px;color:var(--on-board-3);font-size:12px}
+.axis{position:absolute;left:28px;right:28px;top:176px;height:2px;background:linear-gradient(90deg,var(--board-line-2) 0 34.3%,var(--amber) 34.3% 100%)}
+.nd{position:absolute;top:169px;width:16px;height:16px;margin-left:-8px;border-radius:50%}
+.nd.past{background:var(--board);box-shadow:inset 0 0 0 2px var(--on-board-3)}
+.nd.off{background:var(--board);box-shadow:inset 0 0 0 2px var(--board-line-2)}
+.nd.now{background:var(--amber);box-shadow:0 0 0 5px rgba(255,176,32,.22)}
+.nd.on{background:var(--board);box-shadow:inset 0 0 0 2px var(--amber)}
+.lb{position:absolute;top:194px;transform:translateX(-50%);text-align:center;white-space:nowrap}
+.lb b{display:block;font:600 14px/1.2 var(--ui)}
+.lb span{display:block;margin-top:3px;color:var(--on-board-2);font-size:12px}
+.lb.dim b{color:var(--on-board-2)}
+.lb .t{display:block;color:var(--on-board-3);font:500 12px var(--ui)}
+.led{position:absolute;top:96px;transform:translateX(-50%)}
+.led svg{display:block;height:52px}
+.led svg circle{fill:var(--led-off)}.led svg circle.on{fill:var(--amber)}
+.lb.now b{color:var(--amber)}
+
+/* 时间轴下面：界面片段对齐各自的时刻 */
+.frames{display:grid;grid-template-columns:330px 196px 296px 342px;gap:20px;margin-top:18px;align-items:start}
+.tick{height:18px;margin:0 auto;width:2px;background:var(--line-2)}
+.cap{margin:6px 0 8px;color:var(--ink-3);font-size:12px;text-align:center}
+
+/* A 设置里的一行与确认框 */
+.set{border-radius:12px;background:var(--paper);box-shadow:0 1px 2px rgba(17,29,38,.06),0 0 0 1px var(--line);overflow:hidden}
+.set .hd{display:flex;align-items:center;gap:10px;padding:12px 14px}
+.ic{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:8px;background:var(--paper-2);box-shadow:inset 0 0 0 1px var(--line)}
+.ic svg{width:17px;height:17px;fill:none;stroke:var(--ink-2);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tt{flex:1;min-width:0}.tt b{display:block;font-size:13px}.st{display:flex;align-items:center;gap:6px;color:var(--ok);font-size:11.5px}.st i{width:6px;height:6px;border-radius:50%;background:currentColor}
+.st.warn{color:#8f5600}
+.sw{position:relative;flex:none;width:36px;height:20px;border-radius:999px;background:var(--ok)}.sw::after{content:"";position:absolute;right:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.set ul{margin:0;padding:8px 14px 10px 28px;border-top:1px dashed var(--line);color:var(--ink-2);font-size:11.5px}
+.set li{margin:2px 0}
+.dlg{margin-top:12px;border-radius:12px;overflow:hidden;background:var(--paper);box-shadow:0 18px 40px rgba(17,29,38,.18),0 0 0 1px var(--line)}
+.dlh{padding:12px 16px;background:var(--dots),var(--board);color:var(--on-board)}
+.dlh h3{margin:0;padding-left:9px;border-left:3px solid var(--amber);font-size:15px}
+.dlb{margin:0;padding:10px 16px 2px 30px;color:var(--ink-2);font-size:12px}.dlb li{margin:0 0 6px}.dlb b{color:var(--ink)}
+.dlf{display:flex;justify-content:flex-end;gap:8px;padding:8px 16px 12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 11px;border-radius:8px;font:600 12px var(--ui);white-space:nowrap}
+.btn-line{background:var(--paper);box-shadow:inset 0 0 0 1px var(--line-2);color:var(--ink)}.btn-solid{background:var(--ink);color:#fff}
+
+/* C 托盘：Windows 任务栏右下角 */
+.desk{position:relative;height:196px;border-radius:12px;background:#dfe5ea;box-shadow:0 0 0 1px var(--line);overflow:hidden}
+.desk .menu{position:absolute;right:46px;bottom:56px;width:132px;padding:4px;border-radius:8px;background:#fbfbfb;box-shadow:0 8px 24px rgba(17,29,38,.18),0 0 0 1px rgba(0,0,0,.06);font-size:12px}
+.desk .menu span{display:block;padding:6px 10px;border-radius:5px}.desk .menu span.on{background:#eef1f4;font-weight:600}
+.task{position:absolute;left:0;right:0;bottom:0;height:46px;display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:0 12px;background:#f3f3f3;box-shadow:0 -1px 0 rgba(0,0,0,.06)}
+.task .g{width:14px;height:14px;border-radius:3px;background:#b8c0c7}
+.task img{width:18px;height:18px;padding:2px;border-radius:4px;background:#e4e8ec}
+.task .clk{text-align:right;font:500 11px/1.25 var(--ui);color:var(--ink)}
+.bubble{position:absolute;left:12px;top:12px;right:12px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.7);color:var(--ink-2);font-size:11.5px}
+
+/* D 通知 */
+.toast{border-radius:10px;background:#2b2b2b;color:#fff;box-shadow:0 12px 28px rgba(0,0,0,.24);padding:12px 14px}
+.toast+.toast{margin-top:10px}
+.toast .app{display:flex;align-items:center;gap:6px;color:#c8c8c8;font-size:11px}.toast .app img{width:12px;height:12px}
+.toast b{display:block;margin:6px 0 2px;font-size:13px}.toast p{margin:0;color:#dedede;font-size:12px}
+.toast .acts{display:flex;gap:6px;margin-top:10px}.toast .acts span{flex:1;height:26px;border-radius:4px;background:#3d3d3d;text-align:center;line-height:26px;font-size:12px}
+.also{margin:10px 0 0;color:var(--ink-3);font-size:12px;text-align:center}
+
+/* E 叫回窗口：主界面顶部 */
+.win{border-radius:12px;overflow:hidden;background:var(--hall);box-shadow:0 18px 40px rgba(17,29,38,.14),0 0 0 1px var(--line)}
+.top{display:flex;align-items:center;gap:8px;height:44px;padding:0 14px;background:var(--hall)}
+.top img{width:22px;height:22px}.top b{font:400 17px var(--title);letter-spacing:.03em}
+.top .tm{margin-left:auto;color:var(--ink-3);font-size:11px}.top .tm em{margin-left:4px;color:var(--ink);font:600 13px var(--ui);font-style:normal}
+.ban{margin:0 10px 10px;padding:10px 12px;border-radius:10px;background:var(--warn-tint);box-shadow:inset 0 0 0 1px var(--line-warn);color:var(--warn);font-size:12.5px}
+.ban b{color:#4f3000}
+.ban ul{margin:6px 0 0;padding:0;list-style:none}
+.ban li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid rgba(233,201,138,.6);color:var(--ink);font-size:12px}
+.ban li span{color:var(--ink-3)}
+.ban .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+.ghost{height:70px;margin:10px;border-radius:10px;background:var(--paper);box-shadow:0 0 0 1px var(--line);opacity:.55}
+
+/* 底部：另外两种情况 */
+.edge{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;margin-top:26px;padding-top:18px;border-top:1px solid var(--line-2)}
+.edge h4{margin:0 0 8px;font-size:13px}
+.edge p{margin:0;color:var(--ink-2);font-size:12px}
+.miss{display:flex;align-items:center;gap:10px;margin:0 14px 12px;padding:8px 10px;border-radius:8px;background:var(--warn-tint);box-shadow:inset 0 0 0 1px var(--line-warn);color:#8f5600;font-size:11.5px}
+.miss .btn{margin-left:auto;height:26px}
+</style>
+</head>
+<body><div class="wrap">
+
+<section class="story">
+  <h1>登录 Windows 后自动在后台启动</h1>
+  <p class="sub">电脑重启以后，工具自己回来待命；手动的计划不会替你开始。</p>
+  <span class="where">设置里「程序」一组，默认关</span>
+  <div class="axis"></div>
+
+  <span class="nd past" style="left:165px"></span>
+  <div class="lb" style="left:165px"><span class="t">昨晚 22:40</span><b>打开开关</b></div>
+
+  <span class="nd off" style="left:306px"></span>
+  <div class="lb dim" style="left:306px"><span class="t">23:10</span><b>电脑重启</b><span>还有 2 场没开放</span></div>
+
+  <div class="led" style="left:448px"><svg id="led" viewBox="0 0 33 7" aria-label="07:58"></svg></div>
+  <span class="nd now" style="left:448px"></span>
+  <div class="lb now" style="left:448px"><b>登录 Windows</b><span>工具在托盘待命</span></div>
+
+  <span class="nd on" style="left:714px"></span>
+  <div class="lb" style="left:714px"><span class="t">07:59</span><b>有事才通知</b></div>
+
+  <span class="nd on" style="left:1053px"></span>
+  <div class="lb" style="left:1053px"><span class="t">08:20</span><b>叫回窗口</b></div>
+</section>
+
+<div class="frames">
+  <div>
+    <div class="tick"></div><p class="cap">设置「程序」组新增一行，第一次打开先确认</p>
+    <div class="set">
+      <div class="hd"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M7.5 6.5a7 7 0 1 0 9 0"/></svg></span><div class="tt"><b>登录 Windows 后自动在后台启动</b><span class="st"><i></i>已开启 · 下次登录时在后台启动</span></div><span class="sw"></span></div>
+      <ul><li>登录进 Windows 之后才启动，停在登录界面时不运行</li><li>睡眠或合盖时工具也停，到点照样会错过</li></ul>
+    </div>
+    <div class="dlg">
+      <div class="dlh"><h3>登录 Windows 后自动启动？</h3></div>
+      <ul class="dlb">
+        <li>每次登录都在后台启动，托盘有图标，<b>双击叫回窗口</b>。</li>
+        <li>自动加入照常报名；<b>手动的计划不会替你开始</b>。</li>
+        <li>会在启动项里加一项，关掉开关就删掉。</li>
+      </ul>
+      <div class="dlf"><span class="btn btn-line">先不打开</span><span class="btn btn-solid">打开自动启动</span></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="tick"></div><p class="cap">不弹窗口，只在托盘</p>
+    <div class="desk">
+      <div class="menu"><span class="on">显示窗口</span><span>退出</span></div>
+      <div class="task"><span class="g"></span><img src="../../brand/svg/logo-small.svg" alt=""><span class="g"></span><span class="clk">07:58<br>11-08</span></div>
+    </div>
+  </div>
+
+  <div>
+    <div class="tick"></div><p class="cap">平时安静，有事才发系统通知</p>
+    <div class="toast"><span class="app"><img src="../../brand/svg/logo-small.svg" alt="">校园活动预报名工具</span><b>上次的报名计划没跑完</b><p>电脑重启前还有 2 场没到开放时间，没有替你接着报。</p><div class="acts"><span>显示窗口</span><span>知道了</span></div></div>
+    <div class="toast"><span class="app"><img src="../../brand/svg/logo-small.svg" alt="">校园活动预报名工具</span><b>登录已失效</b><p>自动登录也没成功，规则选中的活动到点会报不上。</p><div class="acts"><span>显示窗口</span><span>知道了</span></div></div>
+    <p class="also">配了飞书时，同一条也发到飞书群。</p>
+  </div>
+
+  <div>
+    <div class="tick"></div><p class="cap">叫回窗口，顶部横幅列出没跑完的场次</p>
+    <div class="win">
+      <div class="top"><img src="../../brand/svg/logo.svg" alt=""><b>校园活动预报名工具</b><span class="tm">北京时间<em>08:20:14</em></span></div>
+      <div class="ban">
+        <b>上次的报名计划没跑完。</b>重启前这 2 场还没开放，没有替你接着报。
+        <ul>
+          <li>青年创新创业实训沙龙<span>11-08 14:00 开放</span></li>
+          <li>简历门诊：一对一改简历<span>11-08 16:00 开放</span></li>
+        </ul>
+        <div class="acts"><span class="btn btn-line">知道了</span><span class="btn btn-solid">重新勾上这 2 场</span></div>
+      </div>
+    </div>
+    <p class="cap" style="text-align:left">「重新勾上」只放回勾选，开始计划还是你自己点；已经开放或截止的不列。</p>
+  </div>
+</div>
+
+<div class="edge">
+  <div>
+    <h4>单文件版挪了位置</h4>
+    <div class="set">
+      <div class="hd"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M7.5 6.5a7 7 0 1 0 9 0"/></svg></span><div class="tt"><b>登录 Windows 后自动在后台启动</b><span class="st warn"><i></i>启动项指向的程序不在了</span></div><span class="sw"></span></div>
+      <div class="miss"><span>下次登录不会自动启动。</span><span class="btn btn-line">改成现在这个</span></div>
+    </div>
+  </div>
+  <div>
+    <h4>条款更新后还没同意</h4>
+    <p>后台启动后不做任何学校动作，直接弹出窗口请你先看条款；同意之前不检查登录、不刷新列表、不自动加入。</p>
+  </div>
+  <div>
+    <h4>已经开着一份</h4>
+    <p>后台启动的那一次直接退出，不抢到前台；正在用的窗口不受影响。安装版升级后启动项照样有效，卸载时一并删掉。</p>
+  </div>
+</div>
+
+</div>
+<script>
+/* 点阵字形照 local/ui/led.js（5×7，冒号一列），只画 07:58 */
+(function () {
+  var G = {"0":["01110","10001","10011","10101","11001","10001","01110"],"5":["11111","10000","11110","00001","00001","10001","01110"],
+           "7":["11111","00001","00010","00100","01000","01000","01000"],"8":["01110","10001","10001","01110","10001","10001","01110"],
+           ":":["0","0","1","0","1","0","0"]};
+  var svg = document.getElementById("led"), ns = "http://www.w3.org/2000/svg", x = 0, text = "07:58";
+  for (var i = 0; i < text.length; i++) {
+    var g = G[text[i]];
+    for (var r = 0; r < 7; r++) for (var c = 0; c < g[0].length; c++) {
+      var d = document.createElementNS(ns, "circle");
+      d.setAttribute("cx", x + c + .5); d.setAttribute("cy", r + .5); d.setAttribute("r", .36);
+      if (g[r][c] === "1") d.setAttribute("class", "on");
+      svg.appendChild(d);
+    }
+    x += g[0].length + (i < text.length - 1 ? 1 : 0);
+  }
+  svg.setAttribute("viewBox", "0 0 " + x + " 7");
+})();
+</script>
+</body></html>
