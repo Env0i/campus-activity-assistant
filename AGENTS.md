@@ -90,9 +90,9 @@
 
 以下命令都在仓库根执行。本机测试环境是 Python 3.12（Windows 上是 `py -3.12`），README 写的最低版本是 3.10。
 
-推送到远端后，持续集成会自动跑下面全部测试与检查（.github/workflows/ci.yml）。
+推送到远端后，持续集成会自动跑下面全部测试与检查（.github/workflows/ci.yml），含 `tools/release/tests`。
 
-**提交钩子**：clone 或换机器后先跑一次 `git config core.hooksPath .githooks`，否则 `.githooks/` 里的检查不会触发，而且不报错。用 `git config core.hooksPath` 确认是否已设。
+**提交钩子**：clone 或换机器后先跑一次 `git config core.hooksPath .githooks`，否则 `.githooks/` 里的检查不会触发，而且不报错。用 `git config core.hooksPath` 确认是否已设。pre-commit 拦敏感路径与内容、查 ruff 与 node 语法，pre-push 跑发版审计与机器人测试、拦手动推版本 tag 与强推 main，commit-msg 拦计划编号与本机路径；钩子可被 `--no-verify` 跳过，CI 才是最后一道关。
 
 ```bash
 # 本机版全量；仓库在共享盘上，要跑几分钟
@@ -152,7 +152,7 @@ python tools/release/rehearse_upgrade.py --client-ref v<上一版本号> --base-
   - **冻结测试文件总数**：`local/tests/` 下核心测试文件已按业务域收敛为 **39 个**。除新增顶层独立业务域外，**禁止新建任何 `test_*.py` 文件**；新用例必须写入对应业务域的既有测试文件中。
   - **只守两头，不守中间接线**：优先编写 `local/domain/` 纯函数表驱动单测（零 Mock、零线程、零 I/O）与最外层前后端返回结构契约。**禁止编写**锁定内部方法调用链、私有属性名、monkeypatch 路径（如 `test_api_patch_targets`）或模块接线关系的过渡守卫测试。
   - **拆分 `app.Api` 的标准动作**：先将复杂状态判断抽成 `domain/` 纯函数并单测，再将 `Api` 对应方法改为 3 行以内的薄转发壳（委托给 `application/` 服务），禁止通过重复实例化整个 `Api` 加重度 `unittest.mock` 来测三层逻辑。
-  - **发版与构建审计分离**：打包、依赖锁、安装脚本与发版产物检查统一放在 `tools/release/tests/`，仅在发版或独立审计时运行，不混入日常 `local/tests` 单测套件。
+  - **发版与构建审计分离**：打包、依赖锁、安装脚本与发版产物检查统一放在 `tools/release/tests/`，不混入日常 `local/tests` 单测套件；CI 每次推送也跑一遍，发版时再跑。
 
 - **不联网**：所有测试都替换掉了学校请求。部分用例按 `local.xxx` 导入，所以要从仓库根运行。
 - **创建 `app.Api`**：新用例必须经过 `local/tests/fixtures/api_threads.py` 的 `stop_auto_relogin_on_cleanup`。原因是 `Api` 一构造就会启动自动重登线程；不收掉的话，全量会越跑越慢，计时类用例会变红。
@@ -169,6 +169,12 @@ python tools/release/rehearse_upgrade.py --client-ref v<上一版本号> --base-
 - **临时目录**：一律放在 `tempfile.gettempdir()` 下面；server 测试也可以用环境变量 `CAMPUS_TEST_ROOT` 指定。
   - `<tmp>` 只是文档里的占位符，不是路径。夹具里出现 `<tmp>` 字面量就是缺陷，改成 `tempfile.gettempdir()` 不算「改测试路径凑绿」（用户 2026-11-06 定）。
 - **不为变绿改测试**：除上面这种情况外，不改断言、不加 skip、不改测试路径。因为环境原因跳过或报错的用例（例如没装 webview），如实写进报告。
+
+## 学校的固定事实
+
+- 目标学校能报名的活动类型只有四类：思想成长、实践学习、就业创业、宿舍文化。顺序固定，常驻在 `local/ui/features/list/state-types.js` 的 `SCHOOL_ACTIVITY_TYPES`；服务器机器人 `server/bot/bot.js` 的 `TYPE_WORDS` 同步这一份。
+- 学校数据里出现的新类型照显，缺类型算「其他」。
+- 以后用户给出的学校固定事实都记在这一节。改依赖它的功能之前先回来核对，不要凭「代码里不该写死」自己改回泛化。
 
 ## 架构
 
