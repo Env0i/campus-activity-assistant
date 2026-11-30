@@ -19,7 +19,11 @@ from __future__ import annotations
 """
 
 import hashlib
+import json
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -3001,6 +3005,52 @@ class FontBundleTests(unittest.TestCase):
                              % block.split("{")[0].strip())
         self.assertRegex(css, r"\.tl-t \{[^}]*font: 600 18px/1\.1 var\(--font-num\)")
         self.assertRegex(css, r"\.tl-t \{[^}]*letter-spacing: -0\.025em")
+
+
+TICK_MIN_CONTEXT = r"""
+/* D6：只含 tick.js 的最小上下文。放的因素只有 tick.js 加载时就要用到的 _monoMs，
+ * window 里只有 __modulesReady: false、没有 paintLogin——正是「模块图还没挂回 window」
+ * 的那一刻；document 记账，用来确认 tick() 真的什么都没读。 */
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const uiDir = process.argv[2];
+const touches = [];
+const sandbox = {
+  _monoMs: () => 1000,
+  document: {
+    querySelector: (sel) => { touches.push(sel); return null; },
+    querySelectorAll: (sel) => { touches.push(sel); return []; },
+  },
+  console: { error: () => {} },
+};
+sandbox.window = sandbox;
+sandbox.window.__modulesReady = false;
+vm.createContext(sandbox);
+vm.runInContext(fs.readFileSync(path.join(uiDir, "controllers", "tick.js"), "utf8"),
+                sandbox, { filename: "tick.js" });
+vm.runInContext("tick();", sandbox, { filename: "call-tick.js" });
+process.stdout.write("__OK__" + JSON.stringify({ touches: touches }));
+"""
+
+
+class TickBeforeModulesReadyTests(unittest.TestCase):
+    """D6：模块图还没挂回 window 时，第一下心跳不得走字（否则报 paintLogin is not defined）。"""
+
+    def test_tick_does_nothing_when_modules_are_not_ready(self):
+        node = shutil.which("node")
+        if not node:
+            raise unittest.SkipTest("本机没有 node，tick 就绪判断的行为测试跳过")
+        with tempfile.TemporaryDirectory() as name:
+            harness = Path(name) / "tick-min.js"
+            harness.write_text(TICK_MIN_CONTEXT, encoding="utf-8")
+            done = subprocess.run([node, str(harness), str(LOCAL / "ui")], capture_output=True,
+                                  text=True, encoding="utf-8", errors="replace", timeout=30)
+        self.assertEqual(done.returncode, 0, "模块没挂好时 tick() 抛错了：%s" % done.stderr[-800:])
+        marker = done.stdout.rfind("__OK__")
+        self.assertGreaterEqual(marker, 0, done.stdout[-500:])
+        self.assertEqual(json.loads(done.stdout[marker + len("__OK__"):]), {"touches": []},
+                         "模块没挂好时 tick() 不该读界面")
 
 
 if __name__ == "__main__":

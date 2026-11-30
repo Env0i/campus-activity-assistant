@@ -2,6 +2,8 @@
 let lastBeat = _monoMs();
 
 function tick() {
+  /* 模块图还没挂回 window（首秒心跳可能早于 main.js）：paintLogin 还不是函数就先不走字 */
+  if (!window.__modulesReady && typeof paintLogin !== "function") return;
   /* 心跳间隔用同源单调读数：系统墙钟跳变不得伪造/吞掉睡眠提示 */
   const monoMs = _monoMs();
   const gap = monoMs - lastBeat;
