@@ -32,8 +32,8 @@ def build_score_service(api, ns):
         "diagnose_problem": lambda code: api._emit(
             "log", "[X] 组件诊断 %s：成绩查询没能启动" % code),
         "emit": lambda kind, payload: api._emit(kind, payload),
-        "run_worker": lambda args: api._run(args, 90),
-        "clock_text": lambda: _clock_text(ns),
+        "run_worker": lambda args: api._run(ns.worker_command(*args), 90),
+        "clock_text": lambda: _clock_text(api, ns),
         "closing_error": ns._ClosingError,
     })
 
@@ -46,7 +46,7 @@ def _plan_soon(api, ns):
             return False
         if str(plan.get("status") or "") not in ("ready", "running"):
             return False
-        now = ns.business_now()
+        now = api._clock_now()
         for task in plan.get("tasks") or []:
             if not isinstance(task, dict):
                 continue
@@ -62,9 +62,9 @@ def _plan_soon(api, ns):
     return False
 
 
-def _clock_text(ns):
+def _clock_text(api, ns):
     """北京时间 HH:MM；时钟不可用给空串（界面就不写查询时刻）。"""
     try:
-        return ns.school_time_text(ns.business_now())[11:16]
+        return ns.school_time_text(api._clock_now())[11:16]
     except Exception:  # noqa: BLE001
         return ""

@@ -33,6 +33,7 @@ from application.desktop import update_service  # noqa: E402
 from application.settings import feishu_settings  # noqa: E402
 from domain.plan import plan_rules  # noqa: E402
 from fixtures.api_threads import stop_auto_relogin_on_cleanup  # noqa: E402
+from infrastructure.clock import time_contract  # noqa: E402
 from signup_plan import TaskSpec  # noqa: E402
 
 
@@ -4483,11 +4484,37 @@ class ScoreServiceContractTests(unittest.TestCase):
 
 
 class ScoreBridgeContractTests(unittest.TestCase):
-    """App 桥接薄转发：演示模式给同一份假成绩，手机快照里没有成绩。"""
+    """App 桥接薄转发：演示模式给同一份假成绩，手机快照里没有成绩。
+
+    真实模式的用例同样走 Api 的真实接线，只换两处边界：进程边界（worker_command 与
+    _run）和时钟边界（_clock_now）。起 worker 的命令原先没经 worker_command，
+    真实模式点「我的二课」只会得到组件缺失；这三条盯的就是那条边界。
+    """
+
+    # 学校口径的固定时刻（东八区 09:05），不读本机墙钟
+    NOW = datetime(2026, 12, 1, 9, 5, tzinfo=time_contract.SCHOOL_TZ).timestamp()
 
     def _api(self):
         import app as local_app
         return local_app, stop_auto_relogin_on_cleanup(self, local_app.Api())
+
+    def _real_mode(self, run_worker, plan=None):
+        """真实模式：接线照旧，只把进程与时钟两处边界换成替身。"""
+        local_app, api = self._api()
+        for patch in (
+            mock.patch.object(local_app, "DEMO", False),
+            mock.patch.object(local_app, "worker_problem", lambda: ""),
+            mock.patch.object(local_app, "worker_command",
+                              lambda *args: ["fake-worker"] + list(args)),
+            mock.patch.object(api, "_terms_gate", lambda *args, **kwargs: None),
+            mock.patch.object(api, "_run", run_worker),
+            mock.patch.object(api, "_clock_now", lambda: self.NOW),
+        ):
+            patch.start()
+            self.addCleanup(patch.stop)
+        if plan is not None:
+            api._plan = plan
+        return api
 
     def test_second_classroom_returns_demo_payload(self):
         local_app, api = self._api()
@@ -4502,6 +4529,38 @@ class ScoreBridgeContractTests(unittest.TestCase):
         raw = json.dumps(api.phone_access_state(), ensure_ascii=False).lower()
         for banned in ("score", "grade", "成绩", "二课"):
             self.assertNotIn(banned, raw, "手机快照不得带成绩相关的键")
+
+    def test_second_classroom_real_mode_runs_worker_command(self):
+        seen = []
+
+        def run_worker(args, timeout):
+            seen.append((args, timeout))
+            return {"stdout": '{"ok": true, "term": "2026-2027 第一学期"}\n'}
+
+        api = self._real_mode(run_worker)
+        got = api.second_classroom("2026-2027 第一学期")
+        self.assertIs(got["ok"], True)
+        self.assertEqual(seen, [([
+            "fake-worker", "score", "--json", "--term", "2026-2027 第一学期"], 90)])
+
+    def test_second_classroom_waits_when_plan_opens_soon(self):
+        plan = mock.Mock()
+        plan.snapshot.return_value = {
+            "status": "ready",
+            "tasks": [{"status": "pending",
+                       "sign_start": time_contract.school_time_text(self.NOW + 120)}],
+        }
+        api = self._real_mode(lambda *args: self.fail("快开抢时不得起 worker"), plan=plan)
+        got = api.second_classroom("")
+        self.assertEqual(got["error"], "plan_soon")
+        self.assertIn("快开抢", got["text"])
+
+    def test_second_classroom_stamps_query_time(self):
+        api = self._real_mode(
+            lambda args, timeout: {"stdout": '{"ok": true, "term": "2026-2027 第一学期"}\n'})
+        got = api.second_classroom("")
+        self.assertEqual(got["queried_at"], "09:05")
+
 
 if __name__ == "__main__":
     unittest.main()
