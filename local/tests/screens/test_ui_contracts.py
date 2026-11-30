@@ -5469,6 +5469,27 @@ class AutoJoinSettingsContractTests(unittest.TestCase):
         self.assertIn("打开自动加入？", dlg, "确认框标题照原型")
         self.assertIn("现在列表里已有的活动不算新活动", dlg, "确认框要写清已有活动不算新活动")
 
+    def test_type_choices_are_school_four_even_when_list_is_empty(self):
+        res = run_js(r"""
+const __st = {"ok":true,"demo":false,"feishu":true,"today":0,"paused":false,
+  "settings":{"enabled":false,"types":[],"skip_no_cancel":true,
+              "daily_limit":0,"min_points":0,"confirmed_at":""},
+  "missing":[],"picked":[],"notices":[]};
+/* 默认沙箱按标签缓存桩，四个按钮会共用同一个对象；换成逐个新造才能读出四个标签 */
+const origCreate = document.createElement;
+document.createElement = (tag) => ({
+  tagName: String(tag).toUpperCase(), className: "", type: "", dataset: {}, textContent: "",
+  _attrs: {}, setAttribute(k, v) { this._attrs[k] = v; }, getAttribute(k) { return this._attrs[k]; },
+  appendChild(child) { this._text = child; },
+});
+window.pywebview = { api: { auto_join_state: () => __st } };
+receiveAutoJoin({ state: __st });
+document.createElement = origCreate;
+out.push({ labels: $("#aj-types")._children.map((c) => c.dataset.ajType) });
+""")
+        self.assertEqual(res[-1]["labels"], ["思想成长", "实践学习", "就业创业", "宿舍文化"],
+                         "列表为空时类型多选也列出学校的四类，顺序与常量一致")
+
     def test_first_enable_asks_then_confirms(self):
         res = run_js(r"""
 const __st = {"ok":true,"demo":false,"feishu":true,"today":0,"paused":false,

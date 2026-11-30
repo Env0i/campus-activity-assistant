@@ -197,7 +197,8 @@ const chipLabels = $("#more-types")._children
 out.push({ opts, emptyPick, onlyOther, cntOne, twoPick, cntTwo, cleared: S.filter.types,
   afterClear: filtered().map((x) => x.id), chipLabels });
 """)[0]
-        self.assertEqual(out["opts"], ["讲座", "实践", "其他"], "按名称排序且其他置尾")
+        self.assertEqual(out["opts"], ["思想成长", "实践学习", "就业创业", "宿舍文化", "讲座", "实践", "其他"],
+                         "四类按学校顺序常驻，其他类型按名称排序，其他置尾")
         self.assertEqual(sorted(out["emptyPick"]), ["a1", "a2", "a3", "a4"])
         self.assertEqual(sorted(out["onlyOther"]), ["a3", "a4"])
         self.assertEqual(out["cntOne"], "其他", "选 1 类时类型胶囊写类型名")
@@ -205,7 +206,7 @@ out.push({ opts, emptyPick, onlyOther, cntOne, twoPick, cntTwo, cleared: S.filte
         self.assertEqual(out["cntTwo"], "其他 等 2 类", "选多类时写「第一个 等 N 类」")
         self.assertEqual(out["cleared"], [])
         self.assertEqual(sorted(out["afterClear"]), ["a1", "a2", "a3", "a4"])
-        self.assertEqual(out["chipLabels"], ["讲座", "实践", "其他"])
+        self.assertEqual(out["chipLabels"], ["思想成长", "实践学习", "就业创业", "宿舍文化", "讲座", "实践", "其他"])
 
     def test_selected_missing_type_stays_visible_and_unselectable(self):
         out = run_js(SETUP + r"""
@@ -228,11 +229,38 @@ document.createElement = origCreate;
 out.push({ afterReload, afterUntoggle, types: S.filter.types });
 """)[0]
         self.assertEqual(out["afterReload"], [
+            {"type": "思想成长", "on": False, "pressed": "false"},
+            {"type": "实践学习", "on": False, "pressed": "false"},
+            {"type": "就业创业", "on": False, "pressed": "false"},
+            {"type": "宿舍文化", "on": False, "pressed": "false"},
             {"type": "讲座", "on": True, "pressed": "true"},
             {"type": "体育", "on": False, "pressed": "false"},
         ], "刷新后不在新列表里的已选类型仍显选中态")
-        self.assertEqual(out["afterUntoggle"], ["体育"], "取消选中后从面板消失")
+        self.assertEqual(out["afterUntoggle"], ["思想成长", "实践学习", "就业创业", "宿舍文化", "体育"],
+                         "取消选中后从面板消失")
         self.assertEqual(out["types"], [])
+
+    def test_type_options_are_school_four_even_when_list_is_empty(self):
+        out = run_js(SETUP + r"""
+const origCreate = document.createElement;
+document.createElement = (tag) => ({
+  tagName: String(tag).toUpperCase(), className: "", type: "", dataset: {}, textContent: "",
+  _attrs: {}, setAttribute(k, v) { this._attrs[k] = v; }, getAttribute(k) { return this._attrs[k]; },
+});
+load([]);
+const labels = () => $("#more-types")._children
+  .filter((c) => c.dataset && c.dataset.type)
+  .map((c) => c.textContent);
+const empty = labels();
+setFilter("types", ["讲座"]);
+const picked = labels();
+document.createElement = origCreate;
+out.push({ empty, picked });
+""")[0]
+        self.assertEqual(out["empty"], ["思想成长", "实践学习", "就业创业", "宿舍文化"],
+                         "列表为空时仍列出学校的四类，且没有「其他」")
+        self.assertEqual(out["picked"], ["思想成长", "实践学习", "就业创业", "宿舍文化", "讲座"],
+                         "已选的非四类类型跟在四类之后")
 
     def test_parse_audience_covers_all_codes_and_fallbacks(self):
         out = run_js(SETUP + r"""
@@ -480,7 +508,8 @@ out.push({ afterLoad, afterRepaint, afterClick, options });
         self.assertEqual(out["afterLoad"], [True, True, True, True], "加载后四个菜单都收着")
         self.assertEqual(out["afterRepaint"], [True, True, True, True], "重画不翻开任何菜单")
         self.assertEqual(out["afterClick"], [True, True, True, False], "点胶囊只开类型菜单")
-        self.assertEqual(out["options"], ["讲座", "实践"], "点开后类型选项照常在菜单里")
+        self.assertEqual(out["options"], ["思想成长", "实践学习", "就业创业", "宿舍文化", "讲座", "实践"],
+                         "点开后类型选项照常在菜单里，四类先生")
 
 
 class GroupOrderAndEmptyStateTests(unittest.TestCase):
