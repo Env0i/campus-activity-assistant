@@ -313,7 +313,7 @@ Co-Authored-By: <模型名> <邮箱>
 
 ### `@author` 标注
 
-沿用文件原有的 `@author` 标注，不要改，也不要补。
+既有文件沿用原有的 `@author` 标注，不要改；新文件写 `@author Env0i`。
 
 ## 参考
 
