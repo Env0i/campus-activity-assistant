@@ -4562,5 +4562,57 @@ class ScoreBridgeContractTests(unittest.TestCase):
         self.assertEqual(got["queried_at"], "09:05")
 
 
+class ProcessBoundaryCommandTests(unittest.TestCase):
+    """进程边界上起的确实是 worker：只换 app.spawn_owned 这一层。
+
+    「我的二课」与取消报名一度绕过 worker_command 自己拼命令，契约用例又把起进程
+    整段换成了替身，于是真实模式必现「程序组件缺失」而一直没人发现。这里只把最外层
+    起进程换成替身，worker_command、Api._run 与 WorkerService 都走真实接线，核对替身
+    收到的 argv 与 worker_command 的输出逐字相等——守的是边界，不是中间层的调用链。
+    """
+
+    # 学校口径的固定时刻（东八区 09:05），不读本机墙钟
+    NOW = datetime(2026, 12, 1, 9, 5, tzinfo=time_contract.SCHOOL_TZ).timestamp()
+    # 一行合法 JSON，成绩与取消两条链都解析得了
+    WORKER_LINE = {"ok": True, "term": "2026-2027 第一学期", "kind": "cancelled"}
+
+    def _real_mode(self):
+        import app as local_app
+        api = stop_auto_relogin_on_cleanup(self, local_app.Api())
+        seen = []
+
+        def spawn(args, **kwargs):
+            seen.append(list(args))
+            tree = mock.Mock()
+            tree.proc.communicate.return_value = (json.dumps(self.WORKER_LINE), "")
+            tree.proc.returncode = 0
+            return tree
+
+        for patch in (
+            mock.patch.object(local_app, "DEMO", False),
+            mock.patch.object(local_app, "worker_problem", lambda: None),
+            mock.patch.object(local_app, "spawn_owned", spawn),
+            mock.patch.object(api, "_terms_gate", lambda *args, **kwargs: None),
+            mock.patch.object(api, "_clock_now", lambda: self.NOW),
+        ):
+            patch.start()
+            self.addCleanup(patch.stop)
+        return local_app, api, seen
+
+    def test_second_classroom_spawns_worker_command(self):
+        local_app, api, seen = self._real_mode()
+        got = api.second_classroom("")
+        self.assertIs(got["ok"], True)
+        self.assertEqual([local_app.worker_command("score", "--json")], seen)
+
+    def test_cancel_signup_spawns_worker_command(self):
+        local_app, api, seen = self._real_mode()
+        api._activities["act-signed"] = {"id": "act-signed", "signed": True}
+        got = api.cancel_signup("act-signed")
+        self.assertEqual(got["kind"], "cancelled")
+        self.assertEqual(
+            [local_app.worker_command("cancel", "--id", "act-signed", "--json")], seen)
+
+
 if __name__ == "__main__":
     unittest.main()

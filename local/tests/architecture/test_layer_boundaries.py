@@ -295,6 +295,62 @@ def _direction_violations():
     return found
 
 
+def _top_level_bound_names(source):
+    """local/app.py 模块顶层绑定的名字。
+
+    组合根经 ns 取 app 的模块级名字（见 local/composition/ 各文件开头），这里只认
+    最外层语句绑定出来的名字：函数、类、赋值（含元组解包）、注解赋值、import 与
+    from-import（含 as 别名）。顶层 if / try 各分支里的同类语句也算，app.py 的旧名字
+    再导出就落在这些块里。只做静态解析、不 import app：导入会拉起 webview 与后台线程。
+    """
+    names = set()
+
+    def collect(statements):
+        for node in statements:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                names.add(node.name)
+            elif isinstance(node, ast.Assign):
+                pending = list(node.targets)
+                while pending:
+                    target = pending.pop()
+                    if isinstance(target, (ast.Tuple, ast.List)):
+                        pending.extend(target.elts)
+                    elif isinstance(target, ast.Name):
+                        names.add(target.id)
+            elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+                names.add(node.target.id)
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    names.add(alias.asname or alias.name.split(".")[0])
+            elif isinstance(node, ast.ImportFrom):
+                for alias in node.names:
+                    if alias.name != "*":
+                        names.add(alias.asname or alias.name)
+            if isinstance(node, ast.If):
+                collect(node.body)
+                collect(node.orelse)
+            elif isinstance(node, ast.Try):
+                collect(node.body)
+                for handler in node.handlers:
+                    collect(handler.body)
+                collect(node.orelse)
+                collect(node.finalbody)
+
+    collect(ast.parse(source).body)
+    return names
+
+
+def _ns_attributes(sources):
+    """composition 里的 ns.<名字> 属性访问：[(相对路径, 名字)]。"""
+    found = []
+    for rel, source in sources:
+        for node in ast.walk(ast.parse(source)):
+            if (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+                    and node.value.id == "ns"):
+                found.append((rel, node.attr))
+    return found
+
+
 class LayerDirectionTests(unittest.TestCase):
     """三条内层包只许向下依赖：domain → application → infrastructure 不许反向或跨层。"""
 
@@ -362,6 +418,48 @@ class LayerDirectionTests(unittest.TestCase):
             [], _direction_violations_in("domain", "domain/sample.py", "from . import helper\n"))
         self.assertEqual(
             [], _direction_violations_in("infrastructure", "infrastructure/sample.py", "import ddddocr\n"))
+
+
+class CompositionWiringNameTests(unittest.TestCase):
+    """组合根经 ns 取 app 的模块级名字：名字写错不会在导入时报错，常被 try/except 吞掉。
+
+    2026-11-30 的「快开抢」判定就这样失效过：wiring_score 取了一个不存在的
+    ns.business_now，取名字那一步被 except 兜住，查询时刻与快开抢永远判不出来。
+    这里静态核对 composition 取的每个名字都在 app.py 顶层绑定过，把拼写错误挡在提交前。
+    """
+
+    def test_composition_takes_only_names_bound_in_app(self):
+        sources = [
+            (path.relative_to(LOCAL).as_posix(), path.read_text(encoding="utf-8"))
+            for path in sorted((LOCAL / "composition").glob("*.py"))
+        ]
+        self.assertTrue(sources, "local/composition/ 下一个组合根文件都没有，路径可能不对")
+        bound = _top_level_bound_names((LOCAL / "app.py").read_text(encoding="utf-8"))
+        missing = sorted(
+            "%s: %s" % (rel, name)
+            for rel, name in _ns_attributes(sources) if name not in bound)
+        self.assertEqual(
+            [], missing,
+            "composition 取的这些名字在 app.py 顶层没有绑定（写错的名字导入时不报错）："
+            "%r" % (missing,))
+
+    def test_name_extractor_sees_unpacking_aliases_and_conditional_blocks(self):
+        """反向用例：元组解包、import as、顶层 if 与 try 块里的绑定都要算进名字集。"""
+        source = (
+            "import os.path\n"
+            "from json import loads as _loads\n"
+            "a, (b, c) = 1, (2, 3)\n"
+            "if True:\n"
+            "    def conditional():\n"
+            "        pass\n"
+            "try:\n"
+            "    import yaml\n"
+            "except ImportError:\n"
+            "    yaml = None\n"
+        )
+        self.assertEqual(
+            {"os", "_loads", "a", "b", "c", "conditional", "yaml"},
+            _top_level_bound_names(source))
 
 
 if __name__ == "__main__":
