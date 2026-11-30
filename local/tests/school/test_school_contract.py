@@ -16,6 +16,7 @@ LOCAL = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(LOCAL))
 import grab  # noqa: E402
 from domain.signup.signup_reply import classify_signup_reply  # noqa: E402
+from infrastructure.school import score_queries  # noqa: E402
 
 # 仓库相对路径：local/tests → local → 仓库根 → contracts/school-api
 CONTRACTS = LOCAL.parent / "contracts" / "school-api"
@@ -269,6 +270,98 @@ class SignupReplyContractTests(unittest.TestCase):
         self.assertEqual(covered, {"success", "not_open", "full", "conflict", "closed",
                                    "version", "stale_ts", "no_activity", "login_invalid",
                                    "unknown"})
+
+
+
+# ---------------------------------------------------------------- 二课成绩查询映射
+SCORE_IDENTIFIERS = ("xh", "xm", "gsmc", "xzb", "qymc", "jxb", "nj", "cyrId", "id")
+XH = "2099000001"
+
+
+class _PostRecorder:
+    """假 post：记下路径与请求体，按队列回包；队列空了回 data 为空（分页到头）。"""
+
+    def __init__(self, replies):
+        self.replies = list(replies)
+        self.calls = []
+
+    def __call__(self, path, body):
+        self.calls.append((path, body))
+        return self.replies.pop(0) if self.replies else {"code": 1, "data": None}
+
+
+class ScoreQueriesContractTests(unittest.TestCase):
+    """四个白名单路径的只读映射：身份证号与姓名在 infrastructure 就丢掉，只留分数。"""
+
+    def setUp(self):
+        self.reports = _load("second-classroom-report.json")
+        self.items = _load("second-classroom-score-items.json")
+        self.terms = _load("term-list.json")
+        self.activities = _load("my-activity-list.json")
+
+    def test_report_keeps_only_scores_and_flags(self):
+        keys = {"xn", "xq", "zf", "jg", "ljjf"}
+        for key in score_queries.CATEGORY_KEYS:
+            keys.update((key, key + "Jg"))
+        self.assertTrue(self.reports, "成绩单样例不能为空")
+        for sample in self.reports:
+            with self.subTest(case=sample["case"]):
+                post = _PostRecorder([sample["response"]])
+                got = score_queries.fetch_report(post, "2026-2027", "第一学期", XH)
+                self.assertEqual(set(got), keys)
+                self.assertFalse(set(got) & set(SCORE_IDENTIFIERS), "学号与姓名等身份字段必须丢掉")
+                self.assertEqual(post.calls, [(score_queries.REPORT_PATH,
+                                               {"xn": "2026-2027", "xq": "第一学期", "xh": XH})])
+                data = sample["response"]["data"]
+                self.assertEqual(got["zf"], data["zf"], "分数原样交给 domain 解析")
+                self.assertEqual(got["jg"], data["jg"])
+                for key in score_queries.CATEGORY_KEYS:
+                    self.assertEqual(got[key + "Jg"], data[key + "Jg"])
+
+    def test_items_keep_type_name_points_only(self):
+        for sample in self.items:
+            with self.subTest(case=sample["case"]):
+                post = _PostRecorder([sample["response"]])
+                got = score_queries.fetch_score_items(post, "2026-2027", "第一学期")
+                data = sample["response"]["data"]
+                self.assertEqual(len(got["bonusList"]), len(data["bonusList"]))
+                self.assertEqual(len(got["minusList"]), len(data["minusList"]))
+                for row in got["bonusList"] + got["minusList"]:
+                    self.assertEqual(set(row), {"lx", "mc", "sjdf"})
+                self.assertEqual(post.calls[0][0], score_queries.ITEMS_PATH)
+
+    def test_terms_flag_becomes_current(self):
+        post = _PostRecorder([self.terms[0]["response"]])
+        rows = score_queries.fetch_terms(post)
+        self.assertEqual([row["current"] for row in rows], [True, False, False])
+        self.assertEqual(rows[0]["term_name"], "第一学期")
+        self.assertEqual(post.calls, [(score_queries.TERM_PATH, {})])
+
+    def test_my_activities_page_until_count(self):
+        first = self.activities[0]["response"]
+        post = _PostRecorder([first, {"code": 1, "data": {"count": 24, "list": []}}])
+        rows = score_queries.fetch_my_activities(post, "2026-2027", "第一学期")
+        self.assertEqual(len(rows), 3)
+        for row in rows:
+            self.assertEqual(set(row), {"id", "hdmc", "hdlx", "hdkssj", "hdjssj", "sjdf"})
+        self.assertEqual([body["pageNum"] for _path, body in post.calls], [1, 2],
+                         "count 比已取条数多就继续翻页")
+        self.assertEqual(post.calls[0][0], score_queries.MY_ACTIVITY_PATH)
+        self.assertEqual(post.calls[0][1]["pageSize"], score_queries.MY_ACTIVITY_PAGE_SIZE)
+
+    def test_my_activities_stops_at_the_page_cap(self):
+        page = {"code": 1, "data": {"count": 100, "list": [{"id": "1", "sjdf": "0"}]}}
+        post = _PostRecorder([page] * 20)
+        rows = score_queries.fetch_my_activities(post, "2026-2027", "第一学期")
+        self.assertEqual(len(post.calls), score_queries.MAX_PAGES, "最多翻 10 页")
+        self.assertEqual(len(rows), score_queries.MAX_PAGES)
+
+    def test_bad_code_is_none_for_every_query(self):
+        failed = {"code": 500, "message": "系统繁忙", "data": None}
+        self.assertIsNone(score_queries.fetch_terms(_PostRecorder([failed])))
+        self.assertIsNone(score_queries.fetch_report(_PostRecorder([failed]), "a", "b", XH))
+        self.assertIsNone(score_queries.fetch_score_items(_PostRecorder([failed]), "a", "b"))
+        self.assertIsNone(score_queries.fetch_my_activities(_PostRecorder([failed]), "a", "b"))
 
 
 if __name__ == "__main__":

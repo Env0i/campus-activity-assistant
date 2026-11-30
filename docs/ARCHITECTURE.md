@@ -170,6 +170,7 @@ ui/（WebView 界面）→ app.py（Api 外观/组合根）→ application/（�
 | domain | `signup/cancel_rules` | 取消报名回包的清洗（去控制字符、截 80 字）与 worker 输出归一化；grab 与 app 共用一份 | grab、app 外观 | 无（纯函数） |
 | domain | `desktop/lifecycle_rules` | 跨关闭时长/质量记账（v1 文本 / v2 epoch） | infrastructure | 无 |
 | domain | `common/time_text` / `worker/worker_lines` / `common/demo_data` / `common/errors` | 时间文本换算、worker 行解析/格式化、演示样例、语义类型 | 各层 | 无（换算/格式化函数由 app.py 注入；不读墙钟，此刻值由调用方传入） |
+| domain | `score/score_rules` | 二课成绩单、加减分明细与活动得分的规范化：分数字符串与空值口径、`*Jg` 为空按不合格、类别补齐、明细排序、待认定按 id 集合判定、学期选择；学期列表、映射后的字段都已丢掉姓名、班级等身份列 | worker 的 score 子命令、界面服务 | 无（纯函数） |
 | application | `coordination` | 持有协调锁、关闭屏障、忙碌槽位和进程登记表 | app 与各用例 | 无锁的已发布计划状态端口 |
 | application | `plan/plan_service` / `plan/plan_task_monitor` / `plan/plan_admission` | 单场 worker 启动与监督（`plan_task_monitor` 承接看门狗与行解析）；计划接纳、请求对账、代次与终态发布 | app.Api 计划方法 | domain + 注入端口 |
 | application | `signup/signup_cancellation` | 单场取消的占位、worker 调用与活动缓存回写 | app.Api.cancel_signup | 协调状态、活动缓存 + 注入端口 |
@@ -181,12 +182,14 @@ ui/（WebView 界面）→ app.py（Api 外观/组合根）→ application/（�
 | application | `login/login_relay_service` / `login/login_relay_protocol` | 手机重登中继会话管理与协议行事件解析状态投影 | app.Api、手机访问 | domain + 注入端口 |
 | application | `login/relogin_entry` | 重登入口与自动重登门：四道前置门、自动发起与中继收敛、凭据的暂存与落盘时机；判断全在 `domain.login.login_rules` | app.Api 的重登方法（同名转发） | 协调锁、LoginRecovery 状态 + 注入端口 |
 | application | `desktop/desktop_window` | 窗口外壳：关窗三选与偏好、隐藏与唤回、托盘、二次打开、计划结束通知；`_window` 等旧字段名由 `DesktopWindowFields` 代理 | app.Api 的窗口方法（同名转发）、`main()` 的 closing/minimized/restored 接线 | 协调锁 + 注入端口 |
+| application | `score/score_service` / `worker/worker_score` | 只读查询的用例（条款门、演示、单飞、忙碌与取消与关闭与快开抢拒绝、起一次性 worker 并透传）与 score 子命令的解析、一行 JSON 输出；学校查询端口由 grab 注入 | app.Api.second_classroom、grab | domain + 注入端口 |
 | infrastructure | `stores/prefs_store` | ui.json 跨进程锁 + 原子读-合并-写 | app 外观、lifecycle_store | 无 |
 | infrastructure | `desktop/process_tree` | Windows Job Object 进程树所有权、taskkill 整树终止 | app 外观（spawn 端口） | 无 |
 | infrastructure | `stores/lifecycle_store` | 启动冻结/心跳/正常关闭的 ui.json 记账 | app.get_lifecycle | prefs_store + domain |
 | infrastructure | `clock/business_clock` / `clock/sntp_packet` / `clock/clock_client` | 独立业务时钟（BusinessClock）、SNTP 报文编解码、只读快照客户端（ClockClient） | app 外观、grab、signup_plan | 标准库 |
 | infrastructure | `components/component_packages`（及 `component_manifest`/`component_storage`/`component_transactions`/`component_artifacts`/`component_cloudflared`） | 高级组件清单校验、事务锁与回收、旧单体换位、schema2 资产缓存与组提交、`cloudflared` 自检与存储；`component_packages` 为对外门面 | app、advanced_features、tunnel_manager、发版脚本 | domain + infrastructure |
 | infrastructure | `desktop/webview_mime` | 把 .js 显式登记为 text/javascript（标准库 mimetypes），压过 Windows 注册表可能记下的 text/plain——模块脚本严格要求 JavaScript 类型，类型不对整张模块图都不加载 | infrastructure 包导入时调用一次（拆 Api、起窗代码搬出 app.py 后改为起窗前显式调用） | 无 |
+| infrastructure | `school/score_queries` | 四个只读接口（学期、成绩单、加减分明细、我的活动）的路径与回包映射，只留分数有关字段 | worker 的 score 子命令 | domain 的分数口径 |
 | interface | `app.py` | Api 的公开方法、条款门禁、事件发射、worker 命令装配、main；composition root：向 domain/application 注入 signup_plan 纯函数、time_contract 换算、business_clock 异常类型 | pywebview / 测试 | 全部下层（裸名注入缝保持 app.X 可替换） |
 | interface | `ui/state/**` | 状态仓库 S 与纯投影（clock/plan/login/filters/labels/time/task-display/terms） | controllers/views | 仍引用上层名字的存量例外记在 `tools/code_shape/ui_layer_allow.json`，只减不增（如 state/clock.js 调 views/list.js 的 `render`）；过渡期起，迁成模块的状态文件在 `ui/features/<功能>/state*.js`（首个是 features/terms/state.js），模块的层规则与检查见 `tools/code_shape/README.md` 的 ui_modules.mjs |
 | interface | `ui/controllers/**` | 用例编排与桥接（bridge/refresh/terms/prefs/tick） | app.js 事件绑定 | state + api()；terms controller 与 `ui/features/update/actions.js` 零 DOM（结构契约测试守护）；时钟手动校准与本机快照轮询位于 `ui/features/clock/actions.js`；计划栏与浏览器登录的编排已迁成模块，见 `ui/features/plan/actions*.js` 与 `ui/features/login/actions-browser.js`，入口 `main.js` 与过渡名单 `legacy-globals.js` 不限层；模块的层规则与检查见 `tools/code_shape/README.md` |
@@ -407,3 +410,12 @@ controller/view DOM 分离不在本轮范围。
 - **通知去向**：每条通知发一次 `auto_join` 事件、写一行运行记录、窗口隐藏时发托盘；配了飞书提醒地址才发到飞书（后台线程，不在调用线程）。通知文字只在内存保留最近 20 条。
 - **修改计划暂停**：进入「修改计划」时调 `auto_join_editing(true)`，结束后解除；暂停期间不选新活动，最晚等到开放前 3 分钟进计划。
 - **界面接线**：`local/app.py` 暴露 `auto_join_state`、`set_auto_join`、`auto_join_editing`、`auto_join_unpick`、`append_to_plan`；手机快照多一个 `auto_join` 键，动作白名单含 `auto_join_unpick`。
+
+### 我的二课（决策 020，2026-11-29）
+
+- **只读四个接口**：`/dr/api/upms/term/select/list`（学期）、`/dr/api/rjySjcj/detail`（本学期成绩单）、`/dr/api/rjySjcj/listScoreSituation`（加减分明细）、`/dr/api/rjyHdCyr/listMyActivity`（我的活动，按 `rdzt=0` 取待认定、再取全部两趟）。四个都只读，不写学校任何状态。
+- **worker 子命令**：`python local/grab.py score --json [--term 学期]`，stdout 恒为一行 JSON（成功 `{ok:true, terms, term, report, items, activities}`，失败 `{ok:false, error, text}`），日志与耗时走 stderr，退出码 0 / 2；编排在 `local/application/worker/worker_score.py`，接口映射在 `local/infrastructure/school/score_queries.py`。
+- **学号只作请求参数**：学号从本机登录态读出后直接放进成绩单请求体，不写日志、不进 stdout/stderr、不进桥接返回值与事件；姓名、班级、学院等字段在映射时丢掉。
+- **结果不落盘**：规范化在 `local/domain/score/score_rules.py`，成绩、明细与活动得分只留在界面进程内存和这一屏上，不写文件、不进手机快照、不进飞书。
+- **同步桥接**：`app.Api.second_classroom(term="")` 经 `ScoreService` 起一次性 worker 并阻塞到结果返回（与 `cancel_signup` 同类）；界面打开抽屉即查询，登录失效、连不上学校、学期列表为空分别给人话，分数不回显到运行记录。
+- **学校要求与我的目标**：学校及格线、八类最低分和我的目标都由用户按学期自己填，存 `ui.json` 的 `score_goals`（`by_term` 按学期键分开；当前学期没填过学校要求时带入最近一个填过的学期，只用于显示与计算，保存只写当前学期）；只在界面里算「还差几分」与画刻度，不参与任何学校判断。

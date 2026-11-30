@@ -113,6 +113,7 @@ from composition import wiring_desktop as _wiring_desktop
 from composition import wiring_login as _wiring_login
 from composition import wiring_phone as _wiring_phone
 from composition import wiring_plan as _wiring_plan
+from composition import wiring_score as _wiring_score
 
 _APP = sys.modules[__name__]
 
@@ -121,7 +122,7 @@ _APP = sys.modules[__name__]
 from composition.app_support import (
     _UnavailableClock, _component_error, _credential_id, _last_check_fields, _now_text,
     _retry_options_payload, _seconds_until, demo_items, make_tray_icon,
-    version_sweep_target,
+    resolve_close_action, version_sweep_target, CLOSE_ACTIONS,
 )
 
 HERE = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
@@ -556,9 +557,6 @@ def update_prefs(patch: dict) -> bool:
                                transaction=_prefs_transaction)
 
 
-CLOSE_ACTIONS = ("ask", "hide", "minimize", "exit")
-
-
 def defer_close_action(callback, delay: float = 0.25) -> None:
     """把「和界面打交道」的关窗动作挪到工作线程去跑。
 
@@ -598,22 +596,6 @@ def handle_window_close(api, window, *, defer=None) -> bool:
         return False
     defer(api.ask_window_close)
     return False
-
-
-def resolve_close_action(prefs, plan_running: bool) -> str:
-    """点右上角 X 之后该做什么：ask（弹三选）/ hide（藏到后台）/ minimize / exit。
-
-    计划在跑或已就绪时一律先问——这时候隐藏、最小化或退出都意味着手机那边可能
-    正要打开报名，不能让一次误点静默地把计划带走。
-    """
-    if plan_running:
-        return "ask"
-    try:
-        window = (prefs or {}).get("window") or {}
-        value = str(window.get("close_action") or "")
-    except Exception:
-        value = ""
-    return value if value in CLOSE_ACTIONS else "ask"
 
 
 def login_state(clock=None) -> dict:
@@ -764,6 +746,9 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
 
     def _make_signup_cancellation(self):
         return _wiring_plan.build_signup_cancellation(self, _APP)
+
+    def _make_score_service(self):
+        return _wiring_score.build_score_service(self, _APP)
 
     def _make_plan_manager(self):
         return _plan_service.PlanAdmission(
@@ -1007,6 +992,7 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
         return _wiring_components.build_ocr_component_service(self, _APP)
 
     def _make_relay_service(self):
+        self._relay_proc_tree = None
         return _wiring_login.build_relay_service(self, _APP)
 
     def _make_auto_relogin(self):
@@ -1033,13 +1019,13 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
         self._login_recovery = self._make_login_recovery()
         self._activity_list = self._make_activity_list()
         self._signup_cancellation = self._make_signup_cancellation()
+        self._score = self._make_score_service()
         self._plan_manager = self._make_plan_manager()
         self._worker_service = self._make_worker_service()
         self._desktop_lifecycle = self._make_desktop_lifecycle()
         # 独立北京时间（决策 012）：生产 main 注入 BusinessClock；
         # 未注入时显式不可用，绝不回退本机时间。测试必须显式注入 Fake。
         self._clock_service = self._make_clock_service(clock)
-        self._relay_proc_tree = None
         # 窗口对象由 main() 在 create_window 之后经 _window 代理赋进来
         self._desktop_window = self._make_desktop_window()
         self._activities: dict[str, dict] = {}
@@ -1617,6 +1603,11 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
 
     def _after_cancelled(self, aid: str) -> None:
         return self._signup_cancellation.after_cancelled(aid)
+
+    # ---------- 我的二课 ----------
+    def second_classroom(self, term: str = "") -> dict:
+        """我的二课：只读查询本人成绩与活动得分，结果只在本次运行里显示。"""
+        return self._score.query(term)
 
     # ---------- 报名结果回写 ----------
     # 学校列表短暂滞后是常态：报名成功后立即刷新仍可能拿到 signed=false。

@@ -28,6 +28,7 @@ for _p in (str(LOCAL), str(TESTS)):
         sys.path.insert(0, _p)
 
 from application.login import login_service  # noqa: E402
+from application.score import score_service  # noqa: E402
 from application.desktop import update_service  # noqa: E402
 from application.settings import feishu_settings  # noqa: E402
 from domain.plan import plan_rules  # noqa: E402
@@ -4354,6 +4355,153 @@ class AutoJoinServiceTests(unittest.TestCase):
         self.assertEqual(len(st["feishu"]), 1)
         self.assertNotEqual(st["feishu"][0][2], caller_tid)
 
+
+
+
+def _score_ports(**overrides):
+    """成绩查询服务的端口替身：默认全部放行，用例只换要考的那一个。"""
+    ports = {
+        "terms_gate": lambda: None,
+        "demo": lambda: False,
+        "demo_score": lambda: {"ok": True, "term": "演示学期"},
+        "closing": lambda: False,
+        "cancelling": lambda: False,
+        "plan_soon": lambda: False,
+        "worker_problem": lambda: "",
+        "problem_text": lambda code: "人话：" + code,
+        "component_error": lambda exc: "component_x",
+        "diagnose_problem": lambda code: None,
+        "emit": lambda kind, payload: None,
+        "run_worker": lambda args: {"stdout": '{"ok": true, "term": "2026-2027 第一学期"}\n'},
+        "clock_text": lambda: "14:20",
+        "closing_error": RuntimeError,
+    }
+    ports.update(overrides)
+    return ports
+
+
+class ScoreServiceContractTests(unittest.TestCase):
+    """成绩查询用例：前置拒绝、演示、单飞与 worker 结果解析，全部经端口。"""
+
+    def test_terms_gate_blocks_before_any_worker(self):
+        gate = {"ok": False, "error": "terms_required", "text": "先同意条款"}
+        service = score_service.ScoreService(_score_ports(
+            terms_gate=lambda: dict(gate),
+            run_worker=lambda args: self.fail("条款没同意不得起 worker")))
+        self.assertEqual(service.query(""), gate)
+
+    def test_demo_returns_sample_without_worker(self):
+        service = score_service.ScoreService(_score_ports(
+            demo=lambda: True, demo_score=lambda: {"ok": True, "term": "演示学期", "report": {}},
+            run_worker=lambda args: self.fail("演示模式不起 worker")))
+        got = service.query("")
+        self.assertIs(got["ok"], True)
+        self.assertEqual(got["term"], "演示学期")
+
+    def test_second_query_is_busy_while_first_runs(self):
+        started, release = threading.Event(), threading.Event()
+
+        def run_worker(args):
+            started.set()
+            self.assertTrue(release.wait(5), "第一次查询没结束，测试不能继续")
+            return {"stdout": '{"ok": true}\n'}
+
+        service = score_service.ScoreService(_score_ports(run_worker=run_worker))
+        box = {}
+        worker = threading.Thread(target=lambda: box.update(first=service.query()))
+        worker.start()
+        try:
+            self.assertTrue(started.wait(5), "第一次查询没起来")
+            self.assertEqual(service.query()["error"], "busy")
+            self.assertIn("等这次查完", service.query()["text"])
+        finally:
+            release.set()
+            worker.join(5)
+        self.assertIs(box["first"]["ok"], True)
+
+    def test_refusals_come_before_the_worker(self):
+        cases = [
+            ({"closing": lambda: True}, "closing", "关闭"),
+            ({"cancelling": lambda: True}, "busy", "取消报名"),
+            ({"plan_soon": lambda: True}, "plan_soon", "快开抢"),
+        ]
+        for overrides, error, word in cases:
+            with self.subTest(error=error):
+                overrides["run_worker"] = lambda args: self.fail("前置拒绝不得起 worker")
+                got = score_service.ScoreService(_score_ports(**overrides)).query("")
+                self.assertEqual(got["error"], error)
+                self.assertIn(word, got["text"])
+
+    def test_success_passes_term_and_adds_query_time(self):
+        calls = []
+
+        def run_worker(args):
+            calls.append(args)
+            return {"stdout": 'log line\n{"ok": true, "term": "2025-2026 第二学期"}\n'}
+
+        service = score_service.ScoreService(_score_ports(run_worker=run_worker))
+        got = service.query("2025-2026 第二学期")
+        self.assertEqual(calls, [["score", "--json", "--term", "2025-2026 第二学期"]])
+        self.assertEqual(got["term"], "2025-2026 第二学期")
+        self.assertEqual(got["queried_at"], "14:20", "查询时刻只由时钟端口提供")
+
+    def test_worker_output_without_json_is_humanised(self):
+        got = score_service.ScoreService(_score_ports(
+            run_worker=lambda args: {"stdout": "只有日志\n"})).query("")
+        self.assertIs(got["ok"], False)
+        self.assertEqual(got["error"], "worker")
+        self.assertIn("没有返回可用的结果", got["text"])
+
+    def test_worker_problem_is_diagnosed_with_its_human_text(self):
+        diagnosed, logs = [], []
+        got = score_service.ScoreService(_score_ports(
+            worker_problem=lambda: "login",
+            diagnose_problem=diagnosed.append,
+            emit=lambda kind, payload: logs.append((kind, payload)),
+            run_worker=lambda args: self.fail("组件有问题不起 worker"))).query("")
+        self.assertEqual(got, {"ok": False, "error": "login", "text": "人话：login"})
+        self.assertEqual(diagnosed, ["login"])
+
+    def test_worker_crash_reports_component_error(self):
+        logs = []
+
+        def run_worker(args):
+            raise OSError("boom")
+
+        got = score_service.ScoreService(_score_ports(
+            run_worker=run_worker, emit=lambda kind, payload: logs.append(payload))).query("")
+        self.assertEqual(got["error"], "component_x")
+        self.assertEqual(got["text"], "人话：component_x")
+        self.assertTrue(any("[X] 组件诊断 component_x" in line for line in logs))
+
+    def test_closing_error_mid_query_is_closing(self):
+        def run_worker(args):
+            raise RuntimeError("closing")
+
+        got = score_service.ScoreService(_score_ports(run_worker=run_worker)).query("")
+        self.assertEqual(got["error"], "closing")
+
+
+class ScoreBridgeContractTests(unittest.TestCase):
+    """App 桥接薄转发：演示模式给同一份假成绩，手机快照里没有成绩。"""
+
+    def _api(self):
+        import app as local_app
+        return local_app, stop_auto_relogin_on_cleanup(self, local_app.Api())
+
+    def test_second_classroom_returns_demo_payload(self):
+        local_app, api = self._api()
+        with mock.patch.object(local_app, "DEMO", True):
+            got = api.second_classroom("")
+        self.assertIs(got["ok"], True)
+        self.assertEqual(got["term"], "2026-2027 第一学期")
+        self.assertEqual(len(got["report"]["categories"]), 8)
+
+    def test_phone_snapshot_has_no_score_keys(self):
+        _local_app, api = self._api()
+        raw = json.dumps(api.phone_access_state(), ensure_ascii=False).lower()
+        for banned in ("score", "grade", "成绩", "二课"):
+            self.assertNotIn(banned, raw, "手机快照不得带成绩相关的键")
 
 if __name__ == "__main__":
     unittest.main()

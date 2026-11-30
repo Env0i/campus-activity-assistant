@@ -27,6 +27,7 @@ for _path in (str(LOCAL), str(TESTS)):
 
 from fixtures.business_clock import TestWallClock  # noqa: E402
 from fixtures.api_threads import stop_auto_relogin_on_cleanup  # noqa: E402
+from local.domain.score import score_rules  # noqa: E402
 from local.signup_plan import TaskSpec, parse_timestamp, validate_plan  # noqa: E402
 
 
@@ -245,6 +246,85 @@ class TaskSpecSnapshotContractTests(unittest.TestCase):
         payload = TaskSpec.from_activity(row, "task-01", now=TestWallClock().now()).as_dict()
         for forbidden in ("token", "cookie", "storage_state", "password", "account"):
             self.assertNotIn(forbidden, payload)
+
+
+
+class ScoreRulesContractTests(unittest.TestCase):
+    """二课纯规则：只吃映射好的数据，分数一位小数，合格口径以学校的 *Jg 为准。"""
+
+    def test_points_accepts_school_strings_and_rejects_other_shapes(self):
+        cases = [("12", 12.0), ("12.34", 12.3), (" 3 ", 3.0), ("0", 0.0), ("-1.0", -1.0),
+                 ("", None), (None, None), (True, None), ("abc", None), ("1e999", None)]
+        for value, want in cases:
+            with self.subTest(value=value):
+                self.assertEqual(score_rules.points(value), want)
+
+    def test_report_empty_flags_mean_failed(self):
+        raw = {"xn": "2026-2027", "xq": "第一学期", "zf": "71.0", "jg": None, "ljjf": "",
+               "sxcz": "0", "sxczJg": None, "sjxx": "21", "sjxxJg": "合格"}
+        got = score_rules.normalize_report(raw)
+        self.assertEqual([row["name"] for row in got["categories"]],
+                         [name for _key, name in score_rules.CATEGORIES], "八类顺序固定")
+        self.assertEqual(got["term"], "2026-2027 第一学期")
+        self.assertEqual(got["total"], 71.0)
+        self.assertIs(got["passed"], False, "jg 为空按不合格")
+        self.assertEqual(got["minus"], 0.0, "累计减分为空按 0")
+        self.assertEqual(got["failed_names"],
+                         [name for _key, name in score_rules.CATEGORIES if name != "实践学习"])
+        by_name = {row["name"]: row for row in got["categories"]}
+        self.assertIs(by_name["思想成长"]["passed"], False)
+        self.assertIs(by_name["实践学习"]["passed"], True)
+
+    def test_items_sort_by_category_then_points_and_drop_unnamed(self):
+        raw = {"bonusList": [
+            {"lx": "运动健康", "mc": "跑步", "sjdf": "3.0"},
+            {"lx": "思想成长", "mc": "讲座", "sjdf": "1.0"},
+            {"lx": "运动健康", "mc": "球赛", "sjdf": "5.0"},
+            {"lx": "运动健康", "mc": "未评分", "sjdf": ""},
+            {"lx": "思想成长", "mc": "  ", "sjdf": "9.0"},
+            {"lx": "别的类型", "mc": "杂项", "sjdf": "2.0"},
+        ], "minusList": [{"lx": "实践学习", "mc": "迟到", "sjdf": "-1.0"}]}
+        got = score_rules.normalize_items(raw)
+        self.assertEqual([row["name"] for row in got["bonus"]],
+                         ["讲座", "球赛", "跑步", "未评分", "杂项"],
+                         "先按八类顺序、同类型按分值从高到低；认不出的类型排最后")
+        self.assertEqual(got["bonus"][3]["points"], None)
+        self.assertEqual(got["minus"], [{"type": "实践学习", "name": "迟到", "points": -1.0}])
+        self.assertEqual(score_rules.normalize_items({"bonus": [], "minus": []}),
+                         {"bonus": [], "minus": []}, "domain 也认归一化后的键名")
+
+    def test_my_activities_pending_comes_from_ids_not_scores(self):
+        rows = [
+            {"id": "a", "hdmc": "旧的", "hdlx": "实践学习",
+             "hdkssj": "2026-11-02 19:00:00", "sjdf": "0"},
+            {"id": "b", "hdmc": "新的", "hdlx": "思想成长",
+             "hdkssj": "2026-11-27 18:30:00", "sjdf": "2"},
+            {"id": "c", "hdmc": "待认定", "hdlx": "就业创业",
+             "hdkssj": "2026-11-08 12:00:00", "sjdf": None},
+            {"id": "d", "hdmc": "", "hdkssj": "2026-11-09 09:00:00", "sjdf": "1"},
+        ]
+        got = score_rules.normalize_my_activities(rows, pending_ids=["c"])
+        self.assertEqual([row["name"] for row in got], ["新的", "待认定", "旧的"], "按举办时间从近到远")
+        by_name = {row["name"]: row for row in got}
+        self.assertEqual(by_name["旧的"]["points"], 0.0, "「0」是真实的 0 分")
+        self.assertIsNone(by_name["待认定"]["points"], "只有在待认定 id 里才是还没认定")
+        self.assertEqual(by_name["新的"]["date"], "11-27")
+        self.assertEqual(score_rules.normalize_my_activities([{"id": "x", "hdmc": "坏日期",
+                                                             "hdkssj": "???", "sjdf": "1"}])[0]["date"], "")
+
+    def test_pick_term_prefers_wanted_then_current_then_first(self):
+        terms = [{"year": "2026-2027", "term_name": "第一学期", "current": False},
+                 {"year": "2025-2026", "term_name": "第二学期", "current": True},
+                 {"year": "2025-2026", "term_name": "第一学期", "current": False}]
+        self.assertEqual(score_rules.pick_term(terms, "2025-2026 第一学期"),
+                         ("2025-2026", "第一学期"), "指定学期优先")
+        self.assertEqual(score_rules.pick_term(terms), ("2025-2026", "第二学期"), "没指定就取当前学期")
+        no_current = [dict(row, current=False) for row in terms]
+        self.assertEqual(score_rules.pick_term(no_current, "没有这个学期"),
+                         ("2026-2027", "第一学期"), "都没标记就取第一个")
+        self.assertIsNone(score_rules.pick_term([]), "空列表没有学期可选")
+        self.assertIsNone(score_rules.pick_term([{"year": "", "term_name": "第一学期"}]),
+                          "缺 year 的行跳过")
 
 
 if __name__ == "__main__":

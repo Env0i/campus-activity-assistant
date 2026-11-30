@@ -46,7 +46,7 @@ from infrastructure.stores.prefs_store import PrefsLockTimeout, acquire_file_loc
 from infrastructure.stores import login_session_store
 from application.signup import signup_outcome, signup_policy, signup_run, signup_target
 from application.worker import (worker_activity_list, worker_auth, worker_cancel,
-                                worker_clock, worker_login, worker_runtime)
+                                worker_clock, worker_login, worker_runtime, worker_score)
 from domain.signup import retry_window, signup_reply
 from domain.signup.cancel_rules import sanitize_message as sanitize_school_message
 from domain.signup.retry_window import (
@@ -57,7 +57,7 @@ from domain.signup.signup_reply import (
     classify_signup_reply, stop_reason_label)
 from domain.worker import worker_lines
 from domain.worker.log_events import format_event_line
-from infrastructure.school import activity_queries, school_http
+from infrastructure.school import activity_queries, school_http, score_queries
 from infrastructure.worker import worker_log
 from infrastructure.clock.time_contract import (
     BudgetExhausted, RetryBudget, configure_time_source, default_now,
@@ -287,11 +287,6 @@ def clock_sample(timeout_s=6.0):
         open_fn=_school_open, time_mod=time, urllib_mod=urllib)
 
 
-def clock_skew():
-    """兼容旧调用：只取偏移估计；没有可信样本返回 None。"""
-    return school_http.clock_skew(sample_fn=clock_sample)
-
-
 # ---------------------------------------------------------------- 活动查询
 CHECKIN_FLAG_NAMES = activity_queries.CHECKIN_FLAG_NAMES
 CHECKOUT_FLAG_NAMES = activity_queries.CHECKOUT_FLAG_NAMES
@@ -388,11 +383,6 @@ def page_local_storage(page):
     return worker_login.page_local_storage(page)
 
 
-def session_from_items(items):
-    """localStorage -> session.json（与服务器侧字段保持一致）；实现见 worker_login。"""
-    return worker_login.session_from_items(items)
-
-
 # ---------------------------------------------------------------- 子命令
 def _start_login_playwright():
     from playwright.sync_api import sync_playwright
@@ -486,6 +476,14 @@ def cmd_cancel(args):
     return worker_cancel.run_cmd_cancel(
         args, stdout_to_stderr_fn=_stdout_to_stderr,
         run_cancel_fn=run_cancel, log_fn=log)
+
+
+def cmd_score(args):
+    """成绩子命令薄转发：查询顺序与输出都在 application/worker/worker_score。"""
+    return worker_score.run_score(
+        args, queries=score_queries, check_token=check_token,
+        load_session=lambda: read_json(SESSION_FILE, {}) or {},
+        post=_post, log=log, stdout_to_stderr=_stdout_to_stderr)
 
 
 def candidates(acts, now=None):
@@ -739,6 +737,7 @@ def main():
                    help="输出 JSON（本子命令恒只输出一行 JSON，给图形界面调用）")
     p.set_defaults(func=cmd_cancel)
 
+    worker_score.add_score_parser(sub, cmd_score)
     worker_runtime.add_grab_parser(sub, cmd_grab)
 
     p = sub.add_parser("selftest", help="自检浏览器与网络")

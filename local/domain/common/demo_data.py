@@ -128,3 +128,51 @@ def demo_items(now: float, time_text_of) -> list[dict]:
                         "开放中" if s_off <= 0 else "未开放"),
                     "seconds_to_open": s_off})
     return out
+
+
+def demo_score() -> dict:
+    """演示成绩：八类用学校的类型名，分数与决策 020 原型 Score 画板一致。
+
+    形状与 grab.py score --json 的规范化结果完全相同（report/items/activities 都已
+    是界面要的结构），界面因此不必为演示模式分叉。
+    """
+    return {
+        "ok": True,
+        "terms": [{"year": "2026-2027", "term_name": "第一学期", "current": True}],
+        "term": "2026-2027 第一学期",
+        "queried_at": "14:20",
+        "report": {
+            "term": "2026-2027 第一学期",
+            "total": 83.0,
+            "passed": False,
+            "minus": 0.0,
+            "categories": [
+                {"key": "sxcz", "name": "思想成长", "score": 8.0, "passed": False},
+                {"key": "sjxx", "name": "实践学习", "score": 21.0, "passed": True},
+                {"key": "jycy", "name": "就业创业", "score": 4.0, "passed": False},
+                {"key": "sswh", "name": "宿舍文化", "score": 16.0, "passed": True},
+                {"key": "ydjk", "name": "运动健康", "score": 30.0, "passed": True},
+                {"key": "jshj", "name": "竞赛获奖", "score": 0.0, "passed": True},
+                {"key": "zttg", "name": "主题投稿", "score": 4.0, "passed": True},
+                {"key": "xqzj", "name": "学期总结", "score": 0.0, "passed": True},
+            ],
+            "failed_names": ["思想成长", "就业创业"],
+        },
+        "items": {
+            "bonus": [
+                {"type": "思想成长", "name": "主题讲座：青年与时代", "points": 2.0},
+                {"type": "实践学习", "name": "校园开放日志愿服务", "points": 3.0},
+                {"type": "就业创业", "name": "简历门诊：一对一改简历", "points": 2.0},
+                {"type": "宿舍文化", "name": "宿舍文明月评比", "points": 2.0},
+            ],
+            "minus": [
+                {"type": "实践学习", "name": "活动未签退", "points": 1.0},
+            ],
+        },
+        "activities": [
+            {"name": "人工智能与未来职业", "type": "实践学习", "date": "11-05", "points": 2.0},
+            {"name": "志愿服务培训", "type": "实践学习", "date": "11-06", "points": 4.0},
+            {"name": "就业指导午间沙龙", "type": "就业创业", "date": "11-08", "points": None},
+            {"name": "学术诚信专题报告", "type": "思想成长", "date": "11-02", "points": 1.0},
+        ],
+    }

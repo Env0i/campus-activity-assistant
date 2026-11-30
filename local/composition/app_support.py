@@ -142,3 +142,23 @@ def _seconds_until(ts: str | None, now: "float | None") -> "int | None":
     """学校时间文本距现在多少秒（实现在 domain.common.time_text，换算函数在此注入）。"""
     return _time_text.seconds_until(ts, now, school_epoch)
 
+
+CLOSE_ACTIONS = ("ask", "hide", "minimize", "exit")
+
+
+def resolve_close_action(prefs, plan_running: bool) -> str:
+    """点右上角 X 之后该做什么：ask（弹三选）/ hide（藏到后台）/ minimize / exit。
+
+    计划在跑或已就绪时一律先问——这时候隐藏、最小化或退出都意味着手机那边可能
+    正要打开报名，不能让一次误点静默地把计划带走。选项清单随常量一起搬到这里，
+    app.py 仍以同名再导出。
+    """
+    if plan_running:
+        return "ask"
+    try:
+        window = (prefs or {}).get("window") or {}
+        value = str(window.get("close_action") or "")
+    except Exception:
+        value = ""
+    return value if value in CLOSE_ACTIONS else "ask"
+

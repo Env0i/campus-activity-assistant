@@ -4346,5 +4346,129 @@ class SpawnOwnedStdioTests(unittest.TestCase):
         self.assertEqual(_FakePopen.instances, [], "取不到所有权就不得创建进程")
 
 
+
+# ---------------------------------------------------------------- 二课成绩 worker
+SCORE_XH = "2099000001"
+SCORE_TERMS = {"code": 1, "data": [
+    {"year": "2026-2027", "termName": "第一学期", "defFlag": 1},
+    {"year": "2025-2026", "termName": "第二学期", "defFlag": 0}]}
+SCORE_REPORT = {"code": 1, "data": {
+    "xh": SCORE_XH, "xm": "样例姓名", "xn": "2026-2027", "xq": "第一学期",
+    "zf": "91.0", "jg": "合格", "ljjf": "0",
+    "sxcz": "12", "sxczJg": "合格", "sjxx": "23", "sjxxJg": "合格",
+    "jycy": "8", "jycyJg": "合格", "sswh": "18", "sswhJg": "合格",
+    "ydjk": "30", "ydjkJg": "合格", "jshj": "0", "jshjJg": "合格",
+    "zttg": "0", "zttgJg": "合格", "xqzj": "0", "xqzjJg": "合格"}}
+SCORE_ITEMS = {"code": 1, "data": {"bonusList": [
+    {"lx": "实践学习", "mc": "讲座", "sjdf": "2.0", "id": "x"}], "minusList": []}}
+SCORE_ACTIVITIES = {"code": 1, "data": {"count": 1, "list": [
+    {"id": "a", "cyrId": "c", "hdmc": "活动甲", "hdlx": "实践学习",
+     "hdkssj": "2026-11-27 18:30:00", "hdjssj": "2026-11-27 20:00:00", "sjdf": "2"}]}}
+
+
+class _ScoreSchool:
+    """按路径回包的假学校；记下每次请求的路径与请求体。"""
+
+    def __init__(self, report=None, terms=None, items=None, activities=None):
+        self.terms = SCORE_TERMS if terms is None else terms
+        self.report = SCORE_REPORT if report is None else report
+        self.items = SCORE_ITEMS if items is None else items
+        self.activities = SCORE_ACTIVITIES if activities is None else activities
+        self.calls = []
+
+    def post(self, path, body):
+        self.calls.append((path, body))
+        if path.endswith("/term/select/list"):
+            return self.terms
+        if path.endswith("/rjySjcj/detail"):
+            return self.report
+        if path.endswith("/rjySjcj/listScoreSituation"):
+            return self.items
+        if path.endswith("/rjyHdCyr/listMyActivity"):
+            if body.get("rdzt") == 0:
+                return {"code": 1, "data": {"count": 0, "list": []}}
+            return self.activities
+        raise AssertionError("不该请求这个路径：%s" % path)
+
+
+class ScoreWorkerContractTests(unittest.TestCase):
+    """成绩子命令：五个出口都是 stdout 一行 JSON，学号只在请求体里出现。"""
+
+    def _run(self, school, session=None, token=(True, "ok"), term=""):
+        out, err, logs = io.StringIO(), io.StringIO(), []
+        session = {"student_no": SCORE_XH, "cookie": "x"} if session is None else session
+        with patch.object(grab, "check_token", return_value=token), \
+                patch.object(grab, "read_json", return_value=session), \
+                patch.object(grab, "_post", side_effect=school.post if school else None), \
+                patch.object(grab, "log", side_effect=logs.append), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = grab.cmd_score(SimpleNamespace(json=True, term=term))
+        text = out.getvalue()
+        self.assertEqual(len(text.strip().splitlines()), 1, "标准输出恰好一行 JSON")
+        return code, json.loads(text), err.getvalue(), logs, school
+
+    def test_success_returns_report_items_and_activities_in_order(self):
+        school = _ScoreSchool()
+        code, got, err, logs, _school = self._run(school)
+        self.assertEqual(code, 0)
+        self.assertIs(got["ok"], True)
+        self.assertEqual(got["term"], "2026-2027 第一学期")
+        self.assertEqual(got["report"]["total"], 91.0)
+        self.assertEqual(got["report"]["categories"][0]["name"], "思想成长")
+        self.assertEqual(got["items"]["bonus"][0]["name"], "讲座")
+        self.assertEqual(got["activities"][0]["name"], "活动甲")
+        paths = [path.rsplit("/", 1)[-1] for path, _body in school.calls]
+        self.assertEqual(paths, ["list", "detail", "listScoreSituation",
+                                 "listMyActivity", "listMyActivity"],
+                         "学期 → 成绩单 → 明细 → 待认定 id → 我的活动")
+        report_body = [body for path, body in school.calls if path.endswith("/detail")][0]
+        self.assertEqual(report_body["xh"], SCORE_XH, "学号只交给成绩单请求")
+        for leaked in (SCORE_XH, "样例姓名"):
+            self.assertNotIn(leaked, json.dumps(got, ensure_ascii=False))
+            self.assertNotIn(leaked, err)
+            self.assertNotIn(leaked, "\n".join(logs))
+        self.assertIn("成绩查询完成", " ".join(logs))
+
+    def test_login_invalid_asks_to_relogin(self):
+        code, got, _err, logs, school = self._run(_ScoreSchool(), token=(False, "登录已过期"))
+        self.assertEqual(code, 2)
+        self.assertEqual(got["error"], "login")
+        self.assertIn("重新登录", got["text"])
+        self.assertEqual(school.calls, [], "登录失效不碰学校查询")
+        self.assertFalse(any(SCORE_XH in line for line in logs))
+
+    def test_missing_student_number_asks_to_relogin(self):
+        code, got, _err, _logs, school = self._run(_ScoreSchool(), session={})
+        self.assertEqual(code, 2)
+        self.assertEqual(got["error"], "login")
+        self.assertIn("学号", got["text"])
+        self.assertEqual(school.calls, [])
+
+    def test_no_report_is_not_a_failure(self):
+        school = _ScoreSchool(report={"code": 1, "data": None})
+        code, got, _err, _logs, _school = self._run(school)
+        self.assertEqual(code, 0)
+        self.assertIs(got["ok"], True)
+        self.assertIsNone(got["report"], "这学期没有成绩单照实留空")
+
+    def test_empty_terms_is_site(self):
+        code, got, _err, logs, _school = self._run(
+            _ScoreSchool(terms={"code": 1, "data": []}))
+        self.assertEqual(code, 2)
+        self.assertEqual(got["error"], "site")
+        self.assertIn("SiteUnavailable", " ".join(logs))
+
+    def test_network_failure_reports_type_name_only(self):
+        class _Boom:
+            def post(self, path, body):
+                raise OSError("boom 2099000001")
+        code, got, err, logs, _school = self._run(_Boom())
+        self.assertEqual(code, 2)
+        self.assertEqual(got["error"], "network")
+        self.assertNotIn(SCORE_XH, err)
+        self.assertNotIn(SCORE_XH, " ".join(logs))
+        self.assertIn("OSError", " ".join(logs), "异常只留类型名")
+
+
 if __name__ == "__main__":
     unittest.main()
