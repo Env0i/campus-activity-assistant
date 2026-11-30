@@ -60,6 +60,8 @@ DATA_DIR = default_data_dir(initialize="DATA_DIR" in globals())
 SESSION_FILE = DATA_DIR / "session.json"
 STATE_FILE = DATA_DIR / "storage_state.json"
 UI_STATE_FILE = DATA_DIR / "ui.json"
+# 自动重登保存的账号密码（DPAPI 封装）；账号名在外层明文，只给设置页显示
+CREDENTIAL_FILE = DATA_DIR / "relogin-credentials.dpapi.json"
 LOG_FILE = DATA_DIR / "grab.log"
 # 日志轮转与追加共用的跨进程锁；与 session.json.lock 分开，日志不占登录态写锁
 LOG_LOCK_FILE = DATA_DIR / "grab.log.lock"

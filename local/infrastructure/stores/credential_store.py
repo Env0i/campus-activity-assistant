@@ -162,6 +162,21 @@ def stored_username(path: Path) -> str:
         password = ""
 
 
+def read_stored_username(path: Path) -> str:
+    """只读外层明文账号名（保存时就在这里给设置页显示），不解密、不碰密码。
+
+    成绩查询的兜底只要账号；文件缺失、损坏或没有账号名都返回空串，
+    让调用方接着走学校接口，而不是因为凭据文件读不出来失败。
+    """
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    if not isinstance(doc, dict):
+        return ""
+    return str(doc.get("username") or "").strip()
+
+
 def has_credentials(path: Path) -> bool:
     try:
         return bool(stored_username(path))
@@ -180,4 +195,5 @@ def clear(path: Path) -> bool:
 
 
 __all__ = ["CredentialStoreError", "save", "load", "save_document",
-           "load_document", "stored_username", "has_credentials", "clear"]
+           "load_document", "stored_username", "read_stored_username",
+           "has_credentials", "clear"]

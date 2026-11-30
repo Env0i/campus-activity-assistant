@@ -98,6 +98,18 @@ class ReadAndClearTests(FakeDpapiBase):
         self.assertTrue(credential_store.has_credentials(self.path))
         self.assertEqual(credential_store.stored_username(self.path), "stu-2099")
 
+    def test_read_stored_username_never_decrypts(self):
+        credential_store.save(self.path, "stu-2099", "S3cret-Pass!")
+        with mock.patch.object(credential_store, "_unprotect",
+                               side_effect=AssertionError("不该解密")):
+            self.assertEqual(credential_store.read_stored_username(self.path), "stu-2099")
+        self.path.write_text(json.dumps({"version": 1, "username": "stu-2099"}),
+                             encoding="utf-8")
+        self.assertEqual(credential_store.read_stored_username(self.path), "stu-2099",
+                         "只有账号名（没有密文）也要能读出来")
+        self.path.write_text("{broken json", encoding="utf-8")
+        self.assertEqual(credential_store.read_stored_username(self.path), "")
+
     def test_clear_deletes_ciphertext_and_is_idempotent(self):
         credential_store.save(self.path, "stu-2099", "S3cret-Pass!")
         self.assertTrue(credential_store.clear(self.path))

@@ -4369,15 +4369,19 @@ SCORE_ACTIVITIES = {"code": 1, "data": {"count": 1, "list": [
 class _ScoreSchool:
     """按路径回包的假学校；记下每次请求的路径与请求体。"""
 
-    def __init__(self, report=None, terms=None, items=None, activities=None):
+    def __init__(self, report=None, terms=None, items=None, activities=None, auth_info=None):
         self.terms = SCORE_TERMS if terms is None else terms
         self.report = SCORE_REPORT if report is None else report
         self.items = SCORE_ITEMS if items is None else items
         self.activities = SCORE_ACTIVITIES if activities is None else activities
+        self.auth_info = ({"code": 1, "data": {"xh": SCORE_XH, "xm": "样例姓名"}}
+                          if auth_info is None else auth_info)
         self.calls = []
 
     def post(self, path, body):
         self.calls.append((path, body))
+        if path.endswith("/auth/info"):
+            return self.auth_info
         if path.endswith("/term/select/list"):
             return self.terms
         if path.endswith("/rjySjcj/detail"):
@@ -4394,11 +4398,19 @@ class _ScoreSchool:
 class ScoreWorkerContractTests(unittest.TestCase):
     """成绩子命令：五个出口都是 stdout 一行 JSON，学号只在请求体里出现。"""
 
-    def _run(self, school, session=None, token=(True, "ok"), term=""):
+    def _run(self, school, session=None, token=(True, "ok"), term="", account=""):
         out, err, logs = io.StringIO(), io.StringIO(), []
         session = {"student_no": SCORE_XH, "cookie": "x"} if session is None else session
+        self.account_reads = 0
+
+        def _account(*_args):
+            self.account_reads += 1
+            return account
+
         with patch.object(grab, "check_token", return_value=token), \
                 patch.object(grab, "read_json", return_value=session), \
+                patch.object(grab.credential_store, "read_stored_username",
+                             side_effect=_account), \
                 patch.object(grab, "_post", side_effect=school.post if school else None), \
                 patch.object(grab, "log", side_effect=logs.append), \
                 contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -4421,6 +4433,8 @@ class ScoreWorkerContractTests(unittest.TestCase):
         self.assertEqual(paths, ["list", "detail", "listScoreSituation",
                                  "listMyActivity", "listMyActivity"],
                          "学期 → 成绩单 → 明细 → 待认定 id → 我的活动")
+        self.assertEqual(self.account_reads, 0, "登录态有学号就不读本机账号")
+        self.assertFalse(any(path.endswith("/auth/info") for path, _body in school.calls))
         report_body = [body for path, body in school.calls if path.endswith("/detail")][0]
         self.assertEqual(report_body["xh"], SCORE_XH, "学号只交给成绩单请求")
         for leaked in (SCORE_XH, "样例姓名"):
@@ -4437,12 +4451,69 @@ class ScoreWorkerContractTests(unittest.TestCase):
         self.assertEqual(school.calls, [], "登录失效不碰学校查询")
         self.assertFalse(any(SCORE_XH in line for line in logs))
 
-    def test_missing_student_number_asks_to_relogin(self):
-        code, got, _err, _logs, school = self._run(_ScoreSchool(), session={})
+    def test_missing_student_number_uses_saved_account(self):
+        """登录态没学号时用本机保存的账号（学校登录账号就是学号），不问学校要学号。"""
+        school = _ScoreSchool()
+        code, got, err, logs, _school = self._run(school, session={}, account=SCORE_XH)
+        self.assertEqual(code, 0)
+        self.assertIs(got["ok"], True)
+        self.assertEqual(got["report"]["total"], 91.0)
+        paths = [path.rsplit("/", 1)[-1] for path, _body in school.calls]
+        self.assertEqual(paths, ["list", "detail", "listScoreSituation",
+                                 "listMyActivity", "listMyActivity"])
+        report_body = [body for path, body in school.calls if path.endswith("/detail")][0]
+        self.assertEqual(report_body["xh"], SCORE_XH)
+        self.assertEqual(self.account_reads, 1)
+        for leaked in (SCORE_XH, "样例姓名"):
+            self.assertNotIn(leaked, json.dumps(got, ensure_ascii=False))
+            self.assertNotIn(leaked, err)
+            self.assertNotIn(leaked, "\n".join(logs))
+
+    def test_no_saved_account_uses_auth_info(self):
+        """没保存过账号时才问 auth/info 要学号，只取 xh。"""
+        school = _ScoreSchool()
+        code, got, err, logs, _school = self._run(school, session={}, account="")
+        self.assertEqual(code, 0)
+        self.assertIs(got["ok"], True)
+        self.assertEqual(got["report"]["total"], 91.0)
+        self.assertEqual(len(school.calls), 6)
+        self.assertTrue(school.calls[0][0].endswith("/auth/info"), "先要学号")
+        self.assertEqual([path.rsplit("/", 1)[-1] for path, _body in school.calls][1:],
+                         ["list", "detail", "listScoreSituation",
+                          "listMyActivity", "listMyActivity"])
+        report_body = [body for path, body in school.calls if path.endswith("/detail")][0]
+        self.assertEqual(report_body["xh"], SCORE_XH)
+        for leaked in (SCORE_XH, "样例姓名"):
+            self.assertNotIn(leaked, json.dumps(got, ensure_ascii=False))
+            self.assertNotIn(leaked, err)
+            self.assertNotIn(leaked, "\n".join(logs))
+
+    def test_no_number_anywhere_asks_to_relogin(self):
+        """账号与 auth/info 都没给出学号时才报登录问题，且不查任何成绩。"""
+        school = _ScoreSchool(auth_info={"code": 1, "data": {"xm": "样例姓名"}})
+        code, got, _err, logs, _school = self._run(school, session={}, account="")
         self.assertEqual(code, 2)
         self.assertEqual(got["error"], "login")
         self.assertIn("学号", got["text"])
+        self.assertEqual(len(school.calls), 1, "没有学号就不查成绩")
+        self.assertTrue(school.calls[0][0].endswith("/auth/info"))
+        self.assertNotIn("样例姓名", " ".join(logs))
+
+    def test_auth_info_error_is_network(self):
+        """账号没有、auth/info 又连不上时按网络失败收口，只留异常类型名。"""
+        class _Broken(_ScoreSchool):
+            def post(self, path, body):
+                if path.endswith("/auth/info"):
+                    raise RuntimeError("boom 2099000001")
+                return super().post(path, body)
+
+        code, got, err, logs, school = self._run(_Broken(), session={}, account="")
+        self.assertEqual(code, 2)
+        self.assertEqual(got["error"], "network")
+        self.assertIn("连不上学校", got["text"])
         self.assertEqual(school.calls, [])
+        self.assertIn("RuntimeError", " ".join(logs))
+        self.assertNotIn("boom", " ".join(logs) + err)
 
     def test_no_report_is_not_a_failure(self):
         school = _ScoreSchool(report={"code": 1, "data": None})

@@ -2,8 +2,9 @@
 """worker 成绩命令：学期、成绩单、加减分明细与我的活动得分，stdout 只有一行 JSON。
 
 查询顺序固定（决策 020）：学期列表 → 选学期 → 成绩单 → 加减分明细 → 我的活动
-（先按 rdzt=0 取待认定的 id 集合，再按 rdzt=None 取全部）。学号只从本机登录态读出来
-交给成绩单请求：不写日志、不进输出；姓名与班级在 infrastructure 的映射里已经丢掉。
+（先按 rdzt=0 取待认定的 id 集合，再按 rdzt=None 取全部）。学号依次取本机登录态、
+本机保存的账号（学校登录账号就是学号）与 /auth/info 的 data.xh，只交给成绩单请求：
+不写日志、不进输出；姓名与班级在 infrastructure 的映射里已经丢掉。
 学校查询、登录探测、输出改道与日志全部由调用方注入，本模块不 import grab 或
 infrastructure，也不读业务时钟。
 
@@ -29,19 +30,21 @@ def add_score_parser(subparsers, handler):
     parser.set_defaults(func=handler)
 
 
-def run_score(args, *, queries, check_token, load_session, post, log, stdout_to_stderr):
+def run_score(args, *, queries, check_token, load_session, saved_account, post, log,
+              stdout_to_stderr):
     """跑完整个查询再打印那一行 JSON；成功返回 0，失败返回 2。"""
     started = time.perf_counter()
     result = _query(args, queries=queries, check_token=check_token,
-                    load_session=load_session, post=post, log=log,
-                    stdout_to_stderr=stdout_to_stderr)
+                    load_session=load_session, saved_account=saved_account, post=post,
+                    log=log, stdout_to_stderr=stdout_to_stderr)
     print(json.dumps(result, ensure_ascii=False), flush=True)
     print("[score] %.2fs" % (time.perf_counter() - started), file=sys.stderr, flush=True)
     return 0 if result.get("ok") else 2
 
 
-def _query(args, *, queries, check_token, load_session, post, log, stdout_to_stderr):
-    """登录 → 学号 → 四个只读查询；异常只留类型名，不带任何分数或身份字段。"""
+def _query(args, *, queries, check_token, load_session, saved_account, post, log,
+           stdout_to_stderr):
+    """登录 → 学号（登录态 → 本机账号 → auth/info）→ 四个只读查询；异常只留类型名。"""
     with stdout_to_stderr(True):
         try:
             ok, detail = check_token()
@@ -55,6 +58,18 @@ def _query(args, *, queries, check_token, load_session, post, log, stdout_to_std
         session = load_session() or {}
         xh = str(session.get("student_no") or "").strip()
         if not xh:
+            xh = _saved_student_no(saved_account, log)
+        probe_error = None
+        if not xh:
+            try:
+                xh = str(queries.fetch_student_no(post) or "").strip()
+            except Exception as exc:  # noqa: BLE001 - 兜底探测连不上学校
+                probe_error = exc
+                log("[score] 取学号失败：%s" % type(exc).__name__)
+        if not xh:
+            if probe_error is not None:
+                return {"ok": False, "error": "network",
+                        "text": "连不上学校，稍后再试；登录态也可能已失效。"}
             log("[score] 成绩查询失败：login（本机登录态里没有学号）")
             return {"ok": False, "error": "login",
                     "text": "本机登录态里没有学号，先在顶栏重新登录，再点「重新查询」。"}
@@ -64,6 +79,15 @@ def _query(args, *, queries, check_token, load_session, post, log, stdout_to_std
             log("[score] 成绩查询失败：%s" % type(exc).__name__)
             return {"ok": False, "error": "network",
                     "text": "连不上学校，稍后再试；登录态也可能已失效。"}
+
+
+def _saved_student_no(saved_account, log):
+    """本机保存的账号就是学校登录用的学号；读不出来当没有，后面还有 auth/info。"""
+    try:
+        return str(saved_account() or "").strip()
+    except Exception as exc:  # noqa: BLE001 - 凭据文件读不出来不该让查询直接失败
+        log("[score] 读本机账号失败：%s" % type(exc).__name__)
+        return ""
 
 
 def _collect(args, queries, post, xh, log):

@@ -41,9 +41,9 @@ REQUEST_SECURITY_CLIENT_KEY = "Pq3Zk2A9xML7"
 
 HERE = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 from infrastructure.stores.runtime_paths import DATA_DIR as DATA  # noqa: F401
-from infrastructure.stores.runtime_paths import LOG_FILE, LOG_LOCK_FILE, SESSION_FILE, STATE_FILE, ensure_data_dir, config_file_path
+from infrastructure.stores.runtime_paths import CREDENTIAL_FILE, LOG_FILE, LOG_LOCK_FILE, SESSION_FILE, STATE_FILE, ensure_data_dir, config_file_path
 from infrastructure.stores.prefs_store import PrefsLockTimeout, acquire_file_lock, release_file_lock  # noqa: F401
-from infrastructure.stores import login_session_store
+from infrastructure.stores import credential_store, login_session_store
 from application.signup import signup_outcome, signup_policy, signup_run, signup_target
 from application.worker import (worker_activity_list, worker_auth, worker_cancel,
                                 worker_clock, worker_login, worker_runtime, worker_score)
@@ -483,7 +483,7 @@ def cmd_score(args):
     return worker_score.run_score(
         args, queries=score_queries, check_token=check_token,
         load_session=lambda: read_json(SESSION_FILE, {}) or {},
-        post=_post, log=log, stdout_to_stderr=_stdout_to_stderr)
+        post=_post, log=log, stdout_to_stderr=_stdout_to_stderr, saved_account=lambda: credential_store.read_stored_username(CREDENTIAL_FILE))
 
 
 def candidates(acts, now=None):

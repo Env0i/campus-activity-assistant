@@ -52,9 +52,9 @@ from infrastructure.update import updater
 
 # 登录态/偏好统一数据根：开发用 local/data，冻结 EXE 用 %LOCALAPPDATA%
 # （CAMPUS_DATA_DIR 可覆盖），与 grab-worker 解析出同一份登录文件
-from infrastructure.stores.runtime_paths import (DATA_DIR, LOG_FILE, LOG_LOCK_FILE, SESSION_FILE,
-                           UI_STATE_FILE, ensure_data_dir, migration_record, config_file_path, legacy_config_candidates,
-                           worker_path)
+from infrastructure.stores.runtime_paths import (DATA_DIR, CREDENTIAL_FILE, LOG_FILE, LOG_LOCK_FILE,
+                           SESSION_FILE, UI_STATE_FILE, ensure_data_dir, migration_record, config_file_path,
+                           legacy_config_candidates, worker_path)
 
 # 分层依赖（只准向下）：app（interface 外观）→ application → domain 纯规则；
 # 外部副作用统一走 infrastructure 适配器。旧模块级名字保留为兼容包装/再导出，
@@ -144,7 +144,6 @@ PREFS = UI_STATE_FILE
 # GitHub 最新版本页：用户点「GitHub 最新版本」时由系统默认浏览器打开，
 # 启动时不自动联网检查，也不在 WebView 里跳转
 RELEASES_LATEST_URL = "https://github.com/Env0i/campus-activity-assistant/releases/latest"
-CREDENTIAL_FILE = DATA_DIR / "relogin-credentials.dpapi.json"
 _CREDENTIAL_STORE_OK = None
 # 电脑自己识别验证码连续失败这么多次，才把图交给手机上的人来打。
 # 只改这一个数字就能调整「多信任 OCR」的程度。

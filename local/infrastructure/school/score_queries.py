@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """学校二课接口的只读查询与最小映射（决策 020）。
 
-四个路径是白名单，别的接口一律不碰：学期列表、成绩单、加减分明细、我的活动。
+五个路径是白名单，别的接口一律不碰：学期列表、成绩单、加减分明细、我的活动；
+登录态里没有学号时才多读一次 /auth/info 的 data.xh，其余身份字段读完就丢。
 映射时只留上层要用的字段——xh、xm、gsmc、xzb、qymc、jxb、nj、cyrId 与成绩单/明细
 里的 id 全部丢掉，所以日志、桥接返回和界面都拿不到学号与姓名。post 由调用方注入
 （grab.py 的 _post），本模块不做网络、不读文件、不读墙钟。
@@ -14,6 +15,7 @@ TERM_PATH = "/upms/term/select/list"
 REPORT_PATH = "/rjySjcj/detail"
 ITEMS_PATH = "/rjySjcj/listScoreSituation"
 MY_ACTIVITY_PATH = "/rjyHdCyr/listMyActivity"
+AUTH_INFO_PATH = "/auth/info"
 
 MAX_PAGES = 10
 MY_ACTIVITY_PAGE_SIZE = 20
@@ -31,6 +33,17 @@ def _data(payload):
 def _flag(value):
     """学校的布尔字段既可能是 true 也可能是 1/"1"，统一按真值处理。"""
     return value in (True, 1, "1", "true", "True")
+
+
+def fetch_student_no(post):
+    """登录态没存学号时的兜底：/auth/info 的 data.xh；报错或没给都返回空串。
+
+    只返回学号本身，姓名、班级、院系等字段读完就丢，不缓存、不打印。
+    """
+    data = _data(post(AUTH_INFO_PATH, {}))
+    if not isinstance(data, dict):
+        return ""
+    return str(data.get("xh") or "").strip()
 
 
 def fetch_terms(post):
