@@ -5,8 +5,10 @@
 # 或者 SCHOOL_ORIGIN 的真实主机名一旦提交，回滚也只是多一条记录。
 #
 # 顺序：
-#   1. 敏感路径：暂存了 local/data/、server/data/、两个 config.json、.env、
-#      会话 / cookie / storage state / token 类文件，一律拒绝。
+#   1. 敏感路径：只认凭据数据文件——两个 data 目录、两个 config.json、
+#      .env 与 .env.*，以及名字里带 cookie / storage_state / session / token
+#      且扩展名是数据文件的那些。名字里带这些词的代码、脚本与文档不是凭据，
+#      仓库里本来就有（改名时不该被拦），所以扩展名不是数据文件就放行。
 #   2. 敏感内容：新增行里出现本机绝对路径（盘符加冒号后跟 Users 或 Env 目录）、
 #      字面量 <tmp>，或当前 SCHOOL_ORIGIN 的主机名，一律拒绝。只报文件与类别，
 #      不回显命中的整行——回显等于把要拦的内容又写进一次日志。
@@ -40,10 +42,11 @@ $1：$2"
     fi
 }
 
-# 1. 敏感路径
-bad_paths=$(printf '%s\n' "$changed" \
-    | grep -Ei '(^|/)(local|server)/data/|(^|/)(local|server)/config\.json$|(^|/)\.env$|\.session|cookie|storage_state|token' \
-    || true)
+# 1. 敏感路径：只认凭据数据文件
+#    扩展名限制是关键：仓库里有 token_probe.py、sync_token.sh、tidy_tokens.mjs
+#    这类正常文件，只按名字拦会把它们一起拒掉。真正的凭据都是数据文件。
+cred_path_re='(^|/)(local|server)/data/|(^|/)(local|server)/config\.json$|(^|/)\.env(\.[^/]*)?$|(cookie|storage_state|session|token)[^/]*\.(json|txt|dat|db|sqlite|pkl|bin)$'
+bad_paths=$(printf '%s\n' "$changed" | grep -Ei "$cred_path_re" || true)
 if [ -n "$bad_paths" ]; then
     while IFS= read -r f; do
         add_note "敏感路径" "$f"
