@@ -20,7 +20,7 @@ pre-commit[XQ6T]: F:仅在暂存Python或脚本代码时运行三项结构守卫
 ci.yml[FV6T]: F:为推送及拉取请求分别执行Windows本机与Linux服务器检查 | R:code:AGENTS.md | A:local-windows,server-linux | S:-
 
 ===/<repository>/contracts/school-api/===
-README.md[SN7S]: F:定义学校接口样例的脱敏形状、原始与映射形态，并记录第二课堂成绩单三件套的字段与判定口径 | R:code:contracts/school-api/get-info.data.json,code:contracts/school-api/second-classroom-report.json,code:contracts/school-api/term-list.json | A:样例维护契约 | S:取消接口没有实测回包，只能靠报名状态复查；学号只作成绩单请求参数，不写日志与飞书；60分线与分类最低分是服务端规则，回包不含阈值与奖学金资格
+README.md[SN7S]: F:定义学校接口样例的脱敏形状、原始与映射形态，并记录第二课堂成绩单三件套与我的活动得分的字段与判定口径 | R:code:contracts/school-api/get-info.data.json,code:contracts/school-api/second-classroom-report.json,code:contracts/school-api/term-list.json,code:contracts/school-api/my-activity-list.json | A:样例维护契约 | S:取消接口没有实测回包，只能靠报名状态复查；学号只作成绩单请求参数，不写日志与飞书；60分线与分类最低分是服务端规则，回包不含阈值与奖学金资格；我的活动的分页外壳、7个字段与sjdf字符串形态已由2026-11-30真实回包确认，待认定形状仍待补；sjdf出现"0"是0分，不能当还没认定
 get-info.data.json[TN5T]: F:以脱敏活动详情展示时间、签到签退、取消权限等字段形状 | R:code:contracts/school-api/README.md | A:getInfo数据样例 | S:-
 get-join-info.json[TN5T]: F:提供未报名空数据和已报名状态对象的查询响应样例 | R:code:contracts/school-api/README.md | A:getJoinInfo响应样例 | S:查询成功code=1本身不代表已经报名
 list-activity.items.json[TN5T]: F:提供映射后活动列表及签到签退三态与来源字段的样例 | R:code:contracts/school-api/list-activity.raw-item.json | A:归一化列表样例 | S:-
@@ -29,6 +29,7 @@ signup-replies.json[TN6T]: F:列举报名成功、终态拒绝、失效及未知
 second-classroom-report.json[TN6T]: F:提供二课成绩单两态回包样例：全合格与分类不合格，含八类得分、分类结果、累计减分与总评 | R:code:contracts/school-api/README.md | A:成绩单接口样例 | S:*Jg或jg为null时学生端按不合格显示；回包不含60分线、分类最低分与奖学金资格
 second-classroom-score-items.json[TN6T]: F:提供二课加减分明细的回包样例，覆盖只有加分与含减分两种形状 | R:code:contracts/school-api/README.md | A:成绩明细接口样例 | S:减分与加分同形且sjdf为负值；实测减分为0，minusList非空的形状按同字段补齐
 term-list.json[TN6T]: F:提供学期列表回包样例，含当前学期标志与成绩单接口所需的year与termName | R:code:contracts/school-api/README.md | A:学期列表接口样例 | S:defFlag=1为当前学期；请求体为空，学期由year加termName传给成绩单
+my-activity-list.json[TN6T]: F:提供我的活动与得分的分页回包样例：已认定、还没认定与空页三种形状 | R:code:contracts/school-api/README.md,code:contracts/school-api/term-list.json | A:scored/pending_score/page_empty三例 | S:2026-11-30真实回包确认count/list外壳与7个字段；sjdf是字符串且可能为"0"（整数形态），不能按数值读；待认定形状未实测，null与空页仍是草案
 
 ===/<repository>/design/===
 README.md[SG5S]: F:导航产品决策、交互规格、原型及工程契约并划定历史基线边界 | R:code:design/decisions/README.md,code:docs/ARCHITECTURE.md | A:设计资料导航 | S:组件细节取值见specs/component-polish.md；窗口默认1280×820、最小720×680
