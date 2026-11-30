@@ -23,6 +23,9 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
+        with:
+          # 发版审计要按版本 tag 读出上一版客户端代码，默认浅克隆取不到 tag
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
