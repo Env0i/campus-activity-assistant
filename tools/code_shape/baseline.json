@@ -2,11 +2,11 @@
   "files": {
     "over800": {
       "local/app.py": {
-        "value": 2352,
+        "value": 2351,
         "reason": "步骤 2 拆 Api"
       },
       "server/bot/bot.js": {
-        "value": 976,
+        "value": 973,
         "reason": "不在本轮重构范围"
       },
       "server/deploy/login/auto_login.py": {
