@@ -901,6 +901,18 @@ test('类型查询走纯文本通道', async () => {
   });
 });
 
+test('群里说「思想」按思想成长查', async () => {
+  await withHarness({}, async (state) => {
+    await deliver(state, messagePayload({
+      message: { content: JSON.stringify({ text: '思想' }) },
+    }));
+    assert.equal(state.execCalls.length, 1, '一句话只查一次');
+    const args = state.execCalls[0].args;
+    assert.equal(args[2], '--type', '解析出的类型要带给查询');
+    assert.equal(args[3], '思想成长');
+  });
+});
+
 test('查询超时回复固定文案且不落盘，重投可以重试', async () => {
   await withHarness({ execMode: 'timeout' }, async (state) => {
     await deliver(state, messagePayload());
