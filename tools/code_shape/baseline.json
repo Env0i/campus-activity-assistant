@@ -2,7 +2,7 @@
   "files": {
     "over800": {
       "local/app.py": {
-        "value": 2361,
+        "value": 2352,
         "reason": "步骤 2 拆 Api"
       },
       "server/bot/bot.js": {
@@ -27,7 +27,7 @@
         "value": 636
       },
       "local/grab.py": {
-        "value": 761
+        "value": 760
       },
       "local/build/build_installer.py": {
         "value": 514
