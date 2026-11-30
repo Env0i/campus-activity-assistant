@@ -10070,8 +10070,8 @@ class FirstUseAndUpdateModalsTests(unittest.TestCase):
     """FU01/FU02/TM08/TM09（plan 20261108-c3-dialogs decisions 第 1/2 条）：
     首次说明框与条款更新框的打开时机、小框⇄全文往返、勾选门、拒绝路径与数据。"""
 
-    # views/terms.js 的 TERMS_CHANGES 条数（r6 变更记录归纳 3 条，TM09 用其真实内容；条款升 r6 后由 4 条改为 3 条）
-    TERMS_CHANGES_COUNT = 4
+    # views/terms.js 的 TERMS_CHANGES 条数（TM09 用其真实内容；r7 补「我的二课」后由 4 条改为 5 条）
+    TERMS_CHANGES_COUNT = 5
 
     def test_routing_three_terms_states(self):
         """三种条款状态各开哪个框：从没同意→首次说明框；同意过旧版→条款更新框；
@@ -10439,6 +10439,495 @@ out.push({ noTime, withTime });
         self.assertIn("11-08 09:12", r["withTime"], "时间仍是 MM-DD HH:mm（连字符，秒丢弃）")
         self.assertIn("r9", r["withTime"], "版本读真实数据")
 
+
+
+
+class ScoreDrawerContractTests(unittest.TestCase):
+    """我的二课抽屉（决策 020）：一次查询、学期切换、结果列按学校结论、共用尺子、
+    我的目标与刻度尺、明细与活动、状态块、就地编辑学校要求与目标、按学期存取。"""
+
+    DATA_JS = r"""
+const SCORE_DATA = {
+  ok: true, term: "2026-2027 第一学期", queried_at: "14:20",
+  terms: [{ year: "2026-2027", term_name: "第一学期", current: true },
+          { year: "2025-2026", term_name: "第二学期", current: false }],
+  report: { term: "2026-2027 第一学期", total: 83, passed: false, minus: 1,
+    categories: [
+      { key: "sxcz", name: "思想成长", score: 8, passed: false },
+      { key: "sjxx", name: "实践学习", score: 21, passed: true },
+      { key: "jycy", name: "就业创业", score: 4, passed: false },
+      { key: "sswh", name: "宿舍文化", score: 16, passed: true },
+      { key: "ydjk", name: "运动健康", score: 30, passed: true },
+      { key: "jshj", name: "竞赛获奖", score: 0, passed: true },
+      { key: "zttg", name: "主题投稿", score: 4, passed: true },
+      { key: "xqzj", name: "学期总结", score: 0, passed: true }],
+    failed_names: ["思想成长", "就业创业"] },
+  items: { bonus: [
+      { type: "思想成长", name: "主题讲座", points: 2 },
+      { type: "实践学习", name: "志愿服务", points: 3 },
+      { type: "就业创业", name: "简历门诊", points: 2 },
+      { type: "宿舍文化", name: "文明评比", points: 2 }],
+    minus: [{ type: "实践学习", name: "未签退", points: 1 }] },
+  activities: [{ name: "人工智能与未来职业", type: "实践学习", date: "11-05", points: 2 },
+               { name: "就业指导沙龙", type: "就业创业", date: "11-08", points: null }] };
+"""
+
+    def test_open_queries_once_and_term_switch_uses_the_choice(self):
+        res = run_js(self.DATA_JS + r"""
+let calls = [];
+window.pywebview = { api: { second_classroom: (term) => { calls.push(term);
+  return new Promise(() => {}); } } };
+S.score.data = null; S.score.loading = false; S.score.open = false; S.score.term = "";
+openScore();
+const opened = { calls: calls.slice(), open: S.score.open, loading: S.score.loading };
+S.score.loading = false; S.score.data = SCORE_DATA;
+paintScore();
+const ev = { target: { id: "score-term", value: "2025-2026 第二学期" } };
+(document.querySelector("#score").listeners.change || []).forEach((fn) => fn(ev));
+const aria = document.querySelector("#btn-score").getAttribute("aria-expanded");
+out.push({ opened, switched: calls.slice(), aria });
+""")
+        r = res[0]
+        self.assertTrue(r["opened"]["open"])
+        self.assertTrue(r["opened"]["loading"])
+        self.assertEqual(r["opened"]["calls"], [""], "点开只查一次，默认学校当前学期")
+        self.assertEqual(r["aria"], "true")
+        self.assertEqual(r["switched"], ["", "2025-2026 第二学期"], "换学期按所选学期查")
+
+    def test_slip_and_rows_text_with_goals(self):
+        res = run_js(self.DATA_JS + r"""
+S.prefs = { score_goals: { by_term: { "2026-2027 第一学期": {
+  school: { total: 60, categories: { sxcz: 10, jycy: 6, sjxx: 20, jshj: 0 } },
+  target: 90 } } } };
+S.score.data = SCORE_DATA; S.score.loading = false; S.score.error = "";
+paintScore();
+const body = document.querySelector("#score-body").innerHTML;
+const parts = body.split('<div class="score-row"');
+const row = (name) => parts.filter((p) => p.indexOf('sc-name">' + name + "<") >= 0)[0] || "";
+out.push({ body, sxcz: row("思想成长"), jycy: row("就业创业"), sjxx: row("实践学习"),
+  rules: (body.match(/class="rule"/g) || []).length,
+  blue: (body.match(/class="rule-tick" style/g) || []).length,
+  goal: (body.match(/class="rule-tick goal"/g) || []).length });
+""")
+        r = res[0]
+        self.assertIn("学校及格线 60", r["body"])
+        self.assertIn("已过线", r["body"], "总分 83 已过学校线 60")
+        self.assertIn("我的目标 90", r["body"])
+        self.assertIn("还差 7.0", r["body"], "总分 83 对目标 90")
+        self.assertIn("思想成长、就业创业没达标", r["body"])
+        self.assertEqual(r["rules"], 1, "填了线或目标才画一把刻度尺")
+        self.assertEqual((r["blue"], r["goal"]), (1, 1), "蓝刻度是学校线、白刻度是我的目标")
+        self.assertIn("还差 2", r["sxcz"], "8 分对学校最低分 10")
+        self.assertIn("还差 2", r["jycy"], "4 分对学校最低分 6")
+        self.assertIn('aria-label="合格"', r["sjxx"], "合格只画对勾，读屏名写合格")
+        self.assertNotIn(">合格<", r["sjxx"], "合格行不再写文字")
+
+    def test_rows_without_lines_show_conclusion_only(self):
+        res = run_js(self.DATA_JS + r"""
+S.prefs = {}; S.score.data = SCORE_DATA; S.score.loading = false; S.score.error = "";
+paintScore();
+const body = document.querySelector("#score-body").innerHTML;
+out.push({ body, failed: (body.match(/sc-flag bad/g) || []).length,
+  passed: (body.match(/aria-label="合格"/g) || []).length });
+""")
+        r = res[0]
+        self.assertNotIn('class="rule"', r["body"], "没填总分线不画刻度尺")
+        self.assertNotIn("还差", r["body"], "没填线不算还差")
+        self.assertEqual(r["failed"], 2, "学校判不合格的两类照实写不合格")
+        self.assertEqual(r["passed"], 6, "其余六类只画对勾")
+
+    def test_all_bars_share_one_scale(self):
+        res = run_js(self.DATA_JS + r"""
+S.prefs = { score_goals: { by_term: { "2026-2027 第一学期": {
+  school: { total: null, categories: { sxcz: 10, jycy: 6, sjxx: 20 } }, target: null } } } };
+S.score.data = SCORE_DATA; S.score.loading = false; S.score.error = "";
+paintScore();
+const body = document.querySelector("#score-body").innerHTML;
+out.push({ widths: (body.match(/sc-bar"><i style="width:[\d.]+%"/g) || []),
+  ticks: (body.match(/sc-tick" style="left:[\d.]+%"/g) || []) });
+""")
+        r = res[0]
+        for width in ("width:26.7%", "width:70.0%", "width:53.3%", "width:100.0%", "width:0.0%"):
+            self.assertTrue(any(width in item for item in r["widths"]), "八类共用一把尺子：%s" % width)
+        self.assertTrue(any("left:33.3%" in t for t in r["ticks"]), "填了学校最低分的类画蓝刻度")
+        self.assertEqual(len(r["ticks"]), 3, "只有填过的三类有刻度")
+
+    def test_items_and_activity_scores(self):
+        res = run_js(self.DATA_JS + r"""
+S.prefs = {}; S.score.data = SCORE_DATA; S.score.loading = false; S.score.error = "";
+S.score.tab = "items"; paintScore();
+const items = document.querySelector("#score-body").innerHTML;
+S.score.tab = "mine"; paintScore();
+const mine = document.querySelector("#score-body").innerHTML;
+out.push({ items, mine });
+""")
+        r = res[0]
+        self.assertIn("加分 4 项", r["items"])
+        self.assertIn("+9.0", r["items"], "小计写一位小数")
+        self.assertIn("减分 1 项", r["items"])
+        self.assertIn("−1.0", r["items"])
+        self.assertIn("主题讲座", r["items"])
+        self.assertIn("还没认定", r["mine"])
+        self.assertIn("11-05", r["mine"])
+        self.assertIn("+2.0", r["mine"], "活动分值也写一位小数")
+
+    def test_four_states(self):
+        res = run_js(self.DATA_JS + r"""
+window.LED_UI = { GLYPHS: {}, renderLed: (el, text, tone) => { el.setAttribute("aria-label", text); el.dataset.tone = tone; } };
+const box = document.querySelector("#score-body"), led = document.querySelector("#score-led");
+S.score.data = null; S.score.loading = false; S.score.error = ""; paintScore();
+const welcome = box.innerHTML;
+S.score.loading = true; paintScore();
+const loading = { html: box.innerHTML, led: led.getAttribute("aria-label"), tone: led.dataset.tone };
+S.score.loading = false; S.score.error = "login"; S.score.errorText = "登录过期了，先重新登录。";
+paintScore();
+const error = box.innerHTML;
+S.score.error = "plan_soon"; S.score.errorText = "计划里有场次快开了。"; paintScore();
+const soon = box.innerHTML;
+S.score.error = "network"; S.score.errorText = "连不上学校。"; paintScore();
+const net = box.innerHTML;
+S.score.error = "";
+S.score.data = { ok: true, term: "2026-2027 第一学期", terms: [], report: null,
+  items: { bonus: [], minus: [] }, activities: [] };
+paintScore();
+out.push({ welcome, loading, error, soon, net, empty: box.innerHTML, led: led.getAttribute("aria-label") });
+""")
+        r = res[0]
+        self.assertIn("点下面的「重新查询」", r["welcome"])
+        self.assertIn("正在向学校查询", r["loading"]["html"])
+        self.assertEqual(r["loading"]["led"], "--.-")
+        self.assertIn("登录已失效", r["error"])
+        self.assertIn("先在顶栏重新登录，再点「重新查询」。", r["error"])
+        self.assertNotIn("登录过期了", r["error"], "正文用固定原句，不再重复后台原话")
+        self.assertIn('data-tone="warn"', r["error"], "登录失效用琥珀块")
+        self.assertIn("快开抢了，先不查", r["soon"])
+        self.assertIn('data-tone="warn"', r["soon"], "快开抢也用琥珀块")
+        self.assertIn('data-tone="neutral"', r["net"], "连不上学校用中性块")
+        self.assertNotIn('data-tone="warn"', r["net"])
+        self.assertIn("这学期还没有成绩单", r["empty"])
+        self.assertIn('data-tone="neutral"', r["empty"], "没有成绩单用中性块")
+        self.assertEqual(r["led"], "--.-", "没有成绩单时点阵不写数字")
+
+    def test_board_inputs_use_dark_rule(self):
+        css = read("ui/styles.css")
+        self.assertIn(".sc-in.sc-in-board {", css, "深色头部的输入框规则要比通用 .sc-in 更具体")
+        block = css.split(".sc-in.sc-in-board {", 1)[1].split("}", 1)[0]
+        self.assertIn("background: var(--board-2)", block)
+        self.assertIn("color: var(--on-board)", block)
+        self.assertIn("box-shadow: inset 0 0 0 1px #6f9fc9", block)
+        bad = css.split(".sc-in.sc-in-board.bad {", 1)[1].split("}", 1)[0]
+        self.assertIn("var(--bad)", bad, "校验不通过时内描边转红")
+
+    def test_state_body_drops_repeated_title(self):
+        res = run_js(self.DATA_JS + r"""
+window.LED_UI = { GLYPHS: {}, renderLed: () => {} };
+const box = document.querySelector("#score-body");
+const cases = [["login", "登录过期了，先重新登录。"],
+  ["plan_soon", "计划里有场次快开了。"],
+  ["network", "连不上学校，请检查网络后再试。"],
+  ["busy", "正在忙，请稍后再查。"],
+  ["worker", "查询没有完成"]];
+const seen = cases.map(([kind, text]) => {
+  S.score.data = null; S.score.loading = false; S.score.error = kind; S.score.errorText = text;
+  paintScore();
+  return { kind, html: box.innerHTML };
+});
+out.push({ seen });
+""")
+        html = { row["kind"]: row["html"] for row in res[0]["seen"] }
+        self.assertIn("先在顶栏重新登录，再点「重新查询」。", html["login"])
+        self.assertNotIn("登录过期了", html["login"])
+        self.assertIn("计划里有场次离开放不到 5 分钟，这一批报完再查。", html["plan_soon"])
+        self.assertNotIn("计划里有场次快开了", html["plan_soon"])
+        self.assertIn("请检查网络后再试。", html["network"])
+        self.assertEqual(html["network"].count("连不上学校"), 1, "标题只出现一次")
+        self.assertIn("请稍后再查。", html["busy"])
+        self.assertEqual(html["busy"].count("正在忙"), 1)
+        self.assertIn("稍后再试。", html["worker"], "正文只有标题时用兜底句")
+
+    def test_inline_edit_enters_and_saves_current_term_only(self):
+        res = run_js(self.DATA_JS + r"""
+S.prefs = { score_goals: { by_term: {
+  "2025-2026 第二学期": { school: { total: 55, categories: { sxcz: 9 } }, target: 80 } } } };
+S.score.data = SCORE_DATA; S.score.loading = false; S.score.error = "";
+startEdit();
+const html = document.querySelector("#score-body").innerHTML;
+const entered = { editing: S.score.editing,
+  inputs: (html.match(/<input/g) || []).length,
+  focused: document.activeElement && document.activeElement.__sel,
+  draft: S.score.draft, note: html.indexOf("已带入 2025-2026 第二学期") };
+S.score.draft = { total: "60", target: "90", cats: { sxcz: "10", sjxx: "20" } };
+let saved = null; savePrefs = (patch) => { saved = patch; };
+saveDraft();
+out.push({ entered, saved, editing: S.score.editing, draft: S.score.draft,
+  foot: document.querySelector("#score-foot").innerHTML });
+""")
+        r = res[0]
+        self.assertTrue(r["entered"]["editing"])
+        self.assertEqual(r["entered"]["inputs"], 10, "八类各一个 + 头部学校线、我的目标各一个")
+        self.assertIn("#score .sc-in", r["entered"]["focused"], "进入编辑就聚焦第一个输入框")
+        self.assertEqual(r["entered"]["draft"]["total"], "55", "草稿带入最近一个学期的学校要求")
+        self.assertEqual(r["entered"]["draft"]["target"], "", "我的目标不带入")
+        self.assertGreaterEqual(r["entered"]["note"], 0, "头部注明带入来源")
+        by_term = r["saved"]["score_goals"]["by_term"]
+        self.assertEqual(sorted(by_term), ["2025-2026 第二学期", "2026-2027 第一学期"],
+                         "保存只写当前学期，别的学期原样保留")
+        self.assertEqual(by_term["2026-2027 第一学期"],
+                         {"school": {"total": 60, "categories": {"sxcz": 10, "sjxx": 20}},
+                          "target": 90})
+        self.assertEqual(by_term["2025-2026 第二学期"],
+                         {"school": {"total": 55, "categories": {"sxcz": 9}}, "target": 80},
+                         "保存只写当前学期，别的学期原样保留")
+        self.assertFalse(r["editing"])
+        self.assertIsNone(r["draft"])
+        self.assertIn("重新查询", r["foot"])
+
+    def test_inline_edit_clear_cancel_and_bad_value(self):
+        res = run_js(self.DATA_JS + r"""
+S.prefs = { score_goals: { by_term: { "2026-2027 第一学期": {
+  school: { total: 60, categories: { sxcz: 10 } }, target: 90 } } } };
+S.score.data = SCORE_DATA; S.score.loading = false; S.score.error = "";
+startEdit();
+clearDraft();
+const cleared = { total: S.score.draft.total, target: S.score.draft.target,
+  cats: S.score.draft.cats, editing: S.score.editing };
+S.score.draft = { total: "201", target: "abc", cats: { sxcz: "8" } };
+let saves = 0; savePrefs = () => { saves += 1; };
+saveDraft();
+const err = document.querySelector("#score-edit-err");
+const bad = { editing: S.score.editing, saves, text: err.textContent, hidden: err.hidden,
+  disabled: document.querySelector("#btn-score-save").disabled };
+stopEdit();
+out.push({ cleared, bad, cancelled: { editing: S.score.editing, draft: S.score.draft,
+  pref: S.prefs.score_goals.by_term["2026-2027 第一学期"].school.categories.sxcz } });
+""")
+        r = res[0]
+        self.assertTrue(r["cleared"]["editing"])
+        self.assertEqual(r["cleared"]["total"], "")
+        self.assertEqual(r["cleared"]["target"], "", "全部清空也清掉我的目标")
+        self.assertEqual(set(r["cleared"]["cats"].values()), {""}, "全部清空只清草稿")
+        self.assertTrue(r["bad"]["editing"], "有非法值不退出编辑")
+        self.assertEqual(r["bad"]["saves"], 0, "非法值不落盘")
+        self.assertIn("填 0 到 200 之间的数", r["bad"]["text"])
+        self.assertFalse(r["bad"]["hidden"])
+        self.assertTrue(r["bad"]["disabled"], "有非法值时保存置灰")
+        self.assertFalse(r["cancelled"]["editing"])
+        self.assertIsNone(r["cancelled"]["draft"])
+        self.assertEqual(r["cancelled"]["pref"], 10, "取消不动已存的要求")
+
+    def test_need_is_table_driven(self):
+        res = run_js(r"""
+const report = { total: 50, passed: false, categories: [
+  { key: "a", name: "甲", score: 10, passed: true },
+  { key: "b", name: "乙", score: 20, passed: false }] };
+function snap(goals) {
+  const s = summarize(report, goals);
+  return { totalLine: s.totalLine, totalTick: s.totalTick, schoolOver: s.schoolOver,
+    schoolNeed: s.schoolNeed, target: s.target, targetTick: s.targetTick,
+    targetReached: s.targetReached, targetNeed: s.targetNeed,
+    totalScale: s.totalScale, scale: s.scale,
+    rows: s.rows.map((r) => ({ key: r.key, line: r.line, need: r.need, below: r.belowLine,
+                               passed: r.passed })) };
+}
+out.push({ none: snap({ school: { total: null, categories: {} }, target: null }),
+  filled: snap({ school: { total: 60, categories: { a: 8, b: 25 } }, target: 70 }),
+  over: snap({ school: { total: 40, categories: {} }, target: 30 }) });
+""")
+        r = res[0]
+        self.assertIsNone(r["none"]["totalLine"])
+        self.assertIsNone(r["none"]["totalTick"])
+        self.assertIsNone(r["none"]["schoolOver"])
+        self.assertIsNone(r["none"]["target"])
+        self.assertEqual([row["need"] for row in r["none"]["rows"]], [0, 0])
+        self.assertEqual([row["line"] for row in r["none"]["rows"]], [None, None])
+        self.assertEqual(r["filled"]["totalLine"], 60)
+        self.assertAlmostEqual(r["filled"]["totalTick"], 60 / 77 * 100)
+        self.assertFalse(r["filled"]["schoolOver"])
+        self.assertEqual(r["filled"]["schoolNeed"], 10)
+        self.assertEqual(r["filled"]["target"], 70)
+        self.assertAlmostEqual(r["filled"]["targetTick"], 70 / 77 * 100)
+        self.assertFalse(r["filled"]["targetReached"])
+        self.assertEqual(r["filled"]["targetNeed"], 20)
+        self.assertEqual(r["filled"]["totalScale"], 77, "满格取三者最大值再放大一成")
+        self.assertEqual([row["need"] for row in r["filled"]["rows"]], [0, 5],
+                         "已达标截到 0，没达标算还差")
+        self.assertFalse(r["filled"]["rows"][0]["below"])
+        self.assertTrue(r["filled"]["rows"][1]["below"])
+        self.assertEqual(r["over"]["totalScale"], 55)
+        self.assertTrue(r["over"]["schoolOver"], "总分过学校线")
+        self.assertTrue(r["over"]["targetReached"], "总分达到我的目标")
+        self.assertEqual((r["over"]["schoolNeed"], r["over"]["targetNeed"]), (0, 0))
+
+    def test_passed_below_line_keeps_check_with_amber_need(self):
+        res = run_js(r"""
+function renderBody(report, goals) {
+  S.prefs = { score_goals: { by_term: { "2026-2027 第一学期": goals } } };
+  S.score.data = { ok: true, term: "2026-2027 第一学期", terms: [],
+    report: report, items: { bonus: [], minus: [] }, activities: [] };
+  S.score.loading = false; S.score.error = ""; S.score.editing = false; S.score.draft = null;
+  S.score.tab = "items";
+  paintScore();
+  return document.querySelector("#score-body").innerHTML;
+}
+function rowsOf(body) {
+  const map = {};
+  body.split('<div class="score-row"').slice(1).forEach((part) => {
+    const m = part.match(/sc-name">([^<]+)</);
+    if (m) map[m[1]] = part;
+  });
+  return map;
+}
+const report = { total: 83, passed: false, minus: 0, failed_names: ["就业创业"],
+  categories: [{ key: "sxcz", name: "思想成长", score: 8, passed: true },
+               { key: "jycy", name: "就业创业", score: 4, passed: false }] };
+const goals = { school: { total: null, categories: { sxcz: 10 } }, target: null };
+const body = renderBody(report, goals);
+out.push({ body, rows: rowsOf(body) });
+""");
+        r = res[0]
+        row = r["rows"]["思想成长"]
+        self.assertIn('aria-label="合格"', row, "学校说合格就画对勾")
+        self.assertIn("还差 2", row, "低于我的线在第二行写还差")
+        self.assertIn('class="sc-need"', row, "还差小字走琥珀色")
+        self.assertIn('data-passed="1"', row, "名称不标红")
+        self.assertNotIn("不合格", row)
+        self.assertIn('data-passed="0"', r["rows"]["就业创业"])
+
+    def test_failed_row_with_and_without_line(self):
+        res = run_js(r"""
+function renderBody(report, goals) {
+  S.prefs = { score_goals: { by_term: { "2026-2027 第一学期": goals } } };
+  S.score.data = { ok: true, term: "2026-2027 第一学期", terms: [],
+    report: report, items: { bonus: [], minus: [] }, activities: [] };
+  S.score.loading = false; S.score.error = ""; S.score.editing = false; S.score.draft = null;
+  S.score.tab = "items";
+  paintScore();
+  return document.querySelector("#score-body").innerHTML;
+}
+function rowsOf(body) {
+  const map = {};
+  body.split('<div class="score-row"').slice(1).forEach((part) => {
+    const m = part.match(/sc-name">([^<]+)</);
+    if (m) map[m[1]] = part;
+  });
+  return map;
+}
+const report = { total: 83, passed: false, minus: 0, failed_names: ["思想成长", "就业创业"],
+  categories: [{ key: "sxcz", name: "思想成长", score: 8, passed: false },
+               { key: "jycy", name: "就业创业", score: 4, passed: false }] };
+const withLine = renderBody(report, { school: { total: null, categories: { sxcz: 10 } }, target: null });
+const without = renderBody(report, { school: null, target: null });
+out.push({ withLine: rowsOf(withLine), without: rowsOf(without) });
+""")
+        r = res[0]
+        self.assertIn("不合格", r["withLine"]["思想成长"])
+        self.assertIn("还差 2", r["withLine"]["思想成长"])
+        self.assertIn("不合格", r["without"]["思想成长"])
+        self.assertNotIn("还差", r["without"]["思想成长"], "没填线只写学校结论")
+        self.assertNotIn("还差", r["without"]["就业创业"])
+
+    def test_bars_use_neutral_gray_and_red(self):
+        css = read("ui/styles.css")
+        self.assertIn(".sc-bar i { position: absolute; top: 0; bottom: 0; left: 0; "
+                      "border-radius: 999px; background: #7d8b98; }", css)
+        self.assertIn('.score-row[data-passed="0"] .sc-bar i { background: var(--bad); }', css)
+        self.assertIn('.score-row[data-passed="0"] .sc-name { color: var(--bad);', css)
+        self.assertIn("background: var(--blue); }", css, "蓝只留给学校最低分刻度")
+        self.assertNotIn("sc-bar i { position: absolute; top: 0; bottom: 0; left: 0; "
+                         "border-radius: 999px; background: var(--blue); }", css)
+
+    def test_formatter_table_driven(self):
+        res = run_js(r"""
+out.push({ total: fmt(83), dec: fmt(2.26), zero: fmt(0), bad: fmt("x"),
+  catInt: fmt(8, true), catDec: fmt(4.26, true), catBad: fmt("x", true) });
+""")
+        r = res[0]
+        self.assertEqual((r["total"], r["dec"], r["zero"], r["bad"]),
+                         ("83.0", "2.3", "0.0", "0.0"), "总分与明细一律一位小数")
+        self.assertEqual((r["catInt"], r["catDec"], r["catBad"]),
+                         ("8", "4.3", "0"), "学校给整数就写整数，带小数才写一位")
+
+    def test_goals_read_and_bad_shape(self):
+        res = run_js(r"""
+const bad = scoreGoals({ score_goals: { by_term: {
+  x: "垃圾",
+  y: { school: { total: 300, categories: { a: -1 } } } } } });
+const good = scoreGoals({ score_goals: { by_term: { t: {
+  school: { total: 60, categories: { a: 10, b: null } }, target: 90 } } } });
+const plain = scoreGoals({});
+out.push({ bad: Object.keys(bad.byTerm), good: good.byTerm.t,
+  plain: Object.keys(plain.byTerm) });
+""")
+        r = res[0]
+        self.assertEqual(r["bad"], [], "越界与坏形状按都没填处理")
+        self.assertEqual(r["good"], {"school": {"total": 60, "categories": {"a": 10}},
+                                     "target": 90})
+        self.assertEqual(r["plain"], [], "没存过就是空的")
+
+    def test_goals_carry_over_latest_school_term(self):
+        res = run_js(self.DATA_JS + r"""
+S.prefs = { score_goals: { by_term: {
+  "2025-2026 第二学期": { school: { total: 60, categories: { sxcz: 10 } }, target: 80 },
+  "2024-2025 第一学期": { school: { total: 55, categories: {} }, target: 70 } } } };
+S.score.data = SCORE_DATA; S.score.loading = false; S.score.error = "";
+const carried = goalsFor(S.prefs, "2026-2027 第一学期");
+startEdit();
+const html = document.querySelector("#score-body").innerHTML;
+out.push({ school: carried.school, target: carried.target, from: carried.carriedFrom,
+  note: html.indexOf("已带入 2025-2026 第二学期"), draft: S.score.draft,
+  totalInput: html.indexOf("data-score-total"), targetInput: html.indexOf("data-score-target") });
+""")
+        r = res[0]
+        self.assertEqual(r["school"], {"total": 60, "categories": {"sxcz": 10}},
+                         "带入最近一个填过学校要求的学期")
+        self.assertIsNone(r["target"], "我的目标不带入")
+        self.assertEqual(r["from"], "2025-2026 第二学期")
+        self.assertGreaterEqual(r["note"], 0, "编辑态注明带入来源")
+        self.assertEqual(r["draft"]["total"], "60")
+        self.assertGreaterEqual(r["totalInput"], 0, "头部有学校及格线输入框")
+        self.assertGreaterEqual(r["targetInput"], 0, "头部有我的目标输入框")
+
+    def test_target_only_on_ruler(self):
+        res = run_js(self.DATA_JS + r"""
+S.prefs = { score_goals: { by_term: { "2026-2027 第一学期": { school: null, target: 90 } } } };
+S.score.data = SCORE_DATA; S.score.loading = false; S.score.error = "";
+paintScore();
+const body = document.querySelector("#score-body").innerHTML;
+out.push({ body,
+  ticks: (body.match(/class="sc-tick"/g) || []).length,
+  blue: (body.match(/class="rule-tick" style/g) || []).length,
+  goal: (body.match(/class="rule-tick goal"/g) || []).length });
+""")
+        r = res[0]
+        self.assertEqual(r["ticks"], 0, "我的目标不画进八类横条")
+        self.assertEqual(r["blue"], 0, "没填学校线就没有蓝刻度")
+        self.assertEqual(r["goal"], 1, "刻度尺上画白刻度")
+        self.assertIn("我的目标 90", r["body"])
+        self.assertIn("还差 7.0", r["body"])
+
+    def test_no_ruler_without_lines_or_target(self):
+        res = run_js(self.DATA_JS + r"""
+S.prefs = {};
+S.score.data = SCORE_DATA; S.score.loading = false; S.score.error = "";
+paintScore();
+const body = document.querySelector("#score-body").innerHTML;
+out.push({ body, rules: (body.match(/class="rule/g) || []).length,
+  lines: (body.match(/我的目标|学校及格线/g) || []).length });
+""")
+        r = res[0]
+        self.assertEqual(r["rules"], 0, "两样都没填就不画刻度尺")
+        self.assertEqual(r["lines"], 0, "不写没填的线")
+        self.assertNotIn("还差", r["body"])
+
+    def test_terms_changes_lists_five_entries_with_second_classroom(self):
+        store = read("ui/state/store.js")
+        block = re.search(r"const TERMS_CHANGES = \[(.*?)\n\];", store, re.S)
+        self.assertIsNotNone(block, "条款变更清单要留在 store 里")
+        items = re.findall(r'^  "(.*)",?$', block.group(1), re.M)
+        self.assertEqual(len(items), 5)
+        self.assertEqual(FirstUseAndUpdateModalsTests.TERMS_CHANGES_COUNT, 5)
+        self.assertIn("新增「我的二课」", items[4])
+        self.assertIn("只在本次运行里显示，不保存、不外发", items[4])
 
 if __name__ == "__main__":
     unittest.main()

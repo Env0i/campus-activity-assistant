@@ -3053,5 +3053,72 @@ class TickBeforeModulesReadyTests(unittest.TestCase):
                          "模块没挂好时 tick() 不该读界面")
 
 
+
+
+class ScoreDrawerShellTests(unittest.TestCase):
+    """我的二课入口与抽屉（决策 020）：顶栏一个图标按钮，抽屉与设置互斥，窄窗只留图标。"""
+
+    def test_topbar_entry_and_drawer_structure(self):
+        html = read("index.html")
+        button = re.search(r'<button[^>]*id="btn-score"[^>]*>', html)
+        self.assertIsNotNone(button, "顶栏必须有我的二课入口")
+        tag = button.group(0)
+        self.assertIn('aria-haspopup="dialog"', tag)
+        self.assertIn('aria-controls="score"', tag)
+        self.assertIn("我的二课", tag, "按钮的读屏名要说清是什么")
+        self.assertIn("<svg", html[button.end():button.end() + 400], "入口是图标按钮")
+        self.assertIn('<span class="lbl">我的二课</span>', html, "宽窗保留文字标签")
+        drawer = re.search(r'<aside[^>]*id="score"[^>]*>', html)
+        self.assertIsNotNone(drawer, "必须有成绩抽屉")
+        self.assertIn('role="dialog"', drawer.group(0))
+        for anchor in ('id="score-title"', 'id="score-term"', 'id="score-body"',
+                       'id="score-foot"', 'id="btn-score-close"'):
+            self.assertIn(anchor, html, "抽屉结构缺 %s" % anchor)
+        self.assertIn('aria-labelledby="score-title"', drawer.group(0))
+
+    def test_two_drawers_are_mutually_exclusive(self):
+        res = run_js(r"""
+window.pywebview = { api: new Proxy({}, { get: () => () => new Promise(() => {}) }) };
+const settings = document.querySelector("#settings");
+const score = document.querySelector("#score");
+S.score.open = false; S.score.data = null;
+settings.hidden = false; S.settingsOpen = true;
+openScore();
+const afterScore = { score: S.score.open, settings: S.settingsOpen,
+  scoreHidden: score.hidden, settingsHidden: settings.hidden,
+  aria: document.querySelector("#btn-score").getAttribute("aria-expanded") };
+score.hidden = false; S.score.open = true;
+document.querySelector("#btn-settings").click();
+const afterSettings = { score: S.score.open, settings: S.settingsOpen,
+  scoreHidden: score.hidden, settingsHidden: settings.hidden,
+  aria: document.querySelector("#btn-score").getAttribute("aria-expanded") };
+out.push({ afterScore, afterSettings });
+""")
+        r = res[0]
+        self.assertTrue(r["afterScore"]["score"], "打开成绩抽屉")
+        self.assertFalse(r["afterScore"]["settings"], "开成绩单必须收起设置")
+        self.assertTrue(r["afterScore"]["settingsHidden"], "设置抽屉收起（DOM 节点保留）")
+        self.assertEqual(r["afterScore"]["aria"], "true")
+        self.assertFalse(r["afterSettings"]["score"], "点设置必须收起成绩单")
+        self.assertTrue(r["afterSettings"]["settings"], "设置照常打开")
+        self.assertTrue(r["afterSettings"]["scoreHidden"], "成绩单 DOM 要隐藏")
+        self.assertEqual(r["afterSettings"]["aria"], "false")
+
+    def test_narrow_topbar_keeps_icons_only(self):
+        css = read("styles.css")
+        narrow = css.split("@media (max-width: 1039px) {", 1)[1].split("@media", 1)[0]
+        label_rule = re.search(r"\.top > \.btn \.lbl \{([^}]*)\}", narrow)
+        self.assertIsNotNone(label_rule, "窄档必须收掉顶栏按钮文字")
+        body = label_rule.group(1)
+        self.assertIn("position: absolute", body)
+        self.assertIn("clip: rect(0 0 0 0)", body, "文字做成视觉隐藏，读屏仍能读到")
+        self.assertNotIn("display: none", body, "不能用 display:none 把按钮名一起吞掉")
+        html = read("index.html")
+        for btn in ("btn-refresh", "btn-score", "btn-settings", "btn-help"):
+            self.assertRegex(html, r'id="%s"[^>]*aria-label=' % btn,
+                             "图标态靠 aria-label 保留可读名称：%s" % btn)
+        self.assertIn("@media (max-width: 799px)", css)
+        self.assertIn(".brand-name { position: absolute;", css, "不到 800 连品牌名也只留标志")
+
 if __name__ == "__main__":
     unittest.main()

@@ -32,6 +32,7 @@ ALLOWED_MISSING = {
     "prepare_phone_relogin": "手机重登（B14）不在 v1.1.1 发布包内",
     "save_relogin_credentials": "手机重登（B14）不在 v1.1.1 发布包内",
     "clear_relogin_credentials": "手机重登（B14）不在 v1.1.1 发布包内",
+    "second_classroom": "二课成绩（决策 020）尚无 QA 场景",
 }
 
 

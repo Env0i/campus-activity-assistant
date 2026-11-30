@@ -248,7 +248,7 @@ python tools/release/rehearse_upgrade.py --client-ref v<上一版本号> --base-
 - **前端分层**：
   - `state/` 不引用 `views/`、`controllers/`、`app.js` 里定义的名字。
   - `views/` 不引用 `controllers/`、`app.js` 里定义的名字，不发桥接请求。
-  - 迁成模块的文件放在 `local/ui/features/<功能>/` 下（九个功能目录：login、components、phone-access、plan、list、clock、terms、update、shell），公共件在 `local/ui/shared/`；模块按文件名认层——`state.js` 或 `state-` 开头是状态层，`view.js` 或 `view-` 开头是视图层，`actions.js` 或 `actions-` 开头是编排层，`shared/` 下是公共层。模块的层规则：公共层只引公共层；状态层只引公共层和状态层；视图层可引公共层、状态层、视图层；编排层、入口 `main.js` 和过渡名单 `legacy-globals.js` 不限。跨功能引用允许，受同一条层规则约束。
+  - 迁成模块的文件放在 `local/ui/features/<功能>/` 下（十个功能目录：login、components、phone-access、plan、list、clock、terms、update、shell、score），公共件在 `local/ui/shared/`；模块按文件名认层——`state.js` 或 `state-` 开头是状态层，`view.js` 或 `view-` 开头是视图层，`actions.js` 或 `actions-` 开头是编排层，`shared/` 下是公共层。模块的层规则：公共层只引公共层；状态层只引公共层和状态层；视图层可引公共层、状态层、视图层；编排层、入口 `main.js` 和过渡名单 `legacy-globals.js` 不限。跨功能引用允许，受同一条层规则约束。
   - 存量例外记在 `tools/code_shape/ui_layer_allow.json`；模块的层规则由 `tools/code_shape/ui_modules.mjs` 守着（见 `tools/code_shape/README.md`）。
 - **名单只减不增**：
   - 不往 `baseline.json`、分层白名单、`ruff.toml` 的 `per-file-ignores` 里加项，确实需要时先问用户。

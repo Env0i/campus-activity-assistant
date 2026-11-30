@@ -1487,6 +1487,109 @@ dialog.dlg[open]::backdrop { animation: dlg-backdrop-in var(--t-in) ease-out; }
 .state-clash svg.i { width: 13px; height: 13px; stroke-width: 1.9; }
 .state-clash:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .row.is-clash { cursor: default; }
+
+/* ---- 我的二课（决策 020）：照原型 Score.dc.html 的 .slip / .rule2 / .score-row ----
+   抽屉复用 .draw；头部是发下来的成绩条（深色点阵底 + 计划栏同一套琥珀点阵数字），八类得分共用一把尺子。
+   学校要求（及格线与八类最低分）和我的目标都按学期自己填，就地改、不另开面板；分数只在内存里。 */
+.score-h { justify-content: flex-start; gap: 10px; }
+.score-h h2 { flex: none; }
+.score-term { position: relative; margin-left: auto; height: 26px; }
+.score-term select { height: 26px; padding: 0 24px 0 10px; border: 0; border-radius: var(--r-sm); background: transparent; box-shadow: inset 0 0 0 1px var(--board-line-2); color: var(--on-board); font-size: 12px; appearance: none; }
+.score-term::after { content: ""; position: absolute; right: 9px; top: 8px; width: 5px; height: 5px; border-right: 1.5px solid var(--on-board-2); border-bottom: 1.5px solid var(--on-board-2); transform: rotate(45deg); pointer-events: none; }
+.score-term select option { background: var(--paper); color: var(--ink); }
+.score-term select:disabled { color: var(--on-board-2); }
+.score-b { background: var(--paper); }
+.slip { padding: 14px 22px 16px; background: radial-gradient(circle at 1.5px 1.5px, rgba(255,255,255,.045) 1px, transparent 1.4px) 0 0/6px 6px, var(--board); color: var(--on-board); }
+.slip-row { display: flex; align-items: flex-end; gap: 12px; }
+.score-led { height: 46px; justify-content: flex-start; }
+.slip-unit { padding-bottom: 3px; color: var(--on-board-2); font-size: 12px; }
+.slip-verdict { display: flex; align-items: baseline; gap: 8px; margin-top: 10px; font-size: 13px; }
+.score-k { color: var(--on-board-2); font-size: 12px; }
+.slip-verdict b.ok { color: var(--green); }
+.slip-verdict b.bad { color: var(--red); }
+.slip-why { color: var(--on-board-2); font-size: 12px; }
+.rule { margin-top: 12px; color: var(--on-board-2); font-size: 12px; }
+.rule-track { position: relative; height: 4px; border-radius: 999px; background: var(--board-line); }
+.rule-fill { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 999px; background: var(--amber); }
+.rule-tick { position: absolute; top: -5px; width: 2px; height: 14px; border-radius: 999px; background: #8fc1ec; }
+.rule-tick.goal { background: #fff; }
+.rule-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px; }
+.rule-key { display: inline-flex; align-items: center; gap: 6px; }
+.rule-key em { font-style: normal; color: var(--amber); }
+.rule-mark { display: inline-block; width: 2px; height: 10px; border-radius: 999px; background: #8fc1ec; }
+.rule-mark.goal { background: #fff; }
+.rule-note { margin: 6px 0 0; color: var(--on-board-2); font-size: 11px; line-height: 1.6; }
+.rule-edit label { gap: 6px; }
+/* 头部两个输入框在深色条上：通用 .sc-in 在后面，用两个类压过它，别调顺序、也别加 !important */
+.sc-in.sc-in-board { width: 52px; height: 22px; padding: 0 6px; border: 0; border-radius: var(--r-sm); background: var(--board-2); box-shadow: inset 0 0 0 1px #6f9fc9; color: var(--on-board); font: 600 12px var(--font-num); text-align: right; }
+.sc-in.sc-in-board.bad { box-shadow: inset 0 0 0 1px var(--bad); }
+.score-sec { padding: 12px 22px 6px; }
+.score-sec-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; color: var(--ink-2); font-size: 12px; font-weight: 600; }
+.score-sec-r { display: inline-flex; align-items: center; gap: 14px; }
+.score-key { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-3); font-size: 11px; font-weight: 400; }
+.sc-key-mark { display: inline-block; width: 2px; height: 10px; border-radius: 999px; background: var(--blue); }
+.score-hint { color: var(--ink-3); font-size: 11px; font-weight: 400; }
+.score-link { padding: 0; border: 0; background: none; color: var(--blue); font-size: 12px; }
+.score-link:hover { text-decoration: underline; }
+.score-rows { display: flex; flex-direction: column; }
+.score-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) 40px 76px; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.score-row:last-child { border-bottom: 0; }
+.sc-name { font-size: 13px; }
+.sc-bar { position: relative; height: 6px; border-radius: 999px; background: var(--paper-2); box-shadow: inset 0 0 0 1px var(--line); }
+.sc-bar i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 999px; background: #7d8b98; }
+.score-row[data-passed="0"] .sc-bar i { background: var(--bad); }
+.score-row[data-passed="0"] .sc-name { color: var(--bad); font-weight: 600; }
+.sc-tick { position: absolute; top: -4px; width: 2px; height: 14px; border-radius: 999px; background: var(--blue); }
+.sc-num { text-align: right; font: 600 13px var(--font-num); font-variant-numeric: tabular-nums; }
+.sc-tail { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; font-size: 12px; }
+.sc-ok { width: 14px; height: 14px; fill: none; stroke: var(--ok); stroke-width: 1.5; }
+.sc-flag.ok { display: inline-flex; color: var(--ok); }
+.sc-flag.bad { display: inline-flex; flex-direction: column; align-items: flex-end; color: var(--bad); font-weight: 600; white-space: nowrap; }
+.sc-flag small, .sc-need { font-size: 10.5px; font-weight: 500; line-height: 1.2; }
+.sc-need { color: var(--warn); }
+.sc-in { width: 64px; height: 26px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: var(--paper); box-shadow: inset 0 0 0 1px var(--line-2); text-align: right; font: 600 12px var(--font-num); font-variant-numeric: tabular-nums; }
+.sc-in.bad { box-shadow: inset 0 0 0 1px var(--bad); }
+.score-minus { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin: 8px 0 0; padding-top: 10px; border-top: 1px solid var(--line); color: var(--ink-2); font-size: 12px; }
+.score-minus span { color: var(--ink-3); }
+.score-minus b { color: var(--ink); font: 600 13px var(--font-num); font-variant-numeric: tabular-nums; }
+.score-minus small { flex: 1 1 100%; color: var(--ink-3); font-size: 11px; line-height: 1.6; }
+.score-lists { border-top: 1px solid var(--line); }
+.score-tabs { display: flex; gap: 4px; margin: 2px 0 8px; padding: 3px; border-radius: var(--r-md); background: var(--paper-2); }
+.score-tab { flex: 1 1 0; height: 28px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--ink-2); font-size: 12px; }
+.score-tab b { color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.score-tab[aria-selected="true"] { background: var(--paper); color: var(--ink); box-shadow: var(--sh-1), 0 0 0 1px var(--line); font-weight: 600; }
+.score-tab[aria-selected="true"] b { color: var(--ink-2); }
+.score-group h3 { display: flex; gap: 8px; margin: 10px 0 2px; color: var(--ink-2); font-size: 12px; font-weight: 600; }
+.score-group h3 b { font: 600 12px var(--font-num); font-variant-numeric: tabular-nums; }
+.score-group h3 b.plus { color: var(--ok); }
+.score-group h3 b.minus { color: var(--bad); }
+.score-item { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto auto; gap: 8px; align-items: baseline; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 12px; }
+.score-item:last-child { border-bottom: 0; }
+.si-type { color: var(--ink-3); font-size: 11px; }
+.si-name { overflow: hidden; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
+.si-date { color: var(--ink-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.si-pts { color: var(--ink-2); font: 600 12px var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.si-pts.plus { color: var(--ok); }
+.si-pts.minus { color: var(--bad); }
+.si-pts.pending { color: var(--ink-3); font-weight: 400; }
+.score-note { margin: 4px 0 10px; color: var(--ink-2); font-size: 12px; line-height: 1.7; }
+.score-err-h { margin: 2px 0 6px; font-size: 14px; }
+/* 状态块：登录失效与快开抢用琥珀底，其余失败与空成绩单用中性白底；标题加粗，正文一句人话 */
+.score-state { margin: 12px 22px; padding: 10px 12px; border-radius: var(--r-md); background: var(--paper); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-2); font-size: 12px; line-height: 1.7; }
+.score-state b { margin-right: 4px; color: var(--ink); }
+.score-state[data-tone="warn"] { background: var(--warn-tint); box-shadow: inset 0 0 0 1px var(--line-warn); color: var(--warn); }
+.score-state[data-tone="warn"] b { color: #6b4400; }
+.score-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.slip-empty { display: flex; align-items: flex-end; gap: 12px; } .slip-empty .score-led { height: 40px; }
+.score-row.skel { grid-template-columns: 64px minmax(0, 1fr) 40px; }
+.score-row.skel i { display: block; height: 8px; border-radius: var(--r-xs); background: var(--paper-2); }
+.score-row.skel i:nth-child(2) { height: 6px; }
+.score-foot { flex: none; border-top: 1px solid var(--line); background: var(--paper); }
+.score-foot-bar { display: flex; align-items: center; gap: 12px; padding: 10px 22px 12px; }
+.score-when { flex: 1 1 auto; color: var(--ink-3); font-size: 11px; line-height: 1.6; }
+.score-edit-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 22px 12px; }
+.score-err { flex: 1 1 100%; order: -1; color: var(--bad); font-size: 11px; }
+
 .row.is-tipon, .row.is-tipon:hover { background: #f5f8fa; }
 .row.is-flash { animation: cxflash 1.8s ease-out; }
 @keyframes cxflash { 0%, 40% { background: #ffe7ad; } 100% { background: transparent; } }

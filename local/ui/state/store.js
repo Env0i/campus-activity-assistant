@@ -60,7 +60,7 @@ const FIRST_USE_POINTS = [
     text: "用户协议、隐私政策和开源许可的全文，现在就看。以后也能在“设置 → 条款与隐私”里看。" },
 ];
 
-/* 升版改动摘要（TM09，设计文档 9.4，按 r7 正文第 8 节变更记录归纳成 4 条）。
+/* 升版改动摘要（TM09，设计文档 9.4，按 r7 正文第 8 节变更记录归纳成 5 条）。
  * 正文文字不改（全文与 docs 逐字一致的契约），「本版新增」用节标题上的 data-new 标出。
  * 条款更新框（#dlg-terms-update）的变更清单也用这一份数据（原型 Main:880 的 tu-list 版式）。 */
 const TERMS_CHANGES = [
@@ -68,6 +68,7 @@ const TERMS_CHANGES = [
   "自动加入会报你没逐场看过的活动，报上以后能否取消由学校决定",
   "本机会记下见过、选中、撤掉的活动编号和每天选中的场数，只存在这台电脑",
   "填了飞书提醒地址时，报名结果、登录失效和自动加入的通知会发到你的飞书群",
+  "新增「我的二课」：打开时向学校查询你的二课成绩和活动得分，只在本次运行里显示，不保存、不外发",
 ];
 const TERMS_NEW_SECTIONS = {
   agreement: ["1.", "3.", "5.", "8."],
@@ -209,6 +210,12 @@ const S = {
    * gen 是查询代次：只有同一请求、同一代次的回复才能落地。 */
   startRequest: { id: "", state: "idle", timer: null, queryTimer: null,
                   reconcile: 0, gen: 0 },
+  /* 我的二课（决策 020）：data 是 worker 规范化后的成绩单与明细，只在这次运行里留着；
+   * editing 时界面按 draft 预览学校要求与我的目标，保存后写进 prefs.score_goals 的当学期
+   * （别的学期不受影响，也不写任何分数）。seq 是查询代次：切学期或连点重新查询时，
+   * 旧回复不得覆盖新结果。 */
+  score: { open: false, loading: false, data: null, error: "", errorText: "", term: "",
+           tab: "items", editing: false, draft: null, queriedAt: "", seq: 0 },
   autoJoin: {
     ok: false, demo: false,
     settings: { enabled: false, types: [], skip_no_cancel: true, daily_limit: 0, min_points: 0, confirmed_at: "" },
