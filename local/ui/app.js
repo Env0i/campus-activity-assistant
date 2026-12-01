@@ -1,6 +1,6 @@
 "use strict";
 
-/* 校园活动预报名工具：界面逻辑。
+/* Admit：界面逻辑。
  * 只按 local/app.py 的真实契约说话：
  *   调用  window.pywebview.api.bootstrap / check / list_activities / login / start_plan /
  *         cancel_task / stop_plan / open_data / save_prefs / front_ready

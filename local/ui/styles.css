@@ -1,4 +1,4 @@
-/* 校园活动预报名工具：车站候车厅、白色时刻表和黑底琥珀 LED 大屏。
+/* Admit：车站候车厅、白色时刻表和黑底琥珀 LED 大屏。
  * 视觉基线来自 design/prototype/app/app.css 与 components.html；
  * 业务组件（多选、计划任务、签到/签退筛选）按当前契约保留。 */
 /* 字体随程序附带（SIL OFL 1.1，许可证与字体同目录）：英文与数字用 Inter，
@@ -64,7 +64,7 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .brand-mark { width: 28px; height: 28px; flex: none; }
 .brand-text { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .brand-name { font-family: var(--font-title); font-size: 20px; font-weight: 400; letter-spacing: .03em; white-space: nowrap; }
-/* 品牌名：默认完整名；窄窗口换成短标签「校园预报名工具」 */
+/* 品牌名：全名与窄档短名现在都是 Admit（决策 022），两段文字只为沿用既有结构 */
 .brand-name .name-short { display: none; }
 /* 顶栏状态组：北京时间、登录胶囊、手机标识（只在手机访问开启时出现）；三个都能点开详情卡 */
 .status { display: flex; align-items: center; gap: 6px; margin-left: auto; min-width: 0; }

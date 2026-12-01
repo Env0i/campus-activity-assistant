@@ -105,7 +105,7 @@ class AutostartService:
         text = unfinished.notice_text(rows)
         if not text:
             return False
-        self._ports["notify_if_hidden"]("校园活动预报名工具", text)
+        self._ports["notify_if_hidden"](self._display_name(), text)
         webhook = self._ports["feishu_webhook"]()
         if webhook:
             self._ports["post_json"](webhook, {"msg_type": "text",
@@ -126,6 +126,13 @@ class AutostartService:
         return unfinished.reminder_rows(self._ports["record_load"](),
                                        self._ports["close_quality"](),
                                        now_epoch)
+
+    def _display_name(self) -> str:
+        """通知来源名由组合根注入：应用层不认识品牌名（决策 022）。"""
+        try:
+            return str(self._ports["display_name"]() or "")
+        except KeyError:
+            return ""
 
     def _mode(self) -> str:
         return str(self._ports["mode"]() or rules.MODE_SOURCE)

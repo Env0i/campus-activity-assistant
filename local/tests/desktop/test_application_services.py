@@ -4707,6 +4707,7 @@ def _autostart_ports(*, mode="installed", entry="", prefs=None, record=None, exi
         "close_quality": lambda: "abnormal", "now": lambda: AUTOSTART_NOW,
         "notify_if_hidden": lambda title, text: state["notified"].append(
             (title, text)) or True,
+        "display_name": lambda: "Admit",
         "feishu_webhook": lambda: "https://hook.example.test/notify",
         "post_json": lambda url, body: state["posts"].append((url, body)) or True,
     }
@@ -4886,7 +4887,7 @@ class AutostartServiceTests(unittest.TestCase):
         service = autostart_service.AutostartService(ports)
         service.observe_plan("plan", AUTOSTART_PLAN)
         self.assertTrue(service.after_window_hidden())
-        self.assertEqual(state["notified"][0][0], "校园活动预报名工具")
+        self.assertEqual(state["notified"][0][0], "Admit")
         self.assertIn("1 场", state["notified"][0][1])
         self.assertEqual(state["posts"][0][0], "https://hook.example.test/notify")
         self.assertTrue(state["record"]["notified"])

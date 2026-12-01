@@ -15,7 +15,7 @@ from pathlib import Path
 
 from composition import wiring_autostart
 from domain.desktop import autostart_rules as rules
-from infrastructure.desktop import single_instance
+from infrastructure.desktop import app_identity, single_instance
 
 
 def new_guard(ns):
@@ -73,8 +73,10 @@ def second_instance(instance_guard) -> int:
 def prepare_launch(api, ns) -> bool:
     """建窗口之前定这次藏不藏窗：要不要先把活交出去，拿锁的时候已经判过了。
 
-    返回 True 表示要建一个隐藏窗口。
+    返回 True 表示要建一个隐藏窗口。顺手把应用标识报给 Windows：任务栏分组与
+    通知来源按它走，晚于窗口就按别处归了组（决策 022）。
     """
+    app_identity.set_app_user_model_id()
     try:
         return _launch_hidden(ns)
     except Exception as exc:  # noqa: BLE001 - 判断失败按正常启动处理

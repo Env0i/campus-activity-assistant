@@ -10,6 +10,7 @@ from pathlib import Path
 
 from application.desktop.autostart_service import AutostartService
 from domain.desktop import autostart_rules as rules
+from infrastructure.desktop import app_identity
 from infrastructure.desktop import autostart_entry
 from infrastructure.stores import unfinished_plan_store
 
@@ -36,6 +37,7 @@ def build_autostart_service(api, ns) -> AutostartService:
         "now": lambda: api._clock_now(),
         "notify_if_hidden": lambda title, text: api._desktop_window.notify_if_hidden(
             title, text),
+        "display_name": lambda: app_identity.DISPLAY_NAME,
         "feishu_webhook": lambda: ns._feishu_webhook(),
         "post_json": lambda url, body: ns._feishu_webhook_post.post_json(url, body),
     })

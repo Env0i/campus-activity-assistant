@@ -178,7 +178,7 @@ class SecondInstanceTests(_TempDirCase):
         text, title, _flags = user32.boxes[0]
         self.assertIn("工具已经开着", text)
         self.assertIn("免得同一场被提交两遍", text)
-        self.assertEqual(title, "校园活动预报名工具")
+        self.assertEqual(title, "Admit")
 
     def test_refused_connection_shows_message_box(self):
         with open(os.path.join(self.data_dir, si.PORT_FILE_NAME), "w", encoding="utf-8") as fp:

@@ -82,7 +82,7 @@ from infrastructure.notify import feishu_webhook as _feishu_webhook_post
 from infrastructure.stores import phone_session_store as _phone_session_store
 from infrastructure.phone import phone_qr as _phone_qr
 from infrastructure.phone import tunnel_manager as _tunnel_manager
-from infrastructure.desktop import single_instance as _single_instance
+from infrastructure.desktop import app_identity as _identity, single_instance as _single_instance
 from infrastructure.desktop import webview_memory as _webview_memory
 from application import coordination as _coordination
 from application.login import login_service as _login_service
@@ -2305,7 +2305,7 @@ def main() -> int:
             log=lambda **fields: api._log_event("version_sweep", level="WARN", **fields))
     width, height, min_w, min_h = _window_geometry(_screen_size())
     window = webview.create_window(
-        "校园活动预报名工具", str(UI),
+        _identity.DISPLAY_NAME, str(UI),
         js_api=api, width=width, height=height, min_size=(min_w, min_h),
         background_color="#E9EEF6", hidden=hidden,
     )

@@ -5802,19 +5802,31 @@ class LayerBoundaryContractTests(unittest.TestCase):
 
 
 class NameContractTests(unittest.TestCase):
-    """正式名称契约：校园活动预报名工具；「准点」只留在历史说明里。"""
+    """正式名称契约（决策 022）：程序里只写 Admit，系统列表处写 Admit 二课。"""
 
-    def test_formal_name_present_everywhere(self):
-        for rel in ("../README.md", "README.md", "../docs/UI_SPEC.md",
-                    "ui/index.html", "app.py"):
-            self.assertIn("校园活动预报名工具", read(rel),
-                          "%s 必须包含正式名称「校园活动预报名工具」" % rel)
+    def test_two_names_have_one_source(self):
+        ident = read("infrastructure/desktop/app_identity.py")
+        for line in ('DISPLAY_NAME = "Admit"', 'LISTING_NAME = "Admit 二课"',
+                     'APP_USER_MODEL_ID = "Env0i.Admit"', 'PUBLISHER = "Env0i"'):
+            self.assertIn(line, ident, "名字常量都放在 app_identity：%s" % line)
 
-    def test_window_title_uses_formal_name(self):
+    def test_display_name_in_title_bar_and_window(self):
+        html = read("ui/index.html")
+        self.assertIn("<title>Admit</title>", html, "窗口标题用显示名")
+        self.assertIn('<span class="name-full">Admit</span>', html, "顶栏全名用显示名")
+        self.assertIn('<span class="name-short">Admit</span>', html,
+                      "窄档也写显示名：新名字本身就短，不再缩成短中文名")
         py = read("app.py")
-        self.assertIn('"title": "使用帮助"', py, "帮助标题描述用途，正式名称仍由窗口标题表达")
-        self.assertIn("校园活动预报名工具\", str(UI)", py,
-                      "webview.create_window 的窗口标题必须是正式名称")
+        self.assertIn('"title": "使用帮助"', py, "帮助标题描述用途，名字仍由窗口标题表达")
+        self.assertIn("_identity.DISPLAY_NAME, str(UI)", py,
+                      "webview.create_window 的窗口标题必须取显示名常量")
+
+    def test_tray_and_message_box_use_display_name(self):
+        self.assertIn("_app_identity.DISPLAY_NAME",
+                      read("infrastructure/desktop/tray_icon.py"), "托盘提示用显示名")
+        self.assertIn("MESSAGE_TITLE = _app_identity.DISPLAY_NAME",
+                      read("infrastructure/desktop/single_instance.py"),
+                      "第二份唤回失败的消息框标题用显示名")
 
     def test_runtime_no_zhundian_brand(self):
         """运行时文件里不得再出现「准点」品牌（历史原型称呼）。"""
@@ -5824,7 +5836,9 @@ class NameContractTests(unittest.TestCase):
 
     def test_short_label_for_narrow_window(self):
         html = read("ui/index.html")
-        self.assertIn("校园预报名工具", html, "窄窗口短标签「校园预报名工具」必须存在")
+        self.assertIn('<span class="name-short">Admit</span>', html,
+                      "窄档也写 Admit：新名字本身够短，不再缩成短中文名")
+        self.assertNotIn("校园预报名工具", html, "旧短名不得残留")
 
 
 class BrandIconContractTests(unittest.TestCase):
@@ -5874,7 +5888,7 @@ class BrandIconContractTests(unittest.TestCase):
         品牌语义在 role=img + aria-label 上；断言随之改读 .mark，并加验 aria 标注。"""
         html = read("ui/m/index.html")
         self.assertIn('class="mark"', html, "手机页顶栏必须有 .mark 品牌图")
-        self.assertIn('aria-label="校园预报名"', html,
+        self.assertIn('aria-label="Admit"', html,
                       "品牌图必须带 aria 标注")
         self.assertIn('viewBox="0 0 64 64"', html,
                       "手机页入场券 logo 必须是 64×64 viewBox")
@@ -10092,7 +10106,7 @@ class FirstUseAndUpdateModalsTests(unittest.TestCase):
     首次说明框与条款更新框的打开时机、小框⇄全文往返、勾选门、拒绝路径与数据。"""
 
     # views/terms.js 的 TERMS_CHANGES 条数（TM09 用其真实内容；r8 补自动启动后由 5 条改为 6 条）
-    TERMS_CHANGES_COUNT = 6
+    TERMS_CHANGES_COUNT = 7
 
     def test_routing_three_terms_states(self):
         """三种条款状态各开哪个框：从没同意→首次说明框；同意过旧版→条款更新框；
@@ -10945,10 +10959,11 @@ out.push({ body, rules: (body.match(/class="rule/g) || []).length,
         block = re.search(r"const TERMS_CHANGES = \[(.*?)\n\];", store, re.S)
         self.assertIsNotNone(block, "条款变更清单要留在 store 里")
         items = re.findall(r'^  "(.*)",?$', block.group(1), re.M)
-        self.assertEqual(len(items), 6)
-        self.assertEqual(FirstUseAndUpdateModalsTests.TERMS_CHANGES_COUNT, 6)
+        self.assertEqual(len(items), 7)
+        self.assertEqual(FirstUseAndUpdateModalsTests.TERMS_CHANGES_COUNT, 7)
         self.assertIn("新增「我的二课」", items[4])
         self.assertIn("只在本次运行里显示，不保存、不外发", items[4])
+        self.assertIn("工具改名为 Admit", items[6])
 
 class AutostartSettingsContractTests(unittest.TestCase):
     """S5/S8：设置「程序」组新增「登录 Windows 后自动在后台启动」一行与首次确认框。

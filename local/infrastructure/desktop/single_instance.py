@@ -30,6 +30,8 @@ import sys
 import threading
 from pathlib import Path
 
+from infrastructure.desktop import app_identity as _app_identity
+
 # 互斥量名字固定，只含产品标识（与数据目录名同源），不含账号、路径或机器信息
 MUTEX_NAME = "Local\\TianSoftActivityPreRegistration.gui"
 PORT_FILE_NAME = "instance.json"
@@ -47,7 +49,7 @@ UNGUARDED = "unguarded"  # 守卫不可用（非 Windows 或建互斥量出错�
 
 # 第二份唤回失败时的消息框（文案取原型 Main SecondRun 横幅 Main:2145；
 # 没能切回去，所以不说「已切回」，改成告诉用户去哪找已开着的窗口）
-MESSAGE_TITLE = "校园活动预报名工具"
+MESSAGE_TITLE = _app_identity.DISPLAY_NAME
 MESSAGE_TEXT = ("工具已经开着。\n\n"
                 "同一台电脑只运行一份，免得同一场被提交两遍。"
                 "请从任务栏或托盘图标打开已经开着的窗口。")

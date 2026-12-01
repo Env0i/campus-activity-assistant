@@ -15,7 +15,9 @@
 import threading
 from pathlib import Path
 
-TOOLTIP = "校园活动预报名工具（后台运行中）"
+from infrastructure.desktop import app_identity as _app_identity
+
+TOOLTIP = _app_identity.DISPLAY_NAME + "（后台运行中）"
 
 
 def _load_brand_icon() -> "object | None":
