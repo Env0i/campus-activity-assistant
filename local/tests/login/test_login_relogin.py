@@ -112,9 +112,11 @@ class MonitorTests(unittest.TestCase):
         self.checks = []
         self.starts = []
         self.flow = {"state": "idle"}
+        self.notified = []
         self.monitor = AutoReloginMonitor(
             now=lambda: self.now, check=lambda: self.checks.append(self.now),
-            start=self.begin, eligible=lambda: self.allowed, state=lambda: self.flow)
+            start=self.begin, eligible=lambda: self.allowed, state=lambda: self.flow,
+            on_failed=lambda: self.notified.append(self.now))
         self.addCleanup(self.monitor.stop)
 
     def begin(self):
@@ -216,6 +218,47 @@ class MonitorTests(unittest.TestCase):
         self.now += 5000
         self.monitor.tick()
         self.assertEqual(len(self.starts), started)
+
+    def test_failed_round_notifies_once_and_rearms_after_a_success(self):
+        self.monitor.observe_check("expired")
+        self.monitor.tick()
+        self.flow["state"] = "failed"
+        self.monitor.tick()
+        self.monitor.notify_if_changed()
+        self.assertEqual(self.notified, [0], "这一轮自动登录没成功，要通知一次")
+        self.monitor.notify_if_changed()
+        self.assertEqual(len(self.notified), 1, "同一轮不重复通知")
+        self.flow["state"] = "idle"
+        self.now += 60
+        self.monitor.tick()            # 退避后再试一次，还是同一轮
+        self.flow["state"] = "failed"
+        self.monitor.tick()
+        self.monitor.notify_if_changed()
+        self.assertEqual(len(self.notified), 1, "同一轮再失败也不重复")
+        # 重新登录成功以后又失效：下一轮要能再通知
+        self.now += 120
+        self.monitor.tick()            # 退避到点，再发起一轮
+        self.flow["state"] = "success"
+        self.monitor.tick()
+        self.monitor.observe_check("expired")
+        self.monitor.tick()
+        self.flow["state"] = "failed"
+        self.monitor.tick()
+        self.monitor.notify_if_changed()
+        self.assertEqual(len(self.notified), 2)
+
+    def test_paused_while_expired_notifies_once(self):
+        monitor = AutoReloginMonitor(
+            now=lambda: self.now, check=lambda: self.checks.append(self.now),
+            start=self.begin, eligible=lambda: self.allowed, state=lambda: self.flow,
+            paused=lambda: True, on_failed=lambda: self.notified.append(self.now))
+        self.addCleanup(monitor.stop)
+        monitor.observe_check("expired")
+        monitor.tick()
+        monitor.notify_if_changed()
+        self.assertEqual(len(self.notified), 1, "暂停了也意味着这一轮不会自动重试")
+        monitor.notify_if_changed()
+        self.assertEqual(len(self.notified), 1)
 
     def test_success_records_recent_use_without_sensitive_fields(self):
         self.monitor.observe_check("expired")

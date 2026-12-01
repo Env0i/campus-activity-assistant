@@ -209,11 +209,8 @@ CloseApplications=force
 Name: "desktopicon"; Description: "在桌面上创建快捷方式"; GroupDescription: "附加任务"; Flags: unchecked
 
 [Files]
-; 白名单，一个文件一行。**不要**改回 `Source: "...\\*"` 的整目录拷贝：
-; 构建目录里躺着 CHANGELOG、README 配图、以及开发者误放的东西，整目录拷贝
-; 会一起塞进别人电脑，事后还没人知道少了/多了什么。
-; 主 EXE 显式 DestName：release.py 会把带版本号的资产名 EXE 喂进来，
-; 装到用户机器上的名字必须仍是固定的 EXE_NAME，否则快捷方式对不上。
+; 白名单，一个文件一行：整目录拷贝会连带 CHANGELOG、README 配图与误放的东西一起装进去。
+; 主 EXE 显式 DestName——release.py 喂进来的是带版本号的资产名，装完必须仍是 EXE_NAME。
 @@ROOT_EXE_LINE@@@@DOC_LINES@@
 @@PAYLOAD_LINES@@
 
@@ -232,7 +229,6 @@ Type: filesandordirs; Name: "{app}\\versions"
 [Code]
 // 卸载收尾：数据目录不在安装目录下（Program Files 不可写），所以必须单独处理。
 // 只问一次、默认「否」——保留登录态是安全侧，删掉是不可逆的。
-//
 // 两条独立的防线，缺一条都会让登录态在无人确认的情况下被删掉：
 // 1) 静默卸载（/VERYSILENT、/SUPPRESSMSGBOXES）根本不进删除分支：消息框被
 //    抑制时的返回值不是「用户的选择」，不能拿来当删除依据；
@@ -244,6 +240,9 @@ var
 begin
   if CurUninstallStep = usPostUninstall then
   begin
+    // 决策 021：自动启动是当前用户启动项里的一个值，卸载时一并删除，静默卸载也删
+    if RegDeleteValue(HKEY_CURRENT_USER, 'Software\\Microsoft\\Windows\\CurrentVersion\\Run',
+      'CampusActivityWatch') then Log('已删除自动启动项 CampusActivityWatch');
     DataDir := ExpandConstant('{localappdata}\\{#MyDataDirName}');
     if DirExists(DataDir) then
     begin

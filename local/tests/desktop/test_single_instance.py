@@ -11,8 +11,10 @@
 """
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import functools
+import io
 import json
 import os
 import shutil
@@ -31,7 +33,9 @@ for p in (LOCAL, HERE):
     if p not in sys.path:
         sys.path.insert(0, p)
 
+from composition import wiring_autostart  # noqa: E402
 from infrastructure.desktop import single_instance as si  # noqa: E402
+from infrastructure.stores import unfinished_plan_store  # noqa: E402
 from fixtures.api_threads import stop_auto_relogin_on_cleanup  # noqa: E402
 from fixtures.business_clock import FakeBusinessClock  # noqa: E402
 
@@ -362,7 +366,7 @@ except Exception as exc:  # pragma: no cover - 环境缺 pywebview 时如实跳�
     _IMPORT_ERROR = exc
 
 
-class _FakeWindow:
+class _MemoryWindow:
     def __init__(self, fail_show=False):
         self.calls = []
         self.fail_show = fail_show
@@ -393,7 +397,7 @@ class ApiSecondOpenTests(unittest.TestCase):
 
     def test_second_open_restores_window_and_emits_banner_and_log(self):
         api = self._api(FakeBusinessClock(epoch=NOW))
-        window = _FakeWindow()
+        window = _MemoryWindow()
         api._window = window
         api._window_hidden = True
         api._window_minimized = True
@@ -409,20 +413,20 @@ class ApiSecondOpenTests(unittest.TestCase):
 
     def test_second_open_without_clock_sends_null_at(self):
         api = self._api()          # 未注入时钟：显式不可用，不回退墙钟
-        api._window = _FakeWindow()
+        api._window = _MemoryWindow()
         with mock.patch.object(local_app, "DEMO", False):
             api._on_second_open()
         self.assertEqual(self.events[0], ("second_open", {"at": None}))
 
     def test_second_open_still_emits_when_window_fails(self):
         api = self._api(FakeBusinessClock(epoch=NOW))
-        api._window = _FakeWindow(fail_show=True)
+        api._window = _MemoryWindow(fail_show=True)
         api._on_second_open()
         self.assertEqual([kind for kind, _ in self.events], ["second_open", "log"])
 
     def test_real_emit_pushes_second_open_to_on_backend(self):
         api = stop_auto_relogin_on_cleanup(self, local_app.Api(clock=FakeBusinessClock(epoch=NOW)))
-        window = _FakeWindow()
+        window = _MemoryWindow()
         api._window = window
         with mock.patch.object(local_app, "phone_log", lambda *_a, **_k: None):
             api._on_second_open()
@@ -456,7 +460,13 @@ class _FakeMainApi:
         self._window = None
         self.second_open = threading.Event()
         self.shutdown_called = False
+        # 真实 Api 上这几个对象的替身：建窗口时隐藏、每次核对启动项、后台提醒都要用
+        self._autostart = mock.Mock()
+        self._desktop_window = mock.Mock()
         _FakeMainApi.instances.append(self)
+
+    def _terms_gate(self):
+        return None
 
     def _start_clock_monitor(self):
         pass
@@ -517,6 +527,11 @@ class MainWiringTests(_TempDirCase):
             mock.patch.object(local_app.webview, "start", start),
             mock.patch.object(local_app.atexit, "register", self.atexit_calls.append),
             mock.patch.object(local_app._single_instance, "SingleInstance", self.guard_cls),
+            # 隐藏启动与版本转交都在建 Api 之前读条款（与 Api 的条款门同一口径）：
+            # 替身 Api 的 _terms_gate 一律放行，这里把偏好也给成「已同意」，
+            # 免得启动判定去读真实数据目录里的 ui.json。
+            mock.patch.object(local_app, "load_prefs",
+                              lambda: {"terms_version": local_app.TERMS_VERSION}),
         ]
         if os.name == "nt":
             # main 会设一次进程级 DPI 感知：测试进程里换成替身，不留副作用
@@ -596,6 +611,176 @@ class MainWiringTests(_TempDirCase):
         self.assertEqual(rc, 0)
         self.assertEqual(built, [], "--demo 不接入单实例守卫")
         self.assertEqual(len(self.created), 1)
+
+    def test_main_checks_the_entry_and_shows_the_window_on_a_normal_start(self):
+        rc = local_app.main()
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(self.created), 1)
+        self.assertFalse(self.created[0][1]["hidden"], "普通启动要显示窗口")
+        api = _FakeMainApi.instances[0]
+        api._autostart.on_startup.assert_called_once()
+        api._autostart.after_window_hidden.assert_not_called()
+        api._desktop_window.mark_hidden_launch.assert_not_called()
+
+    def test_background_start_creates_the_window_hidden(self):
+        with mock.patch.object(sys, "argv", ["app.py", "--background"]):
+            rc = local_app.main()
+        self.assertEqual(rc, 0)
+        self.assertTrue(self.created[0][1]["hidden"], "后台启动建窗口时就要隐藏")
+        api = _FakeMainApi.instances[0]
+        api._desktop_window.mark_hidden_launch.assert_called_once()
+        api._autostart.on_startup.assert_called_once()
+        api._autostart.after_window_hidden.assert_called_once()
+
+    def test_hand_over_frees_the_lock_before_spawning_and_returns_zero(self):
+        """安装版跑的不是当前版本：先放开锁、再拉起新进程，这一份直接返回 0。
+
+        锁没先放开的话，拉起来的那个一起步就把自己当第二份静默退出，两份都没开起来。
+        """
+        exe = os.path.join(self.data_dir, "当前版本.exe")
+        pops = []
+        locks_at_spawn = []
+
+        def fake_popen(args, **kwargs):
+            pops.append((args, kwargs))
+            locks_at_spawn.append(dict(self.registry))
+            return mock.Mock()
+
+        with mock.patch.object(sys, "argv", ["app.py", "--background"]), \
+                mock.patch.object(local_app._startup_background, "_hand_over_target",
+                                  return_value=exe), \
+                mock.patch.object(local_app._startup_background.subprocess, "Popen", fake_popen):
+            rc = local_app.main()
+        self.assertEqual(rc, 0, "转交成功也要正常返回 0，不用 SystemExit")
+        self.assertEqual(self.created, [], "转交成功就不再建窗口")
+        self.assertEqual(self.started, [])
+        self.assertEqual(_FakeMainApi.instances, [], "转交要赶在建 Api 之前")
+        self.assertEqual(pops[0][0], [exe, "--background"])
+        self.assertEqual(locks_at_spawn[0].get(si.MUTEX_NAME, 0), 0,
+                         "拉起新进程时单实例锁必须已经放开")
+        self.assertEqual(self.registry.get(si.MUTEX_NAME, 0), 0)
+
+    def test_spawn_failure_takes_the_lock_back_and_starts_normally(self):
+        """拉不起当前版本就把锁拿回来照常启动：看不见窗口比看到旧窗口糟得多。"""
+        buf = io.StringIO()
+        built = []
+        make_guard = self.guard_cls
+
+        def counting_guard(*args, **kwargs):
+            guard = make_guard(*args, **kwargs)
+            built.append(guard)
+            return guard
+
+        with mock.patch.object(sys, "argv", ["app.py", "--background"]), \
+                mock.patch.object(local_app._single_instance, "SingleInstance", counting_guard), \
+                mock.patch.object(local_app._startup_background, "_hand_over_target",
+                                  return_value=os.path.join(self.data_dir, "当前版本.exe")), \
+                mock.patch.object(local_app._startup_background.subprocess, "Popen",
+                                  side_effect=OSError("起不来")), \
+                contextlib.redirect_stderr(buf):
+            rc = local_app.main()
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(self.created), 1, "拉不起当前版本也要照常建窗口")
+        self.assertEqual(len(built), 2, "放开锁又拉不起来，要重新建一份守卫")
+        self.assertEqual(built[-1].role, si.FIRST, "重新拿回锁才能照常启动")
+        self.assertEqual(len(self.atexit_calls), 1, "拿回来的锁同样要登记 atexit")
+        self.assertIn("没能拉起当前版本", buf.getvalue())
+
+
+
+class _MemoryLoadedEvent:
+    """pywebview 的 loaded 事件：只支持 += 和手动触发。"""
+
+    def __init__(self, fail=False):
+        self.handlers = []
+        self.fail = fail
+
+    def __iadd__(self, handler):
+        if self.fail:
+            raise RuntimeError("挂不上事件")
+        self.handlers.append(handler)
+        return self
+
+    def fire(self):
+        for handler in list(self.handlers):
+            handler()
+
+
+class _MemoryControlWindow:
+    """只带这一步用到的两样东西：原生控件和 loaded 事件。"""
+
+    def __init__(self, native=None, fail_event=False):
+        self.native = native
+        self.events = SimpleNamespace(loaded=_MemoryLoadedEvent(fail=fail_event))
+
+
+class WebViewMemoryPortTests(unittest.TestCase):
+    """隐藏时降一档 WebView2 的内存占用（决策 021 第 10 条）。
+
+    页面上还看不到控件之前只排队，加载完再补设；拿不到原生对象一律返回 False，
+    不抛错、不重复挂事件。真窗口上的成效由冒烟实测记录。
+    """
+
+    def setUp(self):
+        from infrastructure.desktop import webview_memory
+        self.module = webview_memory
+        for registry in (self.module._PENDING, self.module._HOOKED, self.module._READY):
+            registry.clear()
+            self.addCleanup(registry.clear)
+
+    def test_the_level_waits_for_the_page_to_load(self):
+        win = _MemoryControlWindow()
+        self.assertTrue(self.module.set_memory_level(win, True), "还没加载完：记下来就算接住了")
+        self.assertEqual(len(win.events.loaded.handlers), 1)
+        self.assertTrue(self.module.set_memory_level(win, True))
+        self.assertEqual(len(win.events.loaded.handlers), 1, "同一个窗口只挂一次")
+        win.events.loaded.fire()
+        self.assertFalse(self.module.set_memory_level(win, True), "加载完才真的去设，设不了就报 False")
+
+    def test_a_missing_native_window_is_reported_as_unsupported(self):
+        win = _MemoryControlWindow()
+        self.module.set_memory_level(win, True)
+        win.events.loaded.fire()
+        self.assertFalse(self.module.set_memory_level(win, False))
+        self.assertFalse(self.module.set_memory_level(None, True), "连窗口都没有也要返回 False")
+
+    def test_a_control_that_cannot_be_read_is_reported_as_unsupported(self):
+        class _Native:
+            InvokeRequired = False
+
+            class _Control:
+                @property
+                def CoreWebView2(self):
+                    raise RuntimeError("没装 WebView2")
+
+            webview = _Control()
+
+        win = _MemoryControlWindow(native=_Native())
+        self.module.set_memory_level(win, True)
+        win.events.loaded.fire()
+        self.assertFalse(self.module.set_memory_level(win, True))
+
+    def test_a_window_that_cannot_report_loading_is_unsupported(self):
+        win = _MemoryControlWindow(fail_event=True)
+        self.assertFalse(self.module.set_memory_level(win, True))
+
+@unittest.skipIf(local_app is None, "无法导入 local/app.py：%s" % (_IMPORT_ERROR,))
+class ApiShutdownTests(unittest.TestCase):
+    """正常收尾要清掉「没跑完」的记录；进程被杀或崩溃走不到这里，记录才会留到下次。"""
+
+    def test_shutdown_clears_the_unfinished_record(self):
+        record_dir = tempfile.mkdtemp(prefix="campus-shutdown-", dir=tempfile.gettempdir())
+        self.addCleanup(shutil.rmtree, record_dir, True)
+        with mock.patch.object(local_app, "DATA_DIR", local_app.Path(record_dir)):
+            api = stop_auto_relogin_on_cleanup(
+                self, local_app.Api(clock=FakeBusinessClock(epoch=NOW)))
+            record = local_app.Path(record_dir) / wiring_autostart.RECORD_FILE_NAME
+            self.assertTrue(unfinished_plan_store.save(record, {"rows": [
+                {"id": "1", "name": "示例活动", "sign_start": int(NOW)}]}))
+            self.assertTrue(record.exists())
+            with mock.patch.object(api._desktop_lifecycle, "shutdown"):
+                api.shutdown()
+        self.assertFalse(record.exists(), "正常收尾要把没跑完的记录清掉")
 
 
 # ------------------------------------------------------------ 源码与 QA 桥契约

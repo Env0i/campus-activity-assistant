@@ -20,6 +20,7 @@ import hashlib
 import shutil
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 LOCAL = Path(__file__).resolve().parents[2]
 TESTS = Path(__file__).resolve().parents[1]
@@ -30,10 +31,17 @@ for _p in (str(LOCAL), str(TESTS)):
 from application.login import login_service  # noqa: E402
 from application.score import score_service  # noqa: E402
 from application.desktop import update_service  # noqa: E402
+from application.desktop import autostart_service  # noqa: E402
 from application.settings import feishu_settings  # noqa: E402
+from composition import startup_background  # noqa: E402
+from composition import wiring_login  # noqa: E402
+from domain.desktop import autostart_rules  # noqa: E402
 from domain.plan import plan_rules  # noqa: E402
+from domain.plan import unfinished_plan  # noqa: E402
 from fixtures.api_threads import stop_auto_relogin_on_cleanup  # noqa: E402
 from infrastructure.clock import time_contract  # noqa: E402
+from infrastructure.desktop import single_instance  # noqa: E402
+from infrastructure.stores import unfinished_plan_store  # noqa: E402
 from signup_plan import TaskSpec  # noqa: E402
 
 
@@ -3362,6 +3370,56 @@ class WindowVisibilityTests(unittest.TestCase):
         self.assertEqual(set(self.api.window_visibility()), {"hidden"})
 
 
+class DesktopWindowMemoryTests(unittest.TestCase):
+    """隐藏时把 WebView2 的内存占用目标降一档、叫回来调回（决策 021 第 10 条）。
+
+    端口由组合根注入，application 层只让这一档跟着隐藏与叫回走：调不动就吞掉，
+    绝不影响隐藏和叫回本身。
+    """
+
+    def _window(self, memory):
+        from application.coordination import Coordinator
+        from application.desktop.desktop_window import DesktopWindow
+        coord = Coordinator(plan_state=lambda: "")
+        logs = []
+        fake = type("Window", (), {"hide": lambda self: None, "show": lambda self: None,
+                                   "restore": lambda self: None})()
+        ports = {"ensure_tray": lambda: True, "phone_live": lambda: True,
+                 "log": logs.append, "webview_memory": memory}
+        win = DesktopWindow(lock=coord.lock, coordination=coord, ports=ports)
+        win.window = fake
+        return win, logs
+
+    def test_hiding_lowers_the_level_and_waking_restores_it(self):
+        levels = []
+
+        def memory(low):
+            levels.append(low)
+            return True
+
+        win, _logs = self._window(memory)
+        win.mark_hidden_launch()
+        self.assertTrue(win.hide_window()["ok"])
+        self.assertTrue(win.show_window()["ok"])
+        self.assertEqual(levels, [True, True, False],
+                         "后台启动降档、隐藏降档、叫回调回")
+
+    def test_a_broken_port_never_blocks_hiding_or_waking(self):
+        calls = []
+
+        def broken(low):
+            calls.append(low)
+            raise OSError("拿不到 WebView2")
+
+        win, logs = self._window(broken)
+        self.assertTrue(win.hide_window()["ok"])
+        self.assertTrue(win.show_window()["ok"])
+        self.assertTrue(win.mark_hidden_launch()["ok"])
+        self.assertEqual(calls, [True, False, True], "每次都试，不因抛错跳过")
+        self.assertEqual(len([line for line in logs if "内存" in line]), 1,
+                         "调不动只记一次日志，不每次隐藏都刷")
+
+
 class VersionDownloadFlowTests(unittest.TestCase):
     """U1/U2：版本目录更新的取消口径，以及推给界面的失败文案不带本机路径。"""
 
@@ -4612,6 +4670,471 @@ class ProcessBoundaryCommandTests(unittest.TestCase):
         self.assertEqual(got["kind"], "cancelled")
         self.assertEqual(
             [local_app.worker_command("cancel", "--id", "act-signed", "--json")], seen)
+
+
+AUTOSTART_EXE = r"C:\Program Files\TianSoft\app.exe"
+AUTOSTART_NOW = unfinished_plan.school_epoch("2026-11-30 12:00:00")
+AUTOSTART_PLAN = {"plan_id": "p1", "status": "running", "tasks": [
+    {"task_id": "t1", "activity_id": "a1", "name": "讲座", "status": "pending",
+     "sign_start": "2026-12-01 10:00:00"},
+    {"task_id": "t2", "activity_id": "a2", "name": "已报", "status": "success",
+     "sign_start": "2026-11-01 10:00:00"},
+    {"task_id": "t4", "activity_id": "a4", "name": "没时间", "status": "pending",
+     "sign_start": ""},
+]}
+
+
+def _autostart_ports(*, mode="installed", entry="", prefs=None, record=None, exists=True):
+    """自动启动服务的替身端口：启动项与偏好在内存里，托盘与飞书只记调用。"""
+    state = {"entry": entry, "prefs": dict(prefs or {}), "record": dict(record or {}),
+             "notified": [], "posts": [], "writes": 0, "deletes": 0}
+
+    def _write(command):
+        state["writes"] += 1
+        state["entry"] = str(command)
+        return True
+
+    ports = {
+        "mode": lambda: mode, "exe_path": lambda: AUTOSTART_EXE,
+        "entry_read": lambda: state["entry"], "entry_write": _write,
+        "entry_delete": lambda: state.update(entry="", deletes=state["deletes"] + 1) or True,
+        "path_exists": lambda path: exists,
+        "load_prefs": lambda: dict(state["prefs"]),
+        "save_prefs": lambda patch: state["prefs"].update(patch) or True,
+        "record_load": lambda: dict(state["record"]),
+        "record_save": lambda record: state.update(record=dict(record)) or True,
+        "record_clear": lambda: state.update(record={}) or True,
+        "close_quality": lambda: "abnormal", "now": lambda: AUTOSTART_NOW,
+        "notify_if_hidden": lambda title, text: state["notified"].append(
+            (title, text)) or True,
+        "feishu_webhook": lambda: "https://hook.example.test/notify",
+        "post_json": lambda url, body: state["posts"].append((url, body)) or True,
+    }
+    return state, ports
+
+
+class AutostartRuleTests(unittest.TestCase):
+    """启动项与后台启动的纯规则：入口命令、状态表、条款门。"""
+
+    def test_entry_command_quotes_the_full_program_path(self):
+        command = autostart_rules.entry_command(AUTOSTART_EXE)
+        self.assertEqual(command, '"%s" --background' % AUTOSTART_EXE)
+        self.assertEqual(autostart_rules.entry_target(command), AUTOSTART_EXE)
+
+    def test_entry_status_table(self):
+        table = [
+            # (启动项, 形态, 目标文件在不在, 期望状态)
+            ("", "installed", False, "off"),
+            ('"%s" --background' % AUTOSTART_EXE, "installed", True, "ok"),
+            ('"D:\\other\\app.exe" --background', "installed", True, "moved"),
+            ('"D:\\other\\tool.exe" --background', "installed", True, "rewrite"),
+            ('"D:\\other\\app.exe" --background', "standalone", True, "moved"),
+            ('"D:\\other\\app.exe" --background', "standalone", False, "moved"),
+            ("anything", "source", True, "unsupported"),
+        ]
+        for entry, mode, exists, expected in table:
+            with self.subTest(entry=entry, mode=mode, exists=exists):
+                self.assertEqual(autostart_rules.entry_status(
+                    entry=entry, exe_path=AUTOSTART_EXE, mode=mode, exists=exists),
+                    expected)
+
+    def test_launch_mode_needs_background_flag_and_accepted_terms(self):
+        self.assertTrue(autostart_rules.launch_mode(["app.exe", "--background"],
+                                                    terms_ok=True))
+        self.assertFalse(autostart_rules.launch_mode(["app.exe", "--background"],
+                                                     terms_ok=False))
+        self.assertFalse(autostart_rules.launch_mode(["app.exe"], terms_ok=True))
+        self.assertFalse(autostart_rules.launch_mode(None, terms_ok=True))
+
+    def test_hand_over_only_when_versions_differ(self):
+        self.assertTrue(autostart_rules.should_hand_over("1.4.1", "1.4.2"))
+        self.assertFalse(autostart_rules.should_hand_over("1.4.2", "1.4.2"))
+        self.assertFalse(autostart_rules.should_hand_over("", "1.4.2"))
+        self.assertFalse(autostart_rules.should_hand_over("1.4.1", ""))
+
+
+class UnfinishedPlanTests(unittest.TestCase):
+    """没跑完的计划记录：只留还没开放的场次，关得干净就不提醒。"""
+
+    def test_rows_keep_open_pending_tasks_sorted_by_open_time(self):
+        rows = unfinished_plan.rows_to_record(AUTOSTART_PLAN)
+        self.assertEqual([row["id"] for row in rows], ["a1"])
+        self.assertEqual(unfinished_plan.open_text(rows[0]["sign_start"]), "12-01 10:00")
+
+    def test_rows_fall_back_to_task_id_without_activity_id(self):
+        snapshot = {"tasks": [{"task_id": "t9", "name": "没编号", "status": "pending",
+                              "sign_start": "2026-12-03 08:30:00"}]}
+        self.assertEqual([row["id"] for row in unfinished_plan.rows_to_record(snapshot)],
+                         ["t9"])
+
+    def test_reminder_rows_skip_clean_close_and_dismissed(self):
+        rows = unfinished_plan.rows_to_record(AUTOSTART_PLAN)
+        self.assertEqual(len(unfinished_plan.reminder_rows({"rows": rows}, "abnormal",
+                                                           AUTOSTART_NOW)), 1)
+        self.assertEqual(unfinished_plan.reminder_rows({"rows": rows}, "clean",
+                                                       AUTOSTART_NOW), [])
+        self.assertEqual(unfinished_plan.reminder_rows(
+            {"rows": rows, "dismissed": True}, "abnormal", AUTOSTART_NOW), [])
+        self.assertEqual(unfinished_plan.reminder_rows(None, "abnormal", AUTOSTART_NOW), [])
+
+    def test_reminder_rows_drop_rounds_already_open(self):
+        rows = unfinished_plan.rows_to_record(AUTOSTART_PLAN)
+        later = unfinished_plan.school_epoch("2026-12-02 00:00:00")
+        self.assertEqual(unfinished_plan.reminder_rows({"rows": rows}, "abnormal", later),
+                         [])
+
+    def test_store_round_trip_tolerates_broken_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "plan_unfinished.json"
+            self.assertEqual(unfinished_plan_store.load(path)["rows"], [])
+            path.write_text("{坏掉的", encoding="utf-8")
+            self.assertEqual(unfinished_plan_store.load(path)["rows"], [])
+            rows = unfinished_plan.rows_to_record(AUTOSTART_PLAN)
+            self.assertTrue(unfinished_plan_store.save(path, {"rows": rows}))
+            self.assertEqual(unfinished_plan_store.load(path)["rows"], rows)
+            self.assertTrue(unfinished_plan_store.clear(path))
+            self.assertFalse(path.exists())
+
+
+class AutostartServiceTests(unittest.TestCase):
+    """设置项读写与提醒：只经端口，运行在内存里。"""
+
+    def test_first_switch_on_needs_confirmation(self):
+        state, ports = _autostart_ports()
+        service = autostart_service.AutostartService(ports)
+        self.assertEqual(service.set_enabled(True), {"need_confirm": True})
+        self.assertEqual(state["entry"], "")
+        self.assertFalse(service.state()["enabled"])
+
+    def test_confirmed_switch_writes_entry_and_off_removes_it(self):
+        state, ports = _autostart_ports()
+        service = autostart_service.AutostartService(ports)
+        opened = service.set_enabled(True, confirmed=True)
+        self.assertTrue(opened["ok"])
+        self.assertEqual(state["entry"], autostart_rules.entry_command(AUTOSTART_EXE))
+        self.assertTrue(state["prefs"]["autostart"]["confirmed_at"])
+        self.assertEqual(service.state(), {"enabled": True, "status": "ok",
+                                           "mode": "installed", "feishu": True})
+        self.assertTrue(service.set_enabled(False)["ok"])
+        self.assertEqual(state["entry"], "")
+        self.assertFalse(service.state()["enabled"])
+
+    def test_moved_entry_warns_and_fix_rewrites(self):
+        state, ports = _autostart_ports(
+            entry='"D:\\other\\app.exe" --background',
+            prefs={"autostart": {"enabled": True}})
+        service = autostart_service.AutostartService(ports)
+        self.assertEqual(service.state()["status"], "moved")
+        self.assertTrue(service.fix_entry()["ok"])
+        self.assertEqual(state["entry"], autostart_rules.entry_command(AUTOSTART_EXE))
+
+    def test_startup_rewrites_only_when_switch_is_on(self):
+        state, ports = _autostart_ports(entry='"D:\\other\\tool.exe" --background')
+        service = autostart_service.AutostartService(ports)
+        self.assertEqual(service.on_startup(), "")
+        self.assertEqual(state["entry"], '"D:\\other\\tool.exe" --background')
+
+    def test_startup_rewrites_a_wrong_entry_when_enabled(self):
+        state, ports = _autostart_ports(
+            entry='"D:\\other\\tool.exe" --background',
+            prefs={"autostart": {"enabled": True}})
+        service = autostart_service.AutostartService(ports)
+        self.assertEqual(service.on_startup(), "rewrite")
+        self.assertEqual(state["entry"], autostart_rules.entry_command(AUTOSTART_EXE))
+
+    def test_source_mode_refuses_the_switch(self):
+        _, ports = _autostart_ports(mode="source")
+        service = autostart_service.AutostartService(ports)
+        self.assertEqual(service.set_enabled(True, confirmed=True),
+                         {"ok": False, "text": "源码运行时不支持"})
+        self.assertEqual(service.fix_entry(), {"ok": False, "text": "源码运行时不支持"})
+        self.assertEqual(service.state()["status"], "unsupported")
+        self.assertFalse(service.state()["enabled"])
+
+    def test_notice_survives_a_clock_that_is_not_ready(self):
+        def _unavailable():
+            raise RuntimeError("正在获取北京时间")
+
+        _, ports = _autostart_ports(
+            record={"rows": unfinished_plan.rows_to_record(AUTOSTART_PLAN)})
+        ports["now"] = _unavailable
+        service = autostart_service.AutostartService(ports)
+        self.assertEqual(service.notice()["count"], 0)
+        self.assertFalse(service.after_window_hidden())
+
+    def test_plan_events_fill_and_clear_the_record(self):
+        state, ports = _autostart_ports()
+        service = autostart_service.AutostartService(ports)
+        service.observe_plan("plan", AUTOSTART_PLAN)
+        self.assertEqual(len(state["record"]["rows"]), 1)
+        notice = service.notice()
+        self.assertEqual(notice["count"], 1)
+        self.assertEqual(notice["rows"][0]["open_text"], "12-01 10:00")
+        service.observe_plan("plan_done", {"status": "done"})
+        self.assertEqual(state["record"], {})
+
+    def test_dismiss_clears_the_record(self):
+        state, ports = _autostart_ports()
+        service = autostart_service.AutostartService(ports)
+        service.observe_plan("plan", AUTOSTART_PLAN)
+        self.assertEqual(service.dismiss(), {"cleared": True})
+        self.assertEqual(state["record"], {})
+        self.assertEqual(service.notice()["count"], 0)
+
+    def test_hidden_startup_notifies_once_with_tray_and_feishu(self):
+        state, ports = _autostart_ports()
+        service = autostart_service.AutostartService(ports)
+        service.observe_plan("plan", AUTOSTART_PLAN)
+        self.assertTrue(service.after_window_hidden())
+        self.assertEqual(state["notified"][0][0], "校园活动预报名工具")
+        self.assertIn("1 场", state["notified"][0][1])
+        self.assertEqual(state["posts"][0][0], "https://hook.example.test/notify")
+        self.assertTrue(state["record"]["notified"])
+        self.assertFalse(service.after_window_hidden())
+
+    def test_hidden_startup_stays_silent_after_clean_close(self):
+        state, ports = _autostart_ports(record={"rows": unfinished_plan.rows_to_record(
+            AUTOSTART_PLAN)})
+        ports["close_quality"] = lambda: "clean"
+        service = autostart_service.AutostartService(ports)
+        self.assertFalse(service.after_window_hidden())
+        self.assertEqual(state["notified"], [])
+
+
+class _FakeDesktopWindowState:
+    """登录失效通知只用到这两个字段与方法。"""
+
+    def __init__(self, hidden=False, minimized=False):
+        self.hidden = hidden
+        self.minimized = minimized
+        self.notified = []
+
+    def is_away(self):
+        return self.hidden or self.minimized
+
+    def notify_if_hidden(self, title, text):
+        self.notified.append((title, text))
+
+
+class LoginExpiredNoticeTests(unittest.TestCase):
+    """后台登录失效：窗口在眼前不发；隐藏时托盘与飞书各一条，没配飞书就不发。"""
+
+    def _api(self, **kwargs):
+        return SimpleNamespace(_desktop_window=_FakeDesktopWindowState(**kwargs))
+
+    def _ns(self, webhook="https://hook.example.test/notify"):
+        posts = []
+        ns = SimpleNamespace(
+            _feishu_webhook=lambda: webhook,
+            _feishu_webhook_post=SimpleNamespace(
+                post_json=lambda url, body: posts.append((url, body))))
+        return ns, posts
+
+    def test_hidden_window_gets_one_tray_notice_and_one_feishu_message(self):
+        api = self._api(hidden=True)
+        ns, posts = self._ns()
+        wiring_login.notify_login_expired(api, ns)
+        self.assertEqual(api._desktop_window.notified, [
+            ("登录已失效", "自动登录也没成功，规则选中的活动到点会报不上。")])
+        self.assertEqual(posts[0][0], "https://hook.example.test/notify")
+        self.assertIn("登录已失效", posts[0][1]["content"]["text"])
+
+    def test_visible_window_gets_nothing(self):
+        api = self._api(hidden=False)
+        ns, posts = self._ns()
+        wiring_login.notify_login_expired(api, ns)
+        self.assertEqual(api._desktop_window.notified, [])
+        self.assertEqual(posts, [])
+
+    def test_minimized_window_counts_as_away(self):
+        api = self._api(minimized=True)
+        ns, posts = self._ns(webhook="")
+        wiring_login.notify_login_expired(api, ns)
+        self.assertEqual(len(api._desktop_window.notified), 1)
+        self.assertEqual(posts, [], "没配飞书就不发")
+
+
+TERMS_VERSION = "2026-11-30-r8"   # 条款版本（与 app.TERMS_VERSION 同值）：启动判定只比字符串
+
+
+class StartupBackgroundTests(unittest.TestCase):
+    """后台启动的第二份与版本转交：两个判断都要不惊动用户。"""
+
+    def test_background_second_instance_exits_without_hand_over(self):
+        guard = mock.Mock()
+        with mock.patch.object(sys, "argv", ["app.exe", "--background"]):
+            self.assertEqual(startup_background.second_instance(guard), 0)
+        guard.close.assert_called_once()
+        guard.hand_over.assert_not_called()
+
+    def test_normal_second_instance_hands_over_to_the_first_one(self):
+        guard = mock.Mock()
+        guard.hand_over.return_value = 0
+        with mock.patch.object(sys, "argv", ["app.exe"]):
+            self.assertEqual(startup_background.second_instance(guard), 0)
+        guard.hand_over.assert_called_once()
+        guard.close.assert_not_called()
+
+    def test_bootstrap_checks_the_entry_on_every_start(self):
+        api = mock.Mock()
+        startup_background.bootstrap(api, False)
+        api._autostart.on_startup.assert_called_once()
+        api._autostart.after_window_hidden.assert_not_called()
+        api._desktop_window.mark_hidden_launch.assert_not_called()
+
+    def test_bootstrap_marks_hidden_launch_and_notifies_when_background(self):
+        api = mock.Mock()
+        startup_background.bootstrap(api, True)
+        api._desktop_window.mark_hidden_launch.assert_called_once()
+        api._autostart.on_startup.assert_called_once()
+        api._autostart.after_window_hidden.assert_called_once()
+
+    def test_prepare_launch_hides_only_on_a_background_start(self):
+        api = mock.Mock()
+        ns = mock.Mock()
+        ns.DEMO = False
+        ns.TERMS_VERSION = TERMS_VERSION
+        ns.load_prefs.return_value = {"terms_version": TERMS_VERSION}
+        with mock.patch.object(sys, "argv", ["app.exe", "--background"]), \
+                mock.patch.object(sys, "frozen", False, create=True):
+            self.assertTrue(startup_background.prepare_launch(api, ns))
+        with mock.patch.object(sys, "argv", ["app.exe"]), \
+                mock.patch.object(sys, "frozen", False, create=True):
+            self.assertFalse(startup_background.prepare_launch(api, ns))
+
+    def test_prepare_launch_never_hides_in_demo(self):
+        api = mock.Mock()
+        ns = mock.Mock()
+        ns.DEMO = True
+        with mock.patch.object(sys, "argv", ["app.exe", "--background"]), \
+                mock.patch.object(sys, "frozen", False, create=True):
+            self.assertFalse(startup_background.prepare_launch(api, ns))
+
+    def test_background_start_shows_window_until_terms_accepted(self):
+        """条款没同意不隐藏：后台启动不能替用户点同意，得把窗口露出来。"""
+        api = mock.Mock()
+        ns = mock.Mock()
+        ns.DEMO = False
+        ns.TERMS_VERSION = TERMS_VERSION
+        ns.load_prefs.return_value = {"terms_version": "2026-11-01-r7"}
+        with mock.patch.object(sys, "argv", ["app.exe", "--background"]):
+            self.assertFalse(startup_background.prepare_launch(api, ns))
+
+    def test_terms_read_failure_shows_the_window(self):
+        api = mock.Mock()
+        ns = mock.Mock()
+        ns.DEMO = False
+        ns.TERMS_VERSION = TERMS_VERSION
+        ns.load_prefs.side_effect = OSError("读不到偏好")
+        with mock.patch.object(sys, "argv", ["app.exe", "--background"]):
+            self.assertFalse(startup_background.prepare_launch(api, ns))
+
+    def test_own_guard_keeps_the_first_place_and_registers_cleanup(self):
+        guard = mock.Mock()
+        ns = mock.Mock()
+        with mock.patch.object(startup_background, "_hand_over_target", return_value=None):
+            kept, code = startup_background.own_guard(guard, ns)
+        self.assertIsNone(code, "不用转交时留在自己手里")
+        self.assertIs(kept, guard)
+        ns.atexit.register.assert_called_once_with(guard.close)
+
+    def test_own_guard_without_a_guard_stays_unguarded(self):
+        ns = mock.Mock()
+        kept, code = startup_background.own_guard(None, ns)
+        self.assertEqual((kept, code), (None, None), "守卫坏了照常启动")
+
+    def test_own_guard_frees_the_lock_before_spawning_the_current_version(self):
+        """先放开锁再拉起新进程：锁还握着的话，新进程会把自己当第二份静默退出。"""
+        order = []
+        guard = mock.Mock()
+        guard.close.side_effect = lambda: order.append("close")
+        ns = mock.Mock()
+        ns.atexit.register = lambda fn: order.append("atexit")
+        with mock.patch.object(startup_background, "_hand_over_target",
+                               return_value="C:/app/当前版本.exe"), \
+                mock.patch.object(startup_background.subprocess, "Popen",
+                                  side_effect=lambda *a, **k: order.append("popen")):
+            kept, code = startup_background.own_guard(guard, ns)
+        self.assertEqual(code, 0, "交出去以后这一份要正常退出")
+        self.assertIs(kept, guard)
+        self.assertEqual(order, ["close", "popen"], "顺序：先放锁、再拉起")
+
+    def test_own_guard_retakes_the_lock_when_the_spawn_fails(self):
+        guard = mock.Mock()
+        fresh = mock.Mock()
+        fresh.acquire.return_value = single_instance.FIRST
+        ns = mock.Mock()
+        with mock.patch.object(startup_background, "_hand_over_target",
+                               return_value="C:/app/当前版本.exe"), \
+                mock.patch.object(startup_background.subprocess, "Popen",
+                                  side_effect=OSError("起不来")), \
+                mock.patch.object(startup_background, "new_guard", return_value=fresh):
+            kept, code = startup_background.own_guard(guard, ns)
+        self.assertIsNone(code, "拉不起来就照常启动")
+        self.assertIs(kept, fresh)
+        fresh.acquire.assert_called_once()
+        ns.atexit.register.assert_called_once_with(fresh.close)
+
+    def test_own_guard_gives_up_when_another_copy_took_the_lock_meanwhile(self):
+        """放开锁到拉起之间又开了一份：拿不回锁就按第二份处理，不再起窗口。"""
+        guard = mock.Mock()
+        fresh = mock.Mock()
+        fresh.acquire.return_value = single_instance.SECOND
+        fresh.hand_over.return_value = 0
+        ns = mock.Mock()
+        with mock.patch.object(startup_background, "_hand_over_target",
+                               return_value="C:/app/当前版本.exe"), \
+                mock.patch.object(startup_background.subprocess, "Popen",
+                                  side_effect=OSError("起不来")), \
+                mock.patch.object(startup_background, "new_guard", return_value=fresh), \
+                mock.patch.object(sys, "argv", ["app.exe"]):
+            kept, code = startup_background.own_guard(guard, ns)
+        self.assertEqual(code, 0)
+        self.assertIs(kept, fresh)
+        fresh.hand_over.assert_called_once()
+
+    def test_clear_unfinished_clears_the_record_even_if_it_fails(self):
+        autostart = mock.Mock()
+        startup_background.clear_unfinished(autostart)
+        autostart.clear.assert_called_once()
+        autostart.clear.side_effect = OSError("busy")
+        startup_background.clear_unfinished(autostart)   # 清不掉也不能拦住退出
+
+    def test_hand_over_target_is_the_current_version_exe_from_current_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "versions"
+            current = {"version": "1.4.2"}
+            current_file = Path(tmp) / "current.json"
+            current_file.write_text(json.dumps(current), encoding="utf-8")
+            exe = root / "1.4.2" / Path(sys.executable).name
+            exe.parent.mkdir(parents=True)
+            exe.write_text("", encoding="utf-8")
+            ns = mock.Mock()
+            ns.DEMO = False
+            ns.APP_VERSION = "1.4.1"
+            ns.TERMS_VERSION = TERMS_VERSION
+            ns.load_prefs.return_value = {"terms_version": TERMS_VERSION}
+            ns.update_version_paths.return_value = {
+                "root": root, "current_file": current_file, "base_dir": root / "1.4.1"}
+            with mock.patch.object(sys, "argv", ["app.exe", "--background"]), \
+                    mock.patch.object(sys, "frozen", True, create=True), \
+                    mock.patch.object(startup_background.wiring_autostart,
+                                      "program_mode", return_value="installed"):
+                self.assertEqual(startup_background._hand_over_target(ns), str(exe))
+                ns.APP_VERSION = "1.4.2"
+                self.assertIsNone(startup_background._hand_over_target(ns),
+                                  "已经在跑当前版本就不再转交")
+
+    def test_hand_over_target_needs_an_installed_background_start(self):
+        ns = mock.Mock()
+        ns.DEMO = False
+        ns.TERMS_VERSION = TERMS_VERSION
+        ns.load_prefs.return_value = {"terms_version": TERMS_VERSION}
+        with mock.patch.object(sys, "argv", ["app.exe"]), \
+                mock.patch.object(startup_background.wiring_autostart,
+                                  "program_mode", return_value="installed"):
+            self.assertIsNone(startup_background._hand_over_target(ns),
+                              "正常启动（不隐藏）不做版本转交")
 
 
 if __name__ == "__main__":

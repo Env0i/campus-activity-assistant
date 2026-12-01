@@ -100,6 +100,21 @@ class UninstallDataSafetyTest(unittest.TestCase):
     def test_data_dir_is_outside_app_dir(self):
         self.assertIn("{localappdata}\\{#MyDataDirName}", bi.ISS_TEMPLATE)
 
+    def test_uninstall_removes_autostart_entry(self):
+        """决策 021：自动启动项写在当前用户启动项里，卸载要一并删除。
+
+        它不是用户数据，所以静默卸载也删：删除动作必须在 UninstallSilent
+        分支之外先执行。只删本程序那一个值名，不能清掉整条 Run 键。
+        """
+        body = bi.ISS_TEMPLATE[bi.ISS_TEMPLATE.index("procedure CurUninstallStepChanged"):]
+        self.assertRegex(body, r"RegDeleteValue\(\s*HKEY_CURRENT_USER")
+        self.assertIn(r"'Software\Microsoft\Windows\CurrentVersion\Run'", body)
+        self.assertIn("'CampusActivityWatch'", body)
+        self.assertLess(body.index("RegDeleteValue"), body.index("if UninstallSilent"),
+                        "静默卸载也要删启动项：删除必须在静默分支之外先执行")
+        self.assertNotIn("RegDeleteKey", body,
+                         "只删本程序的值，不动整条 Run 键")
+
 
 class RenderTest(unittest.TestCase):
     """渲染产物：不留在占位符、版本只认 VERSION、架构标识不用弃用写法。"""

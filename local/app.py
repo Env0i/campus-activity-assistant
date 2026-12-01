@@ -83,6 +83,7 @@ from infrastructure.stores import phone_session_store as _phone_session_store
 from infrastructure.phone import phone_qr as _phone_qr
 from infrastructure.phone import tunnel_manager as _tunnel_manager
 from infrastructure.desktop import single_instance as _single_instance
+from infrastructure.desktop import webview_memory as _webview_memory
 from application import coordination as _coordination
 from application.login import login_service as _login_service
 from application.login import login_recovery as _login_recovery
@@ -104,6 +105,7 @@ from application.desktop import desktop_lifecycle as _desktop_lifecycle
 from application.desktop import desktop_window as _desktop_window
 from application.desktop import clock_service as _clock_service
 from application.desktop import update_service as _update_service
+from application.desktop import autostart_service as _autostart_service
 from application.settings import feishu_settings as _feishu_settings
 
 # 服务组装搬进 local/composition/：工厂从这里按名字取常量、函数与导入别名，
@@ -114,6 +116,7 @@ from composition import wiring_login as _wiring_login
 from composition import wiring_phone as _wiring_phone
 from composition import wiring_plan as _wiring_plan
 from composition import wiring_score as _wiring_score
+from composition import startup_background as _startup_background, wiring_autostart as _wiring_autostart
 
 _APP = sys.modules[__name__]
 
@@ -122,8 +125,10 @@ _APP = sys.modules[__name__]
 from composition.app_support import (
     _UnavailableClock, _component_error, _credential_id, _last_check_fields, _now_text,
     _retry_options_payload, _seconds_until, demo_items, make_tray_icon,
-    resolve_close_action, version_sweep_target, CLOSE_ACTIONS,
+    resolve_close_action, screen_size, version_sweep_target, CLOSE_ACTIONS,
 )
+# 旧名字继续可用：测试按 app._screen_size 打补丁，main() 也走这个别名
+_screen_size = screen_size
 
 HERE = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 RESOURCE_ROOT = Path(getattr(sys, "_MEIPASS", HERE))
@@ -268,7 +273,9 @@ def update_version_paths(*, here=HERE, version=APP_VERSION):
 # 2026-11-07 升到 r5：只改说法——直发改称直接提交、条款入口改到设置、生效日期改为版本日、条款要点补适用范围句。
 # 2026-11-09 升到 r6：只补披露——隐私第 3 节补手机访问两种通道与 GitHub 下载，第 1 节补手机配对记录，对外通信由三类改为四类。
 # 2026-11-29 升到 r7：新增按规则自动加入的说明与提醒，隐私补自动加入记录与本机飞书提醒，对外通信由四类改为五类。
-TERMS_VERSION = "2026-11-29-r7"
+# 2026-11-30 升到 r8：新增「登录 Windows 后自动在后台启动」与其披露——启动项、
+# 后台运行提醒、重启后没跑完的计划记录（只存本机）。
+TERMS_VERSION = "2026-11-30-r8"
 
 
 def terms_unknown_payload() -> dict:
@@ -688,7 +695,7 @@ LIST_CLOCK_POLL_S = 0.25
 class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
           _login_recovery.LoginFields, _activity_list_service.ActivityListFields,
           _plan_service.PlanFields, _clock_service.ClockFields,
-          _relogin_entry.ReloginEntryFields, _desktop_window.DesktopWindowFields):
+          _relogin_entry.ReloginEntryFields, _desktop_window.DesktopWindowFields, _autostart_service.AutostartFields):
     def _published_plan_state(self):
         return self._plan.published_status() if self._plan else ""
 
@@ -766,7 +773,8 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
                    "run_task": lambda *args: self._run_plan_task(*args),
                    "spawn_failure": _SpawnFailure, "closing_error": _ClosingError,
                    "confirm_signed": lambda *args: self._confirm_signed(*args),
-                   "emit": lambda kind, payload: self._emit(kind, payload),
+                   "emit": lambda kind, payload: _wiring_autostart.plan_event(
+                       self, kind, payload),
                    "keep_awake": lambda: KEEP_AWAKE,
                    "reserved_rows": lambda exclude=(): self._auto_join.reserved_rows(exclude),
                    "notify_done": lambda snapshot: self._notify_plan_done(snapshot)})
@@ -798,7 +806,9 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
                    "epoch_of": lambda text: school_epoch(text),
                    "time_text_of": lambda epoch: school_time_text(epoch),
                    "plan_done_notice": lambda tasks: _plan_service.plan_done_notice(tasks),
-                   "tray_factory": lambda **kwargs: make_tray_icon(**kwargs)})
+                   "tray_factory": lambda **kwargs: make_tray_icon(**kwargs),
+                   "webview_memory": lambda low: _webview_memory.set_memory_level(
+                       getattr(self, "_window", None), low)})
 
     def _make_relogin_entry(self):
         return _relogin_entry.ReloginEntry(
@@ -1025,8 +1035,7 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
         # 独立北京时间（决策 012）：生产 main 注入 BusinessClock；
         # 未注入时显式不可用，绝不回退本机时间。测试必须显式注入 Fake。
         self._clock_service = self._make_clock_service(clock)
-        # 窗口对象由 main() 在 create_window 之后经 _window 代理赋进来
-        self._desktop_window = self._make_desktop_window()
+        self._desktop_window = self._make_desktop_window()  # 窗口由 main() 在 create_window 后赋入
         self._activities: dict[str, dict] = {}
         # EX05/BE2：电脑侧最近一次拉活动列表失败（安全原因短语 + 北京 HH:MM）。
         # 只进手机快照（_phone_raw_state），不写日志；成功刷新即清空（None）。
@@ -1074,6 +1083,7 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
         self._relay = self._make_relay_service()
         self._auto_relogin = self._make_auto_relogin()
         self._auto_join = self._make_auto_join()
+        self._autostart = _wiring_autostart.build_autostart_service(self, _APP)
 
     # ---------- 协调对象字段的兼容代理 ----------
     # 忙碌状态、进程登记表与关停 Event 已归 application.coordination.Coordinator；
@@ -1804,6 +1814,8 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
         return self._desktop_window._stop_tray()
 
     def shutdown(self) -> None:
+        # 正常收尾都清「没跑完」的记录，不论是不是后台启动；进程被杀或崩溃走不到这里
+        _startup_background.clear_unfinished(self._autostart)
         return self._desktop_lifecycle.shutdown()
 
     def stop(self) -> dict:
@@ -2215,15 +2227,6 @@ def _runtime_check_main(argv: list[str]) -> int:
     return 0 if result["ok"] else 1
 
 
-def _screen_size():
-    """主屏分辨率 (宽, 高)；取不到（QA/无显示环境）返回 None，不抛错。"""
-    try:
-        screen = webview.screens[0]
-        return int(screen.width), int(screen.height)
-    except Exception:
-        return None
-
-
 def _window_geometry(screen=None) -> tuple[int, int, int, int]:
     """窗口出厂几何 (width, height, min_w, min_h)。
     目标 1280×820（内容密度按 ≥1280 设计），最小 720×680；1920×1080
@@ -2264,25 +2267,21 @@ def main() -> int:
         print("找不到界面文件：%s" % UI, file=sys.stderr)
         return 1
     # 防止开两份（GL01）：只守图形界面启动，worker 子命令是别的进程、不经过这里。
-    # 第二份唤回第一份后直接退出（退出码 0），不建时钟、不建 Api、不起窗口。
-    # --demo 不接入：假数据、不碰学校，提交不了报名；演示数据根又是临时目录，
-    # 端口文件对不上，接入了反而会让演示和正式版互相挡住。
-    # 守卫出任何意外都放行（fail-open）：绝不能让唯一的那一份打不开。
+    # 第二份唤回第一份后直接退出（退出码 0）；安装版跑的不是当前版本时在这里把活
+    # 交给当前版本，连时钟、Api 与窗口都不建。--demo 不接入：假数据、不碰学校，
+    # 提交不了报名；演示数据根又是临时目录，端口文件对不上，接入了反而会让演示和
+    # 正式版互相挡住。守卫出任何意外都放行（fail-open）：绝不能让唯一的那份打不开。
     instance_guard = None
     instance_role = None
     if not DEMO:
-        try:
-            instance_guard = _single_instance.SingleInstance(DATA_DIR)
+        instance_guard = _startup_background.new_guard(_APP)
+        if instance_guard is not None:
             instance_role = instance_guard.acquire()
-        except Exception as exc:  # noqa: BLE001
-            print("[!] 单实例守卫出错，照常启动：%s" % type(exc).__name__, file=sys.stderr)
-            instance_guard = None
     if instance_guard is not None and instance_role == _single_instance.SECOND:
-        # 判定为第二份就一定在这里退出；hand_over 自己吞掉一切异常，恒返回 0
-        return instance_guard.hand_over()
-    if instance_guard is not None:
-        # 崩溃或异常退出时也尽量删掉自己的端口文件；互斥量由系统随进程收回
-        atexit.register(instance_guard.close)
+        return _startup_background.second_instance(instance_guard)
+    instance_guard, hand_over_code = _startup_background.own_guard(instance_guard, _APP)
+    if hand_over_code is not None:
+        return hand_over_code
     # 进程级生命周期：冻结上一运行周期并开始心跳（F5 重载不重置；
     # 懒创建兜底——bootstrap 先被调用时也能拿到同一实例）
     # 独立北京时间（决策 012）：主程序唯一 BusinessClock 生命周期；
@@ -2299,6 +2298,7 @@ def main() -> int:
     lifecycle = get_lifecycle(now_fn=clock.now)
     api = Api(clock=clock)
     api._start_clock_monitor()
+    hidden = _startup_background.prepare_launch(api, _APP)  # 后台启动：这次建不建隐藏窗口
     if not DEMO:
         # 清理线程早于窗口创建，界面事件会丢；经 grab.log 落盘（只含数量或异常类型名）
         sweep_versions_in_background(
@@ -2307,13 +2307,14 @@ def main() -> int:
     window = webview.create_window(
         "校园活动预报名工具", str(UI),
         js_api=api, width=width, height=height, min_size=(min_w, min_h),
-        background_color="#E9EEF6",
+        background_color="#E9EEF6", hidden=hidden,
     )
     api._window = window
     api.schedule_phone_restore(window)
     if instance_guard is not None:
         # 窗口对象有了再开唤回监听：show()/evaluate_js 会等窗口真正显示、加载完
         instance_guard.start_listener(api._on_second_open)
+    _startup_background.bootstrap(api, hidden)  # 每次启动都核对启动项，后台启动再补提醒
 
     def _closing() -> bool:
         """返回 False 取消关闭。默认 ask：弹出三选，绝不静默带走正在跑的计划。"""
@@ -2333,8 +2334,7 @@ def main() -> int:
         pass
     webview.start(debug=False)
     if instance_guard is not None:
-        # 窗口没了就先停监听：收尾期间再开的那份连不上，弹「工具已经开着」，
-        # 互斥量留到收尾完，免得新的一份在旧 worker 还没收干净时就开跑计划
+        # 窗口没了先停监听：收尾期间再开的那份连不上，互斥量留到收尾完
         instance_guard.stop_listener()
     # 窗口已关（正常路径）：先收本实例登记的 worker（计划/登录/单活动/check/list）——
     # onefile 退出后运行期资源根即消失，绝不能留下还握着它的孤儿进程；

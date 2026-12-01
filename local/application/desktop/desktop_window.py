@@ -31,6 +31,8 @@ class DesktopWindow:
         self.minimized = False
         # 关窗弹窗里点过「退出」才放行：closing 事件返回 False 会取消关闭
         self.close_approved = False
+        # WebView2 内存档调不动只提示一次：每次隐藏都写一行会刷满日志
+        self.memory_warned = False
 
     # ---------- 计划在跑：关窗必须先问 ----------
     def plan_active_for_close(self) -> bool:
@@ -172,8 +174,28 @@ class DesktopWindow:
             return {"ok": False, "error": "no_window", "text": "窗口不可用，没能隐藏。"}
         self._ports["log"]("窗口已隐藏到后台；进程继续运行，托盘或手机页可以唤回")
         self.hidden = True
+        self._webview_memory(True)
         self._notify_window_hidden()
         return {"ok": True, "action": "hide", "hidden": True, "tray": self.tray is not None}
+
+    def _webview_memory(self, low: bool) -> None:
+        """隐藏时把 WebView2 的内存占用目标降一档，叫回来时调回（决策 021 第 10 条）。
+
+        只在真实窗口上有效：端口拿不到原生控件、属性不存在或调用抛错都按「没调成」
+        处理，绝不把隐藏与叫回本身带坏。没配这个端口（单测里的假窗口）就静默跳过；
+        调不成只记一次日志，免得每次隐藏都刷一行。
+        """
+        port = self._ports.get("webview_memory")
+        if port is None:
+            return
+        try:
+            done = bool(port(low))
+        except Exception:  # noqa: BLE001 - 端口出错不影响隐藏与叫回
+            done = False
+        if done or self.memory_warned:
+            return
+        self.memory_warned = True
+        self._ports["log"]("WebView2 的内存占用档没能切换：界面照常运行，只是省不下这部分内存")
 
     def _notify_window_hidden(self) -> None:
         """隐藏成功后弹一次托盘系统通知（BE2，c3-dialogs-gap CW10）：窗口一藏，
@@ -190,6 +212,27 @@ class DesktopWindow:
         except Exception:  # noqa: BLE001 - 通知失败不影响隐藏
             pass
 
+    def mark_hidden_launch(self) -> dict:
+        """建窗口时就是隐藏的（登录后自动在后台启动）：把「不在眼前」置真并让托盘就位。
+
+        窗口由 create_window(hidden=True) 直接建成隐藏，这里不再调 hide()——
+        原生窗口还没显示过，建好之前调 hide() 靠不住。托盘是叫回来的主路径，
+        建不起来也照常后台运行：用户再点一次程序会唤回这一份。
+        """
+        self.hidden = True
+        self._webview_memory(True)
+        try:
+            tray = bool(self._ports["ensure_tray"]())
+        except Exception:  # noqa: BLE001 - 托盘建不起来按没有处理
+            tray = False
+        if not tray:
+            self._ports["log"]("托盘图标没有建起来：后台启动的窗口请再打开一次程序叫回")
+        return {"ok": True, "hidden": True, "tray": tray}
+
+    def is_away(self) -> bool:
+        """窗口是否不在眼前（隐藏或最小化）：后台通知都按这个口径发。"""
+        return bool(self.hidden or self.minimized)
+
     def show_window(self) -> dict:
         """把藏起来的窗口叫回来（托盘菜单、手机页都用这一个入口）。"""
         try:
@@ -203,6 +246,7 @@ class DesktopWindow:
             pass
         self.hidden = False
         self.minimized = False
+        self._webview_memory(False)
         self._ports["log"]("窗口已从后台显示出来")
         return {"ok": True, "hidden": False, "tray": self.tray is not None}
 

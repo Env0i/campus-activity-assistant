@@ -12,7 +12,7 @@ from domain.login.login_rules import auto_login_state
 
 class AutoReloginMonitor:
     def __init__(self, *, now, check, start, eligible, state, period=60, paused=None,
-                 log=None, ready=None, on_change=None):
+                 log=None, ready=None, on_change=None, on_failed=None):
         self._now = now
         self._log = log
         # 保存的密码被学校拒绝过就暂停：不再拿同一份密码去撞，等用户写入新密码
@@ -23,6 +23,10 @@ class AutoReloginMonitor:
         self._state = state
         self._ready = ready
         self._on_change = on_change
+        # 这一轮自动登录最终没成功时叫一次；同一轮不重复，登录恢复有效后再失效才会再叫。
+        # pending 是有还没发出去的失败通知，notified 是这一轮已经发过。
+        self._on_failed = on_failed
+        self._failed_round = {"pending": False, "notified": False}
         self._period = period
         self._next_check = now() + period
         self._retry_at = 0
@@ -95,6 +99,8 @@ class AutoReloginMonitor:
                                 retry_in_s=retry_in_s)
 
     def notify_if_changed(self):
+        # 失败通知和界面推送同一拍发出：两者都要在锁外调外部回调，重入时不会握着锁
+        self._notify_failed_round()
         view = self.view()
         with self._lock:
             retry_at = self._retry_at if view["auto_state"] == "backoff" else None
@@ -112,6 +118,9 @@ class AutoReloginMonitor:
         with self._lock:
             self._expired = result == "expired"
             self._next_check = self._now() + self._period
+            if result == "valid":
+                # 登录又有效了：下一段失效要能再发一次「自动登录也没成功」
+                self._clear_failed_round()
 
     def request_recover(self):
         """报名进程确认登录失效、在等新登录态（决策 015）：下一拍立即自动登录一次。
@@ -134,6 +143,7 @@ class AutoReloginMonitor:
             self._next_check = self._now() + self._period
             self._phase = "waiting"
             self._handoff = False
+            self._clear_failed_round()
 
     def snapshot(self):
         with self._lock:
@@ -146,13 +156,52 @@ class AutoReloginMonitor:
                                         if self._last_used_at is not None else None),
                     "last_used_method": self._last_used_method}
 
+    def _paused_round(self):
+        """暂停且登录已经失效：这一轮不会再自动重试，交给通知端口。
+
+        在锁内调用，只改字段；找上门的外部回调一律由 _notify_failed_round 在锁外发。
+        """
+        self._phase = "paused"
+        self._failed_round["pending"] = self._expired
+
+    def _clear_failed_round(self):
+        """这一轮翻篇了（重置、登录恢复有效、重登成功）：下一段失效要能再通知。"""
+        self._failed_round.update(pending=False, notified=False)
+
     def _failed(self, now):
+        self._failed_round["pending"] = True
         self._failures += 1
         wait = (60, 120, 300, 900)[min(self._failures - 1, 3)]
         self._retry_at = now + wait
         self._inflight = False
         self._phase = "backoff"
         self._log_event("auto_relogin_backoff", retry_in_s=wait)
+
+    def _is_paused(self, generation) -> bool:
+        """暂停开关：这一轮不再自动重试，由 _paused_round 记下要通知；端口在锁外问。"""
+        if self._paused is None or not self._paused():
+            return False
+        with self._lock:
+            if generation == self._generation:
+                self._paused_round()
+        return True
+
+    def _notify_failed_round(self):
+        """本轮最终没成功就通知一次；同一轮只叫一次，登录恢复有效后才重新计。
+
+        判断与取标记在锁内，调端口在锁外：端口会发托盘与飞书，重入调度器时
+        不能还握着这把锁。
+        """
+        with self._lock:
+            first = self._failed_round["pending"] and not self._failed_round["notified"]
+            self._failed_round["pending"] = False
+            if first:
+                self._failed_round["notified"] = True
+        if first and self._on_failed is not None:
+            try:
+                self._on_failed()
+            except Exception:
+                pass
 
     def tick(self):
         # 只占调度槽；外部回调可能重入 Api/monitor，绝不在锁内调用。
@@ -187,6 +236,7 @@ class AutoReloginMonitor:
                         self._phase = "success"
                         self._handoff = False
                         self._next_check = now + self._period
+                        self._clear_failed_round()
                     elif state.get("state") in ("failed", "canceled", "idle"):
                         self._failed(now)
                     else:
@@ -196,10 +246,7 @@ class AutoReloginMonitor:
                             self._handoff = True
                         self._phase = str(state.get("state") or "starting")
                 return
-            if self._paused is not None and self._paused():
-                with self._lock:
-                    if generation == self._generation:
-                        self._phase = "paused"
+            if self._is_paused(generation):
                 return
             if not self._eligible():
                 return

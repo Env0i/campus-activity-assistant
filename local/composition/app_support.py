@@ -162,3 +162,18 @@ def resolve_close_action(prefs, plan_running: bool) -> str:
         value = ""
     return value if value in CLOSE_ACTIONS else "ask"
 
+
+def screen_size():
+    """主屏分辨率 (宽, 高)；取不到（QA/无显示环境）返回 None，不抛错。
+
+    webview 只在起窗前后可用，这里按需延迟导入，不把 pywebview 变成
+    composition 的导入期依赖。
+    """
+    try:
+        import webview
+
+        screen = webview.screens[0]
+        return int(screen.width), int(screen.height)
+    except Exception:
+        return None
+
