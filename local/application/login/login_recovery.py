@@ -25,6 +25,12 @@ class LoginRecovery:
         self.login_expired_logged = False
 
     def note_conclusion(self, conclusion):
+        silent, reason = False, ""
+        if conclusion == "expired":
+            try:
+                silent, reason = self._ports["silent_state"]()
+            except Exception:  # noqa: BLE001 - 状态读取异常时不阻塞失效通知
+                silent, reason = False, ""
         with self._lock:
             if conclusion == "valid":
                 self.login_seen_valid = True
@@ -33,20 +39,28 @@ class LoginRecovery:
                 return
             if conclusion != "expired":
                 return
-            push = bool(self.login_seen_valid and not self.expiry_pushed)
-            if push:
-                self.expiry_pushed = True
             first_expired = not self.login_expired_logged
             self.login_expired_logged = True
+            # 具备自动重登条件时先交由自动重登恢复，失败后再推；不具备时照旧立刻推
+            push = bool(self.login_seen_valid and not self.expiry_pushed and not silent)
+            if push:
+                self.expiry_pushed = True
         if first_expired:
             try:
-                silent, reason = self._ports["silent_state"]()
                 self._ports["log_event"]("login_expired_detected",
                                          silent="true" if silent else "false", reason=reason or "none")
             except Exception:  # noqa: BLE001 - 日志不阻碍失效通知
                 pass
         if push:
             self._ports["push_expired"]()
+
+    def claim_expired_push(self) -> bool:
+        """占用本段失效的唯一一次飞书推送配额（登录恢复有效前不重复推）。"""
+        with self._lock:
+            if self.expiry_pushed:
+                return False
+            self.expiry_pushed = True
+            return True
 
     def relay_finished(self):
         with self._lock:
@@ -98,7 +112,7 @@ class LoginRecovery:
             with self._lock:
                 self.once_creds_rejected = True
 
-    def push_expired(self, *, webhook, emit):
+    def push_expired(self, *, webhook, emit, post_json=None):
         """配了飞书机器人才推；消息只说失效和怎么办，不带账号。在后台线程里发，不拖界面。
 
         推送体放在这里，是因为「同一次失效只推一次」的判定本来就归本服务：
@@ -108,6 +122,7 @@ class LoginRecovery:
         """
         if not webhook:
             return
+        sender = post_json if post_json is not None else self._ports["post_json"]
         card = {
             "config": {"wide_screen_mode": True},
             "header": {"template": "orange",
@@ -120,7 +135,7 @@ class LoginRecovery:
 
         def send() -> None:
             try:
-                self._ports["post_json"](webhook, body)
+                sender(webhook, body)
                 emit("log", "登录失效已推送到飞书")
             except Exception as exc:  # noqa: BLE001 - 推送失败只记类别，不影响登录流程
                 emit("log", "飞书推送失败：%s" % type(exc).__name__)

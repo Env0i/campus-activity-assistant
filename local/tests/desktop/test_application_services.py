@@ -4918,41 +4918,72 @@ class _FakeDesktopWindowState:
 
 
 class LoginExpiredNoticeTests(unittest.TestCase):
-    """后台登录失效：窗口在眼前不发；隐藏时托盘与飞书各一条，没配飞书就不发。"""
+    """登录失效通知：托盘只限后台，飞书不论前后台统一走橙色卡片且同段只推一次。"""
 
-    def _api(self, **kwargs):
-        return SimpleNamespace(_desktop_window=_FakeDesktopWindowState(**kwargs))
+    def _api(self, posts_log=None, done=None, **kwargs):
+        from application.login.login_recovery import LoginRecovery
+
+        sent = posts_log if posts_log is not None else []
+        def post_json(url, body):
+            sent.append((url, body))
+            if done is not None:
+                done.set()
+
+        recovery = LoginRecovery(coordination=None, lock=threading.Lock(),
+                                 ports={"post_json": post_json})
+        return SimpleNamespace(_desktop_window=_FakeDesktopWindowState(**kwargs),
+                               _login_recovery=recovery)
 
     def _ns(self, webhook="https://hook.example.test/notify"):
         posts = []
+        done = threading.Event()
+        def post_json(url, body):
+            posts.append((url, body))
+            done.set()
         ns = SimpleNamespace(
             _feishu_webhook=lambda: webhook,
-            _feishu_webhook_post=SimpleNamespace(
-                post_json=lambda url, body: posts.append((url, body))))
-        return ns, posts
+            _feishu_webhook_post=SimpleNamespace(post_json=post_json))
+        return ns, posts, done
 
     def test_hidden_window_gets_one_tray_notice_and_one_feishu_message(self):
-        api = self._api(hidden=True)
-        ns, posts = self._ns()
+        ns, posts, done = self._ns()
+        api = self._api(posts_log=posts, done=done, hidden=True)
         wiring_login.notify_login_expired(api, ns)
+        self.assertTrue(done.wait(2.0), "飞书卡片未发出")
         self.assertEqual(api._desktop_window.notified, [
             ("登录已失效", "自动登录也没成功，规则选中的活动到点会报不上。")])
         self.assertEqual(posts[0][0], "https://hook.example.test/notify")
-        self.assertIn("登录已失效", posts[0][1]["content"]["text"])
+        card = json.loads(posts[0][1].decode("utf-8"))
+        self.assertEqual(card["msg_type"], "interactive")
+        self.assertEqual(card["card"]["header"]["template"], "orange")
+        self.assertIn("登录已失效", json.dumps(card, ensure_ascii=False))
 
-    def test_visible_window_gets_nothing(self):
-        api = self._api(hidden=False)
-        ns, posts = self._ns()
+    def test_visible_window_skips_tray_but_pushes_feishu_card(self):
+        ns, posts, done = self._ns()
+        api = self._api(posts_log=posts, done=done, hidden=False)
         wiring_login.notify_login_expired(api, ns)
-        self.assertEqual(api._desktop_window.notified, [])
-        self.assertEqual(posts, [])
+        self.assertTrue(done.wait(2.0), "窗口在眼前时飞书仍要推一条")
+        self.assertEqual(api._desktop_window.notified, [], "窗口在眼前不弹托盘")
+        self.assertEqual(len(posts), 1)
+        card = json.loads(posts[0][1].decode("utf-8"))
+        self.assertEqual(card["msg_type"], "interactive")
 
     def test_minimized_window_counts_as_away(self):
-        api = self._api(minimized=True)
-        ns, posts = self._ns(webhook="")
+        ns, posts, _done = self._ns(webhook="")
+        api = self._api(posts_log=posts, minimized=True)
         wiring_login.notify_login_expired(api, ns)
         self.assertEqual(len(api._desktop_window.notified), 1)
         self.assertEqual(posts, [], "没配飞书就不发")
+
+    def test_same_expired_round_second_call_does_not_push_again(self):
+        ns, posts, done = self._ns()
+        api = self._api(posts_log=posts, done=done, hidden=True)
+        wiring_login.notify_login_expired(api, ns)
+        self.assertTrue(done.wait(2.0))
+        done.clear()
+        wiring_login.notify_login_expired(api, ns)
+        self.assertFalse(done.wait(0.1), "同一段失效第二次调用不得再推飞书")
+        self.assertEqual(len(posts), 1)
 
 
 TERMS_VERSION = "2026-11-30-r8"   # 条款版本（与 app.TERMS_VERSION 同值）：启动判定只比字符串

@@ -1319,5 +1319,48 @@ class LateReloginAnswerTests(unittest.TestCase):
                          "时钟读不出来按来不及处理，宁可等电脑自己登录")
 
 
+class FeishuExpiredTimingTests(_ApiCase):
+    """A2：具备自动重登条件时不抢推飞书；失败后推一次且不重复；不具备时照旧推。"""
+
+    def test_silent_capable_skips_immediate_push_then_pushes_once_on_failure(self):
+        from composition import wiring_login
+        import json as _json
+        import types as _types
+
+        self.ocr = True
+        self.creds = True
+        self._expired_check()
+        # 首次未见过 valid 也不推；先见过 valid 再失效且具备条件仍不立即推
+        self.api._login_recovery.note_conclusion("valid")
+        self.api._login_recovery.note_conclusion("expired")
+        self.api._push_login_expired.assert_not_called()
+        posts = []
+        done = threading.Event()
+        ns = _types.SimpleNamespace(
+            _feishu_webhook=lambda: "https://hook.example.test/feishu",
+            _feishu_webhook_post=_types.SimpleNamespace(
+                post_json=lambda u, b: (posts.append((u, b)), done.set())))
+        self.api._desktop_window = mock.Mock(is_away=lambda: False)
+        wiring_login.notify_login_expired(self.api, ns)
+        self.assertTrue(done.wait(2.0), "自动重登失败后应推一次飞书")
+        self.api._desktop_window.notify_if_hidden.assert_not_called()
+        card = _json.loads(posts[0][1].decode("utf-8"))
+        self.assertEqual(card["msg_type"], "interactive")
+        self.assertEqual(card["card"]["header"]["template"], "orange")
+        # 同一段失效再触发 note_conclusion("expired") 或第二次 notify 都不再重推
+        self.api._login_recovery.note_conclusion("expired")
+        self.api._push_login_expired.assert_not_called()
+        done.clear()
+        wiring_login.notify_login_expired(self.api, ns)
+        self.assertFalse(done.wait(0.1))
+        self.assertEqual(len(posts), 1)
+
+    def test_non_silent_expired_pushes_immediately_after_valid(self):
+        self.ocr = False
+        self.api._login_recovery.note_conclusion("valid")
+        self.api._login_recovery.note_conclusion("expired")
+        self.api._push_login_expired.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()

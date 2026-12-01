@@ -10,6 +10,11 @@ application / infrastructure 都不许导入 composition。每个 build_xxx(api,
 """
 
 
+import threading
+
+from application.login.login_recovery import LoginRecovery
+
+
 def build_relay_service(api, ns):
     # 手机重登中继：凭据只在进程内存，singleflight，成功才建时钟锚点
     built = ns._login_relay_service.LoginRelayService(
@@ -43,17 +48,22 @@ def build_auto_relogin(api, ns):
 
 
 def notify_login_expired(api, ns) -> None:
-    """后台时登录失效、自动登录这一轮也没成功：托盘与飞书各发一条。
-
-    窗口就在眼前时不发——界面里已经有失效提示；飞书跟着托盘那条走，没配地址
-    就不发。同一轮只发一次由调度器把关，这里不判重。
-    """
+    """登录失效、自动登录这一轮也没成功：仅后台弹托盘，飞书不论前后台统一走橙色卡片推一次。"""
     window = api._desktop_window
-    if not window.is_away():
-        return
-    window.notify_if_hidden(LOGIN_EXPIRED_TITLE, LOGIN_EXPIRED_TEXT)
+    if window.is_away():
+        window.notify_if_hidden(LOGIN_EXPIRED_TITLE, LOGIN_EXPIRED_TEXT)
     webhook = ns._feishu_webhook()
-    if webhook:
-        ns._feishu_webhook_post.post_json(webhook, {
-            "msg_type": "text",
-            "content": {"text": f"{LOGIN_EXPIRED_TITLE}：{LOGIN_EXPIRED_TEXT}"}})
+    if not webhook:
+        return
+    emit = getattr(api, "_emit", lambda *_a: None)
+    post_json = ns._feishu_webhook_post.post_json
+    recovery = getattr(api, "_login_recovery", None)
+    if recovery is not None:
+        if recovery.claim_expired_push():
+            recovery.push_expired(webhook=webhook, emit=emit, post_json=post_json)
+        return
+    if getattr(api, "_expiry_pushed", False):
+        return
+    api._expiry_pushed = True
+    LoginRecovery(coordination=None, lock=threading.Lock(),
+                  ports={"post_json": post_json}).push_expired(webhook=webhook, emit=emit)
