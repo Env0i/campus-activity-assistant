@@ -103,8 +103,8 @@ function paintDetail(spec, facts) {
     toggle.setAttribute("aria-label", open ? String(spec.collapseLabel) : String(spec.expandLabel));
   }
   rowShow(spec.missingId, facts.state === "missing" && !facts.installing);
-  rowShow(spec.importLineId, (facts.state === "missing" || facts.state === "outdated"
-    || facts.state === "broken") && facts.failed && !facts.installing);
+  rowShow(spec.importLineId, (facts.state === "broken" || facts.state === "outdated"
+    || (facts.state === "missing" && facts.failed)) && !facts.installing);
   rowShow(spec.loadingNoteId, !!facts.loading);
   (spec.locIds || []).forEach((sel, index) => {
     const visible = index === 0

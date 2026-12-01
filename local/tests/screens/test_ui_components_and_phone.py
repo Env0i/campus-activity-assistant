@@ -1743,5 +1743,58 @@ class PhoneTimelineContractTests(unittest.TestCase):
         self.assertNotIn("innerHTML", js)
 
 
+class ComponentUiFixesTests(unittest.TestCase):
+    """A5：broken/outdated 常露导入、路径缓存重取、关闭按钮 × 仅在展开且展示可关闭提示时出现。"""
+
+    def test_broken_and_outdated_show_import_line_while_missing_stays_hidden(self):
+        data = run(r"""
+__paint({ status: "missing" }, { status: "missing" });
+const miss = { phone: $("#phone-import-line").hidden, ocr: $("#ocr-import-line").hidden };
+__paint({ status: "failed" }, { status: "failed" });
+const broken = { phone: $("#phone-import-line").hidden, ocr: $("#ocr-import-line").hidden };
+__paint({ status: "outdated", available: true }, { status: "outdated", available: true });
+const outdated = { phone: $("#phone-import-line").hidden, ocr: $("#ocr-import-line").hidden };
+out.push({ miss, broken, outdated });
+""")[0]
+        self.assertEqual(data["miss"], {"phone": True, "ocr": True})
+        self.assertEqual(data["broken"], {"phone": False, "ocr": False})
+        self.assertEqual(data["outdated"], {"phone": False, "ocr": False})
+
+    def test_dismiss_button_only_visible_when_expanded_with_user_note(self):
+        data = run(r"""
+__paint({}, { status: "ready", ready: true, package_version: "1.4.1" }, { note: "验证码识别组件已导入并启用。" });
+const collapsed = { note: $("#ocr-note").textContent, xHidden: $("#btn-dismiss-ocr-note").hidden };
+setRowOpen("ocr", true);
+__paint({}, { status: "ready", ready: true, package_version: "1.4.1" }, { note: "验证码识别组件已导入并启用。" });
+const expanded = { note: $("#ocr-note").textContent, xHidden: $("#btn-dismiss-ocr-note").hidden };
+__paint({}, { status: "failed" }, { note: "验证码识别组件已导入并启用。" });
+const brokenWithNote = { note: $("#ocr-note").textContent, xHidden: $("#btn-dismiss-ocr-note").hidden };
+out.push({ collapsed, expanded, brokenWithNote });
+""")[0]
+        self.assertTrue(data["collapsed"]["xHidden"])
+        self.assertFalse(data["expanded"]["xHidden"])
+        self.assertTrue(data["brokenWithNote"]["xHidden"])
+
+    def test_location_cache_refreshes_after_component_import(self):
+        data = run_js(r"""
+let seq = 0;
+window.pywebview = { api: {
+  advanced_component_location: (k) => Promise.resolve(
+    k === "relogin_ocr" ? { ok: true, path: "P:/" + (++seq), short: ".../ocr-" + seq } : { ok: false }),
+  install_advanced_feature: () => Promise.resolve({ ok: true }),
+  phone_access_state: () => Promise.resolve({ ok: true, running: false, advanced: {
+    features: { relogin_ocr: { available: true, ready: true, status: "ready" } }, channels: {}, credential: {} } }),
+  auto_join_state: () => Promise.resolve({ ok: true, missing: [], settings: {} }),
+} };
+await ocrLoadLocation();
+const before = OcrPanel.location.short;
+PhonePanel.verified = { phone_control: "", relogin_ocr: "C:/ocr.zip" };
+await PhonePanel.installComponent("relogin_ocr");
+out.push({ before: before, after: OcrPanel.location && OcrPanel.location.short });
+""")[0]
+        self.assertEqual(data["before"], ".../ocr-1")
+        self.assertEqual(data["after"], ".../ocr-2")
+
+
 if __name__ == "__main__":
     unittest.main()

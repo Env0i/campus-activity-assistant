@@ -114,7 +114,7 @@ class AdvancedComponentService:
             info = self._status(self._feature, root=self._root) or {}
         except Exception:
             info = {}
-        available = bool(info.get("available"))
+        available = bool(info.get("available")) and not info.get("error")
         self._installed = available
         if available:
             # 磁盘上已是合格组件（含刚导入的那份）：上一次下载失败的结论作废

@@ -121,6 +121,16 @@ def _overlay_ocr_self_check_failure(package: dict, root) -> dict:
     return package
 
 
+def package_status(key: str, *, root=None) -> dict:
+    """读取组件包可用性，并把验证码识别自检失败态一并折算进去。"""
+    package = component_packages.feature_status(key, root=root)
+    if str(key) != RELOGIN_OCR:
+        return package
+    if bool(getattr(sys, "frozen", False)):
+        return _apply_ocr_self_check(package, root)
+    return _overlay_ocr_self_check_failure(package, root)
+
+
 def _apply_ocr_self_check(package: dict, root) -> dict:
     if not package.get("available"):
         return package

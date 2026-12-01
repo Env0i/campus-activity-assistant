@@ -6,6 +6,7 @@ import { OcrPanel, ocrFeature, ocrPhase } from "./state-ocr.js";
 import { componentState } from "./state-machine.js";
 import { downloadFailText } from "./state.js";
 import { retryWaitBase } from "../phone-access/state.js";
+import { rowOpen } from "./state-row.js";
 import { paintComponentRow } from "./view-row.js";
 
 
@@ -126,8 +127,12 @@ export function paintOcrDownload() {
 
   const line = $("#ocr-download-state");
   if (line) line.textContent = leadOf(phase, version);
+  const noteEl = $("#ocr-note");
+  const showDismiss = !!OcrPanel.note && rowOpen("ocr")
+    && phase !== "broken" && phase !== "outdated" && facts.probe !== "unreadable"
+    && !!noteEl && !noteEl.hidden && noteEl.textContent === String(OcrPanel.note);
   const dismissBtn = $("#btn-dismiss-ocr-note");
-  if (dismissBtn) dismissBtn.hidden = !OcrPanel.note;
+  if (dismissBtn) dismissBtn.hidden = !showDismiss;
   /* 识别行特有：装好未启用时的说明块 */
   ocrShow("#ocr-off-note", phase === "off");
 }

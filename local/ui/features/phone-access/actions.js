@@ -5,19 +5,39 @@
 
 import { PhonePanel, clearSettledRetryBase } from "./state.js";
 import { paintCountdown } from "../plan/view-led.js";
+import { ocrLoadLocation, refreshPrereqStates } from "../shell/actions-settings.js";
 
 
 
 export const phoneActionsPack = {
 
   async refresh() {
+    const prevFeatures = ((PhonePanel.state && PhonePanel.state.advanced) || {}).features || {};
     try {
       const info = await api("phone_access_state");
       if (info && info.ok) PhonePanel.state = Object.assign(PhonePanel.state, info);
     } catch (err) {
       /* 帮助弹窗打不开状态时不影响其他帮助工具。 */
     }
-    await PhonePanel.loadLocation();
+    const nextFeatures = ((PhonePanel.state && PhonePanel.state.advanced) || {}).features || {};
+    const phonePrev = prevFeatures.phone_control;
+    const phoneNext = nextFeatures.phone_control;
+    const ocrPrev = prevFeatures.relogin_ocr;
+    const ocrNext = nextFeatures.relogin_ocr;
+    const phoneChanged = !!phonePrev && !!phoneNext && (
+      phonePrev.status !== phoneNext.status || !!phonePrev.available !== !!phoneNext.available
+      || ((phonePrev.download || {}).state !== "installed" && (phoneNext.download || {}).state === "installed")
+    );
+    const ocrChanged = !!ocrPrev && !!ocrNext && (
+      ocrPrev.status !== ocrNext.status || !!ocrPrev.available !== !!ocrNext.available
+      || !!ocrPrev.ready !== !!ocrNext.ready
+      || ((ocrPrev.download || {}).state !== "installed" && (ocrNext.download || {}).state === "installed")
+    );
+    await PhonePanel.loadLocation(phoneChanged);
+    if (ocrChanged) {
+      await ocrLoadLocation(true);
+      void refreshPrereqStates();
+    }
     // 新快照到手后，已经读到结论的那一行不用再记着「重试」的起点
     clearSettledRetryBase();
     PhonePanel.paint();
@@ -104,7 +124,12 @@ export const phoneActionsPack = {
     } finally {
       PhonePanel.busy = false;
     }
-    if (result && result.ok) PhonePanel.notes.off = "手机控制已启用，选一条通道就能开启。";
+    if (result && result.ok) {
+      PhonePanel.notes.off = "手机控制已启用，选一条通道就能开启。";
+      PhonePanel.location = null;
+      await PhonePanel.loadLocation(true);
+      void refreshPrereqStates();
+    }
     else PhonePanel.notes.feature = String((result && result.text) || "没有启用，请重试。");
     await PhonePanel.refresh();
   },

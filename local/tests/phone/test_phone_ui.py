@@ -922,8 +922,8 @@ out.push($("#ocr-import-line").hidden);
         self.assertIn("主程序已升级", ocr_lead, "识别一行的那句还在下载区导语里")
         self.assertNotIn('id="btn-ocr-feature-install"', html,
                          "识别行的重新导入入口按本批删掉")
-        self.assertTrue(phone_import_hidden, "没失败不引导去手动导入")
-        self.assertTrue(ocr_import_hidden, "没失败不引导去手动导入")
+        self.assertFalse(phone_import_hidden, "需要更新时展开区始终露出手动导入入口")
+        self.assertFalse(ocr_import_hidden, "需要更新时展开区始终露出手动导入入口")
 
     def test_update_failure_reason_stays_visible_in_outdated_state(self):
         """更新失败后回到「需要更新」：原因要看得见，不能跟着「没装」块一起被收起来。"""

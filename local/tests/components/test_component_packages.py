@@ -1624,5 +1624,35 @@ class BuilderTests(unittest.TestCase):
             self.assertEqual(len(helper.call_args_list), 1)
             self.assertTrue(helper.call_args_list[0].kwargs.get("probe"))
 
+    def test_package_status_failure_blocks_installed_overwrite_and_keeps_download_error(self):
+        from application.components import advanced_component_service as svc
+        from infrastructure.components import advanced_features as af
+
+        with tempfile.TemporaryDirectory(dir=TMP_ROOT) as tmp:
+            root = Path(tmp)
+            key = af._self_check_key(root)
+            af._OCR_SELF_CHECK[key] = "failed"
+            self.addCleanup(af.clear_ocr_self_check, root=root)
+            with mock.patch.object(af.component_packages, "feature_status",
+                                   return_value={"available": True, "source": "split", "error": "", "version": "1.4.1"}):
+                st = af.package_status(af.RELOGIN_OCR, root=root)
+            self.assertFalse(st["available"])
+            self.assertEqual(st["error"], "component_failed")
+            service = svc.AdvancedComponentService(
+                feature="relogin_ocr", root=root,
+                download=lambda *a, **k: {"ok": False, "error_code": "network_error", "text": "连不上"},
+                asset_resolver=lambda *a, **k: {"ok": False, "error_code": "network_error", "text": "连不上"},
+                inspect=lambda *a, **k: {"ok": False}, install=lambda *a, **k: None,
+                version=lambda *a, **k: "", remover=lambda *a, **k: None,
+                inspect_artifact=cp.inspect_artifact, find_cached_artifact=cp.find_cached_artifact,
+                cache_artifact=cp.cache_artifact, commit_artifact_group=cp.commit_artifact_group,
+                artifacts=cp.ARTIFACTS, status=lambda *_a, **_k: st, log=lambda *_a: None)
+            service._set(active=False, state="failed", error_code="network_error", text="连不上")
+            snap = service.snapshot()
+            self.assertEqual(snap["state"], "failed")
+            self.assertEqual(snap["error_code"], "network_error")
+            self.assertEqual(snap["text"], "连不上")
+
+
 if __name__ == "__main__":
     unittest.main()

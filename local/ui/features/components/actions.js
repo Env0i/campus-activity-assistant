@@ -6,14 +6,16 @@ import { PhonePanel, phonePhase, setRetryWaitBase } from "../phone-access/state.
 import { importCheckText } from "./view.js";
 import { OcrPanel } from "./state-ocr.js";
 import { rowOpen, setRowOpen } from "./state-row.js";
+import { ocrLoadLocation, refreshPrereqStates } from "../shell/actions-settings.js";
 
 
 
 export const componentsActionsPack = {
 
-  /* PH09：位置只问一次就记住（数据目录这次运行里不会变）；没拿到就下次刷新再问 */
-  async loadLocation() {
-    if (PhonePanel.location) return;
+  /* PH09：位置首次缓存，组件安装/切换/移除后传 force=true 重新取 */
+  async loadLocation(force) {
+    if (!force && PhonePanel.location) return;
+    if (force) PhonePanel.location = null;
     try {
       const loc = await api("advanced_component_location", "phone_control");
       PhonePanel.location = (loc && loc.ok && loc.short)
@@ -111,12 +113,17 @@ export const componentsActionsPack = {
         if (key === "phone_control") {
           PhonePanel.notes.off = "手机控制组件已导入并启用，选一条通道就能开启。";
           PhonePanel.notes.missing = "";
+          PhonePanel.location = null;
         } else if (typeof OcrPanel !== "undefined") {
           OcrPanel.note = "验证码识别组件已导入并启用。";
           OcrPanel.error = "";
+          OcrPanel.location = null;
         }
         PhonePanel.closeComponents();
         await PhonePanel.refresh();
+        if (key === "phone_control") await PhonePanel.loadLocation(true);
+        else await ocrLoadLocation(true);
+        void refreshPrereqStates();
       }
     } finally {
       PhonePanel.installing[key] = false;
@@ -133,7 +140,7 @@ export const componentsActionsPack = {
     const dlg = $("#dlg-components");
     if (!dlg) return;
     if (typeof dlg.close === "function" && dlg.hasAttribute && dlg.hasAttribute("open")) dlg.close();
-    else dlg.removeAttribute("open");
+    else if (typeof dlg.removeAttribute === "function") dlg.removeAttribute("open");
   },
 
 
