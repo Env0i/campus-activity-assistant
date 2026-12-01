@@ -22,7 +22,7 @@
 | `svg/logo-tile.svg` | 带深色圆角底板，需要方形图标的地方 |
 | `svg/logo-tile-square.svg` | 满版方形：iOS 主屏、Android 自适应图标（系统自己裁圆角，票面在安全区内） |
 | `svg/logo-mono.svg` · `svg/logo-mono-white.svg` | 单色版（墨黑 / 白），勾和撕线镂空；只能用一种颜色时用 |
-| `svg/lockup.svg` · `svg/lockup-dark.svg` | 横版标志（图形加中文全称），分浅色底和深色底两版 |
+| `svg/lockup.svg` · `svg/lockup-dark.svg` | 横版标志（图形加 Admit 字标），分浅色底和深色底两版 |
 | `png/logo-{16…1024}.png` | 各尺寸透明底 PNG，≤32 来自小尺寸版，≥40 来自主标志 |
 | `png/apple-touch-icon.png` | 180 像素，手机页“添加到主屏幕” |
 | `png/tile-192.png` · `png/tile-512.png` | 网页应用清单里的普通图标 |
@@ -59,7 +59,7 @@
 
 **横版标志的文字**
 
-- SVG 里的文字用系统字体（微软雅黑 UI），换了没有这款字体的电脑会变样。
+- 字标是「Admit」（决策 022），字体先列得意黑、再回退微软雅黑 UI；占位字体变了字宽会变，正式使用仍以下面的 PNG 为准。
 - 对外发布、放进 README 或 Release 页时，用 `png/lockup*.png`。
 
 **.ico 的一个限制**

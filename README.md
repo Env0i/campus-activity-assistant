@@ -1,10 +1,10 @@
 <p align="center">
-<img src="docs/images/readme-hero.svg" width="100%" alt="校园活动预报名工具：点阵屏倒数到报名开放，计划里的三场依次报名成功">
+<img src="docs/images/readme-hero.svg" width="100%" alt="Admit：点阵屏倒数到报名开放，计划里的三场依次报名成功">
 </p>
 
 <p align="center">
-给专升本学生用的 Windows 小工具。把想报的二课活动排进报名计划，<br>
-到学校开放报名的那一秒替你提交，再帮你看清这学期的二课分还差多少。
+Admit（原名校园活动预报名工具）是给专升本学生用的 Windows 小工具，名字取自门票上的 ADMIT ONE——报上了就是拿到一张票。<br>
+把想报的二课活动排进报名计划，到学校开放报名的那一秒替你提交，再帮你看清这学期的二课分还差多少。
 </p>
 
 <p align="center">

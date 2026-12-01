@@ -133,7 +133,7 @@ def build_hero(title_png: bytes, title_w: int, title_h: int) -> str:
                "g.fok,g.ld,g.d0,g.d1,g.d2{opacity:1!important}}")
     title = "data:image/png;base64," + base64.b64encode(title_png).decode("ascii")
     ty = 50
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="校园活动预报名工具：点阵屏倒数到报名开放，计划里的三场依次报名成功">
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="Admit：点阵屏倒数到报名开放，计划里的三场依次报名成功">
 <style>{"".join(css)}</style>
 <defs><pattern id="dots" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1" fill="#ffffff" fill-opacity=".045"/></pattern></defs>
 <rect x=".5" y=".5" width="{W - 1}" height="{H - 1}" rx="22" fill="{BOARD}" stroke="{BOARD_LINE}"/>
@@ -161,10 +161,10 @@ def render_title(browser, ui_url: str) -> tuple[bytes, int, int]:
     page.set_content(f"""<!doctype html><html><head><style>
 @font-face {{ font-family: SmileySans; src: url('{ui_url}/fonts/smiley-sans.woff2') format('woff2'); }}
 html, body {{ margin: 0; background: transparent; }}
-#t {{ display: inline-block; padding: 2px; font: 54px/1.1 SmileySans; color: {ON1}; }}
-</style></head><body><span id="t">校园活动预报名工具</span></body></html>""")
-    page.evaluate("() => document.fonts.load('54px SmileySans')")
-    page.wait_for_function("() => document.fonts.check('54px SmileySans')")
+#t {{ display: inline-block; padding: 2px; font: 64px/1.1 SmileySans; color: {ON1}; }}
+</style></head><body><span id="t">Admit</span></body></html>""")
+    page.evaluate("() => document.fonts.load('64px SmileySans')")
+    page.wait_for_function("() => document.fonts.check('64px SmileySans')")
     el = page.query_selector("#t")
     box = el.bounding_box()
     png = el.screenshot(omit_background=True)

@@ -33,11 +33,11 @@ const sheets = [
     ['logo-20', 'logo-small.svg', 20, 20, 1368, 0],
     ['logo-16', 'logo-small.svg', 16, 16, 1396, 0]] },
   { id: 'c', w: 1040, h: 370, items: [
-    ['lockup', 'lockup.svg', 500, 112, 0, 0],
-    ['lockup-dark', 'lockup-dark.svg', 500, 112, 520, 0],
-    ['lockup@2x', 'lockup.svg', 1000, 224, 0, 130]] },
+    ['lockup', 'lockup.svg', 360, 112, 0, 0],
+    ['lockup-dark', 'lockup-dark.svg', 360, 112, 520, 0],
+    ['lockup@2x', 'lockup.svg', 720, 224, 0, 130]] },
   { id: 'd', w: 1040, h: 240, items: [
-    ['lockup-dark@2x', 'lockup-dark.svg', 1000, 224, 0, 0]] }
+    ['lockup-dark@2x', 'lockup-dark.svg', 720, 224, 0, 0]] }
 ];
 
 const out = {};
