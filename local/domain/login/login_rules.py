@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 
 from domain.common.time_text import parse_local_time
 from domain.worker.worker_lines import worker_message
@@ -271,16 +272,50 @@ def hours_left_from_anchor(timing: "dict | None", token: str, now: "float | None
     return max(0.0, float(lifetime_h) - used)
 
 
+_LOGIN_STATES = ("valid", "expired", "none", "unknown")
+_NETWORK_HINTS = (
+    "网络", "连接", "超时", "URLError", "HTTPError", "timed out", "Timeout",
+    "SSLError", "ConnectionResetError", "RemoteDisconnected", "ConnectionError",
+    "ConnectionAbortedError", "IncompleteRead", "OSError", "gaierror",
+    "BrokenPipeError", "EOFError",
+)
+_GUIDANCE_SNIPPETS = (
+    "请运行：python grab.py login",
+    "（或双击 1-登录.bat）",
+    "双击 1-登录.bat",
+)
+
+
+def parse_login_state_line(out: str) -> str:
+    """从 worker 输出提取结构化 [login] 四态结论；未输出或非法返回空串。"""
+    marker = "[login] "
+    found = ""
+    for line in str(out or "").splitlines():
+        idx = line.find(marker)
+        if idx < 0:
+            continue
+        try:
+            data = json.loads(line[idx + len(marker):].strip())
+        except Exception:
+            continue
+        if isinstance(data, dict):
+            state = str(data.get("state") or "").strip()
+            if state in _LOGIN_STATES:
+                found = state
+    return found
+
+
 def check_reason_line(out: str) -> tuple[str, str]:
     """从 check 的完整输出提取 (来源行, 末行)。
 
     归因只信第一条 [X] 来源行——失败输出的末尾固定是「请重新登录」指引，
     拿末行分类会把网络错误误判成登录失效；末行仍返回给界面做时钟偏差展示。
-    结构化 [clock]/[checkpoint] 行不是人话，既不当来源也不当末行。
+    结构化 [clock]/[checkpoint]/[login] 行不是人话，既不当来源也不当末行。
     空输出返回 ("", "")，调用方按「认不出的失败」落 unknown。
     """
     lines = [ln.strip() for ln in str(out or "").strip().splitlines() if ln.strip()]
-    lines = [ln for ln in lines if "[clock] " not in ln and "[checkpoint] " not in ln]
+    lines = [ln for ln in lines
+             if "[clock] " not in ln and "[checkpoint] " not in ln and "[login] " not in ln]
     # [X] 行可能是 grab.log() 写的，行首带时间戳：识别前先去前缀，返回去前缀后的原因行
     reason = next((m for m in map(worker_message, lines) if m.startswith("[X] ")), "")
     return reason, (lines[-1] if lines else "")
@@ -292,15 +327,18 @@ def check_hint(text: str, code: int) -> str:
     成功输出本来就常含「登录」字样（如「登录态还有 17 小时」），
     必须先按退出码认成功。归因顺序网络词优先：身份验证服务的超时、
     连接失败是网络问题而不是登录失效（「身份验证服务超时」不得误归
-    login）；网络词都不命中时，4001/「登录」/「身份验证失败」才算登录类；
-    其余含糊文本落 error（上游统一归 unknown，宁可暂不确认也不误导重登）。
+    login）；引导命令行里的「登录」不当失效证据；网络词都不命中时，
+    4001/「登录」/「身份验证失败」才算登录类；其余含糊文本落 error。
     """
     raw = str(text or "")
     if code == 0:
         return ""
-    if any(word in raw for word in ("网络", "连接", "超时", "URLError", "HTTPError", "timed out", "Timeout")):
+    if any(word in raw for word in _NETWORK_HINTS):
         return "network"
-    if "4001" in raw or "登录" in raw or "身份验证失败" in raw:
+    cleaned = raw
+    for snippet in _GUIDANCE_SNIPPETS:
+        cleaned = cleaned.replace(snippet, "")
+    if "4001" in cleaned or "登录" in cleaned or "身份验证失败" in cleaned:
         return "login"
     return "error"
 

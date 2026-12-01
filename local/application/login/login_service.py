@@ -8,7 +8,9 @@
 """
 from __future__ import annotations
 
-from domain.login.login_rules import check_hint, check_reason_line, check_result
+from domain.login.login_rules import (
+    check_hint, check_reason_line, check_result, parse_login_state_line,
+)
 from domain.worker.worker_lines import parse_clock_line, worker_message
 
 # 本轮没有校时样本时的显式 unknown 粗测（界面逐轮替换，不保留上一轮告警）
@@ -26,7 +28,8 @@ def build_check_event(state: dict, code: int, out: str, err_code: str = ""):
     组件错误（err_code）一律压成 unknown 且附加 runtime_error 字段。
     """
     reason, text = check_reason_line(out)
-    result = check_result(state, code, reason or text)
+    structured = parse_login_state_line(out)
+    result = structured if structured else check_result(state, code, reason or text)
     if err_code:
         result = "unknown"
     clock = parse_clock_line(out) or dict(_CLOCK_UNKNOWN)

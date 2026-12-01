@@ -4541,5 +4541,41 @@ class ScoreWorkerContractTests(unittest.TestCase):
         self.assertIn("OSError", " ".join(logs), "异常只留类型名")
 
 
+class CheckFourStateOutputTests(unittest.TestCase):
+    """A1：run_check 输出结构化四态结论；unknown 不得打印重登引导。"""
+
+    def _run_check(self, *, probe=None, check=None):
+        from application.worker import worker_auth
+
+        buf = io.StringIO()
+        logs = []
+        with contextlib.redirect_stdout(buf):
+            code = worker_auth.run_check(
+                SimpleNamespace(), check_token_fn=check, probe_token_fn=probe,
+                clock_sample_fn=lambda: {"state": "ok"}, log_fn=logs.append)
+        return code, buf.getvalue(), logs
+
+    def test_four_states_emit_structured_login_line_and_safe_unknown(self):
+        code, out, _logs = self._run_check(probe=lambda: ("valid", "ok"))
+        self.assertEqual(code, 0)
+        self.assertIn('[login] {"state":"valid"}', out)
+        code, out, _ = self._run_check(probe=lambda: ("unknown", "接口异常：SSLError"))
+        self.assertEqual(code, 2)
+        self.assertIn('[login] {"state":"unknown"}', out)
+        self.assertNotIn("1-登录.bat", out)
+        self.assertNotIn("登录", out.replace('[login] {"state":"unknown"}', ""))
+        for state, detail in (("expired", "登录态已过期（4001）"), ("none", "本机还没有登录过")):
+            code, out, _ = self._run_check(probe=lambda s=state, d=detail: (s, d))
+            self.assertEqual(code, 2)
+            self.assertIn('[login] {"state":"%s"}' % state, out)
+            self.assertIn("1-登录.bat", out)
+
+    def test_legacy_check_token_fallback_remains_compatible(self):
+        code, out, _ = self._run_check(check=lambda: (False, "接口异常：RemoteDisconnected"))
+        self.assertEqual(code, 2)
+        self.assertIn('[login] {"state":"unknown"}', out)
+        self.assertNotIn("1-登录.bat", out)
+
+
 if __name__ == "__main__":
     unittest.main()

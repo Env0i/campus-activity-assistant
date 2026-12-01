@@ -70,10 +70,35 @@ def check_token(budget=None, *, probe_token_fn):
     return state == "valid", detail
 
 
-def run_check(args, *, check_token_fn, clock_sample_fn, log_fn):
-    """check 子命令：校验登录态并输出结构化粗校时结论。"""
+_CHECK_STATES = ("valid", "expired", "none", "unknown")
+
+
+def _check_outcome(check_token_fn, probe_token_fn):
+    """获取 check 四态与说明：优先用四态探针，缺省时兼容旧二元 check_token_fn。"""
+    if probe_token_fn is not None:
+        state, msg = probe_token_fn()
+        norm = str(state or "").strip()
+        return (norm if norm in _CHECK_STATES else "unknown"), str(msg or "")
     ok, msg = check_token_fn()
+    text = str(msg or "")
     if ok:
+        return "valid", text
+    if "没有登录过" in text or "session.json" in text:
+        return "none", text
+    if "过期" in text or "4001" in text or "身份验证失败" in text:
+        return "expired", text
+    return "unknown", text
+
+
+def _emit_login_line(state: str) -> None:
+    """输出结构化四态结论供界面进程优先解析。"""
+    print("[login] " + json.dumps({"state": state}, ensure_ascii=False, separators=(",", ":")))
+
+
+def run_check(args, *, check_token_fn=None, probe_token_fn=None, clock_sample_fn, log_fn):
+    """check 子命令：校验登录态并输出结构化粗校时结论与登录四态结论。"""
+    state, msg = _check_outcome(check_token_fn, probe_token_fn)
+    if state == "valid":
         print("[OK] 登录态有效。")
         # 每轮都给结构化粗校时结论：正常/未知也要有，界面才能替换旧告警
         sample = clock_sample_fn()
@@ -82,7 +107,15 @@ def run_check(args, *, check_token_fn, clock_sample_fn, log_fn):
             print("[!] 学校 HTTP Date 与本机时间有偏差（粗测含网络误差约 ±%.1f 秒）。"
                   "该粗测只作诊断，报名调度按工具自己的北京时间执行。" %
                   (sample.get("uncertainty_s") or 1.0))
+        _emit_login_line("valid")
         return 0
+    if state == "unknown":
+        # 接口或网络异常不带「登录」引导字样，免得老解析路径误归为登录失效
+        summary = msg.replace("接口异常：", "").replace("登录", "").strip()
+        print("[X] 学校接口异常：%s" % (summary or "请稍后重试"))
+        _emit_login_line("unknown")
+        return 2
     print("[X] %s" % msg)
     print("    请运行：python grab.py login   （或双击 1-登录.bat）")
+    _emit_login_line(state)
     return 2

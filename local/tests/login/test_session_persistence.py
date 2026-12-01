@@ -468,6 +468,28 @@ class CheckGateContractTests(unittest.TestCase):
         # 4001 与网络词互不覆盖：明确失效仍是 expired
         self.assertEqual(app._check_result(state, 2, "[X] 登录态已过期（code:4001）"), "expired")
 
+    def test_structured_login_line_beats_text_and_filters_from_reason(self):
+        """A1：结构化 [login] 行优先于文本归因，并被 check_reason_line 过滤，老输出兼容。"""
+        from application.login.login_service import build_check_event
+        from domain.login.login_rules import parse_login_state_line
+
+        app = self._app()
+        state = {"session_present": True, "session_expired": False, "hours_left": 5.0}
+        out = '[X] 学校接口异常：系统维护（含登录文案）\n[login] {"state":"unknown"}'
+        self.assertEqual(parse_login_state_line(out), "unknown")
+        reason, last = app._check_reason_line(out)
+        self.assertNotIn("[login]", reason + last)
+        result, _clk, payload = build_check_event(state, 2, out)
+        self.assertEqual(result, "unknown", "结构化 [login] 结论必须优先于文本中的「登录」字样")
+        self.assertEqual(payload["result"], "unknown")
+        # 老版本没有 [login] 行：SSL/断连异常与引导命令行不再误判成 expired
+        for err in ("SSLError", "ConnectionResetError", "RemoteDisconnected", "OSError"):
+            legacy = "[X] 学校接口异常：%s" % err
+            self.assertEqual(app._check_hint(legacy, 2), "network", err)
+            self.assertEqual(app._check_result(state, 2, legacy), "unknown", err)
+        guidance_only = "    请运行：python grab.py login   （或双击 1-登录.bat）"
+        self.assertEqual(app._check_result(state, 2, guidance_only), "unknown")
+
     def test_start_plan_requires_valid_login_unless_demo(self):
         """后端最终防线：checking/unknown/none/expired 拒绝并给下一步；demo 放行登录门禁。
 

@@ -418,8 +418,8 @@ def cmd_login(args):
 
 def cmd_check(args):
     """登录态检查子命令转发；编排在 worker_auth。"""
-    return worker_auth.run_check(
-        args, check_token_fn=check_token, clock_sample_fn=clock_sample, log_fn=log)
+    return worker_auth.run_check(args, check_token_fn=check_token, probe_token_fn=probe_token,
+                                clock_sample_fn=clock_sample, log_fn=log)
 
 
 def cmd_list(args):
