@@ -8,7 +8,7 @@
 
 | 编号 | 决策 | 状态 |
 |---|---|---|
-| [001](001-product-naming.md) | 产品命名：校园活动预报名工具 | implemented |
+| [001](001-product-naming.md) | 产品命名：校园活动预报名工具 | 被决策 022 取代 |
 | [002](002-signup-modes.md) | 双报名模式与已截止（预报名 / 立即报名·抢名额 / 已截止） | implemented |
 | [003](003-retry-policy.md) | 可配置重试策略与报名截止硬上限 | implemented |
 | [004](004-multi-activity-and-conflict.md) | 多活动计划与举办时段冲突检查 | implemented |
@@ -29,6 +29,7 @@
 | [019](019-auto-join-rules.md) | 按规则自动加入报名计划（选中后开放前 10 分钟进计划；改硬边界、条款升 r7） | confirmed（已实现，待用户真窗口验收；r7 措辞已定稿） |
 | [020](020-second-classroom-score.md) | 我的二课：成绩单与活动得分（只读、只在电脑上、不落盘；条款并进 r7） | confirmed（已实现，待用户真窗口验收） |
 | [021](021-autostart-background.md) | 登录 Windows 后自动在后台启动（默认关；没跑完的手动计划只提醒；条款升 r8） | confirmed（已实现，待用户真窗口验收） |
+| [022](022-name-and-windows-identity.md) | 改名 Admit：窗口与顶栏写 Admit，系统列表写 Admit 二课；发布者 Env0i、应用标识 Env0i.Admit；内部标识不动 | confirmed（已实现，待用户真窗口验收） |
 
 > 008/010 机制已有隔离运行证据；有效登录真机验收和正式发行仍各自待确认。
 > 不应把用户验收未完成混写成代码尚未实现，规则确认与实现验收分列，

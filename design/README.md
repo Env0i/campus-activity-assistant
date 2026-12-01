@@ -1,8 +1,8 @@
-# 设计知识库 · 校园活动预报名工具
+# 设计知识库 · Admit
 
 > 状态：**导航入口**（2026-10-24 重建）。本页只做索引和边界说明，不再承载一份完整且容易过时的业务契约。
 > 「准点」是 2026-10-22 视觉原型的历史称呼，只出现在历史说明与设计资料里，不是产品名（见
-> [决策 001 · 产品命名](decisions/001-product-naming.md)）。
+> [决策 022 · 改名 Admit](decisions/022-name-and-windows-identity.md)）。
 
 ## 目录导航
 
@@ -42,7 +42,7 @@
 
 | 功能 | 状态 | 决策记录 |
 |---|---|---|
-| 产品命名（校园活动预报名工具） | implemented | [001](decisions/001-product-naming.md) |
+| 产品命名（Admit，系统列表写 Admit 二课） | implemented | [022](decisions/022-name-and-windows-identity.md) |
 | 双报名模式与已截止（预报名 / 立即报名·抢名额 / 已截止） | implemented | [002](decisions/002-signup-modes.md) |
 | 可配置重试策略与报名截止硬上限 | implemented | [003](decisions/003-retry-policy.md) |
 | 多活动计划与举办时段冲突检查 | implemented | [004](decisions/004-multi-activity-and-conflict.md) |
