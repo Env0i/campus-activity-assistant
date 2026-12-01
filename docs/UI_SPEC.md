@@ -224,6 +224,11 @@
 | `get_update_status()` | — | `{state, version, checked_at}` | 直接返回（读后端内存快照，不触发新检查） |
 | `get_terms_status()` | — | `{version, accepted_version, accepted_at, withdrawn_at}` | 直接返回（只读查询，不进学校 API） |
 | `window_visibility()` | — | `{hidden: bool}` | 直接返回（只读：窗口是否藏在托盘里，界面自动刷新活动列表前问一次；不带别的字段、不进学校 API） |
+| `autostart_state()` | — | `{enabled, status, mode, feishu}`：`status` ∈ `off` / `ok` / `rewrite`（启动项指错，后台启动会自己改回）/ `moved`（独立版被挪走）/ `unsupported`（源码运行）；`mode` ∈ `installed` / `standalone` / `source`；`feishu` 是有没有配飞书提醒 | 直接返回（读偏好与启动项，不进学校 API） |
+| `set_autostart(on, confirmed)` | `on` = bool；`confirmed` = bool（用户已在确认框里点过「打开自动启动」） | `{need_confirm: true}`（第一次打开且未确认）或 `{ok:true, state:{...}}`（同 `autostart_state`）；不支持时 `{ok:false, text}` | 直接返回，写 `ui.json` 的 `autostart`；源码运行固定拒绝，文案「源码运行时不支持」 |
+| `fix_autostart_entry()` | — | `{ok:true, state:{...}}` 或 `{ok:false, text}` | 直接返回（`status` 为 `moved` 时才由界面给入口；源码运行同样拒绝） |
+| `unfinished_plan_notice()` | — | `{rows:[{id, name, sign_start, open_text}], count, text}` | 直接返回（读数据目录的 `plan_unfinished.json`；没有记录时 `rows:[]`、`count:0`） |
+| `dismiss_unfinished_plan()` | — | `{cleared: true}` | 直接返回（清掉记录，横幅不再出现） |
 
 > `bootstrap()`/`help()`/`get_*()` 系列是唯一可以同步返回的；其余异步。
 > `relogin_begin` 仅在 `login.result ∈ {valid, expired}` 时可用（有真实会话才自动登录）；`source="auto"` 由后端自动发起（等开放前 100 秒内或开放时），前端只显示胶囊"自动登录中"，不弹浏览器。
@@ -323,6 +328,7 @@
 | `tour_completed_at` / `tour_skipped_at` | 引导完成/跳过时刻（ISO 文本，立即落盘） |
 | `last_started_at` / `last_heartbeat_at` / `last_closed_at` | 应用生命周期元数据（§5.11）；与界面偏好共用同一把持久化锁做原子读-合并-写 |
 | `score_goals` | 「我的二课」按学期记的学校要求与我的目标：`{by_term: {"<学年> <学期>": {school: {total: 数字或 null, categories: {八类 key: 数字或 null}}, target: 数字或 null}}}`；键是学期下拉里的文字（如 `2026-2027 第一学期`），数值 0–200、最多一位小数，留空即不设；只用来算「还差几分」与画刻度，不参与任何学校判断（§6） |
+| `autostart` | 登录后自动启动：`{enabled: bool, confirmed_at: "YYYY-MM-DD HH:MM:SS"}`（§5.26）；开关状态与启动项由后端核对，界面不自己记 |
 
 ### 5.6 签到/签退筛选与未知值边界（验收条款）
 
@@ -1014,6 +1020,17 @@
 2. **顶栏状态过渡**：北京时间、登录、手机、刷新四个顶栏元素状态切换采用 `180ms` 淡入/颜色过渡（照 `TopTransitions`），成功打勾反馈约 `1.5s` 后自动褪回平静态。
 3. **顶部横幅收起闭环**：横幅优先级照决策 014 第 12 条（同 §4）不变；一次性通知固定单钮「知道了」；可收起持续状态固定「主修复动作 + 收起」；条款未同意与运行环境出错（组件缺失/`runtime_error`）为硬门禁，不给「收起」。收起状态仅记在本次运行内存中，对应顶栏胶囊/按钮保留明显状态提示点（北京时间收起后胶囊文字写「北京时间待校准」），点提示入口可重新展开横幅；问题消除或切换为其他横幅原因时重置收起状态。
 4. **设置内联提示关闭与全工具文案**：设置抽屉各子项的行内提示（说明、错误红条、成功提示）右侧提供 `×` 关闭按钮，仅收起该条并在下次结果变化时重新出现。全工具（`local/ui/` 与 `local/ui/m/`）用户可见短句照 [决策 017](../design/decisions/017-workbench-refresh.md) 与 [copywriting.md](../design/specs/copywriting.md) 落库（2026-11-24 起补充 §6；现行文案以代码为准，对照表见 git 历史）。
+
+### 5.26 登录后自动启动与没跑完的计划提示（2026-11-30，决策 021）
+
+照原型 `design/prototype/workbench-2026-11/Autostart.dc.html`，逐字见 [copywriting.md](../design/specs/copywriting.md) §11。
+
+1. **设置抽屉「程序」组新增一行**（排在「关闭窗口时」之后）：「登录 Windows 后自动在后台启动」+ 开关 + 状态句 + 两句说明。状态句四态：关闭态「未开启」、正常「已开启 · 下次登录时在后台启动」、`rewrite`「已开启 · 启动项指错了，下次启动会自己改回来」、`moved`「启动项指向的程序不在了」。`unsupported` 时开关禁用、状态句写「源码运行时不支持」。
+2. **第一次打开要确认**：点开关只弹 `#dlg-autostart` 确认框（标题「登录 Windows 后自动启动？」、三条要点、「先不打开」/「打开自动启动」），点「打开自动启动」才调 `set_autostart(true, true)`；回 `need_confirm` 时保持开关不动。
+3. **`moved` 时的黄色提示条**：正文「下次登录不会自动启动」+ 按钮「改成现在这个」（调 `fix_autostart_entry`）。
+4. **没配飞书时的蓝色提示条**：「工具在后台时你不一定看得到电脑通知，建议配好飞书提醒」+「去配置」（打开设置抽屉的飞书行）。
+5. **顶部横幅（次级，排在条款、迁移、更新、组件之后）**：标题「上次的报名计划没跑完。」、正文「重启前这 N 场还没开放，没有替你接着报。」、逐行「<名称> · MM-DD HH:MM 开放」（最多 5 行，多出写「等 N 场」）、按钮「知道了」（`dismiss_unfinished_plan`）与「重新勾上这 N 场」（只把还在列表里、可报且不冲突的场次勾上，**不自动开始计划**）。
+6. **隐藏时暂停走字**：窗口藏在托盘（`window_visibility` 的 `hidden`，或 `set_close_action` 返回隐藏）期间，`controllers/tick.js` 的每秒走字与点阵不再重绘，睡眠记账跳过这一段时间，不留一截「睡眠」误伤场次；窗口重新可见或获得焦点时补一拍恢复。
 
 ## 6. 文案要求
 

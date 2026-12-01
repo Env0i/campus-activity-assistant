@@ -419,3 +419,12 @@ controller/view DOM 分离不在本轮范围。
 - **结果不落盘**：规范化在 `local/domain/score/score_rules.py`，成绩、明细与活动得分只留在界面进程内存和这一屏上，不写文件、不进手机快照、不进飞书。
 - **同步桥接**：`app.Api.second_classroom(term="")` 经 `ScoreService` 起一次性 worker 并阻塞到结果返回（与 `cancel_signup` 同类）；界面打开抽屉即查询，登录失效、连不上学校、学期列表为空分别给人话，分数不回显到运行记录。
 - **学校要求与我的目标**：学校及格线、八类最低分和我的目标都由用户按学期自己填，存 `ui.json` 的 `score_goals`（`by_term` 按学期键分开；当前学期没填过学校要求时带入最近一个填过的学期，只用于显示与计算，保存只写当前学期）；只在界面里算「还差几分」与画刻度，不参与任何学校判断。
+
+### 登录后自动启动与后台启动（决策 021，2026-11-30）
+
+- **启动项**：`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 下的值 `CampusActivityWatch`，内容固定是「带引号的完整程序路径 + 空格 + `--background`」。开关默认关，打开时写、关掉时删；`local/build/build_installer.py` 的 `usPostUninstall` 只删这一个值，静默卸载同样删（不动整个 Run 键）。
+- **三种形态**：源码态（非冻结）开关禁用，状态 `unsupported`；冻结且程序在 `versions/<版本>/` 里跑是安装版，启动项指向 `current.json` 里的当前版本，指错就静默改成当前这份（`rewrite`）、指向的版本已经不是当前那份就显示「启动项指向的程序不在了」（`moved`）并给「改成现在这个」；冻结但不在版本目录里是独立 EXE，启动项指向它自己，被挪走后只提示、不自动改写。判定在 `local/domain/desktop/autostart_rules.py`，注册表读写在 `local/infrastructure/desktop/autostart_entry.py`（winreg 只在 Windows 上延迟导入）。
+- **启动顺序**（`local/composition/startup_background.py`）：`main()` 建完窗口、挂好第二次启动监听后调 `bootstrap`。它是后台启动且条款已同意时先藏窗（`window.hide()` 同时把桌面窗口状态置隐藏）；安装版发现启动项指向的不是当前版本，就用分离进程转交 `versions/<当前版本>/<程序名> --background` 后自己退出；然后核对并修正启动项；最后记一条「本次启动要清掉的记录」并在 `atexit` 里清掉没跑完的计划记录。第二份实例若带 `--background`，在 `main()` 的单实例分支里安静退出，不再唤回第一份（`second_instance`）。
+- **`--background` 与 `--demo` 同时给以演示为准**（演示模式不藏窗、不做学校动作）；条款没同意时不藏窗、也一律显示窗口。
+- **没跑完的计划记录**：计划运行中每次 `plan` 事件把「还没到开放时间、也不是终态」的场次（`id`、名称、开放时刻，最多 20 场）原子写进数据目录的 `plan_unfinished.json`；计划结束（`plan_done`）或工具正常退出时清掉。进程崩溃或断电时文件留着，下次后台启动在窗口藏起来之后再提醒：托盘通知一条，配了飞书再发一条（同一轮只提醒一次，`notified` 记在文件里）。记录里的场次到点后不再提醒，正常关闭（`close_quality` 为 `clean`）不提醒。编排在 `local/application/desktop/autostart_service.py`，规则在 `local/domain/plan/unfinished_plan.py`。
+- **客户端桥接**：`autostart_state`、`set_autostart`、`fix_autostart_entry`、`unfinished_plan_notice`、`dismiss_unfinished_plan` 都经 `AutostartFields` mixin 薄转发到 `AutostartService`（见 UI_SPEC §5.1、§5.26）；偏好键 `autostart` 存 `ui.json`（`{enabled, confirmed_at}`）。

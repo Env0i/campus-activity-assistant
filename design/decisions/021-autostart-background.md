@@ -1,6 +1,6 @@
 # 021 · 登录 Windows 后自动在后台启动
 
-- **状态**：confirmed（待实现；条款升 r8，措辞以实现计划为准）
+- **状态**：已实现（待用户真窗口验收；条款已升 r8）
 - **日期**：2026-11-30
 - **上游**：[决策 012](012-independent-beijing-clock.md)（业务时间）、[决策 013](013-distribution-and-privacy.md)（条款同意）、[决策 014](014-workbench-ui.md)（关闭窗口与托盘）、[决策 019](019-auto-join-rules.md)（按规则自动加入）
 - **原型**：`design/prototype/workbench-2026-11/Autostart.dc.html`

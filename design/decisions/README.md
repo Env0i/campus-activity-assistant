@@ -28,7 +28,7 @@
 | [018](018-owner-chat-self-service.md) | 私聊自助：我的报名、预报名查冲突、私聊取消、开始与签退提醒、变动通知 | implemented（A–F 项已上线并真机验收正常；直发见[决策 015](015-signup-path-and-replies.md)） |
 | [019](019-auto-join-rules.md) | 按规则自动加入报名计划（选中后开放前 10 分钟进计划；改硬边界、条款升 r7） | confirmed（已实现，待用户真窗口验收；r7 措辞已定稿） |
 | [020](020-second-classroom-score.md) | 我的二课：成绩单与活动得分（只读、只在电脑上、不落盘；条款并进 r7） | confirmed（已实现，待用户真窗口验收） |
-| [021](021-autostart-background.md) | 登录 Windows 后自动在后台启动（默认关；没跑完的手动计划只提醒；条款升 r8） | confirmed（待实现） |
+| [021](021-autostart-background.md) | 登录 Windows 后自动在后台启动（默认关；没跑完的手动计划只提醒；条款升 r8） | confirmed（已实现，待用户真窗口验收） |
 
 > 008/010 机制已有隔离运行证据；有效登录真机验收和正式发行仍各自待确认。
 > 不应把用户验收未完成混写成代码尚未实现，规则确认与实现验收分列，
