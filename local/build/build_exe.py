@@ -64,8 +64,38 @@ _FORBIDDEN_ONEDIR_DIRS = ("cv2", "onnxruntime", "numpy", "numpy.libs", "ddddocr"
 #   可用相对路径 = 259 − (62 + 用户名长度) − 32 − 1，用户名 20 字符时为 144。
 MAX_VERSION_DIR_RELATIVE_PATH = 100
 # 改启动器打包参数时加一
-LAUNCHER_BUILD_REVISION = 1
+LAUNCHER_BUILD_REVISION = 2
 LAUNCHER_FINGERPRINT_FILE = "update-launcher.fingerprint"
+# 三个 EXE 在文件属性与「应用和功能」里的名字（决策 022）。这几个值必须与
+# local/infrastructure/desktop/app_identity.py 同源：显示名在程序里走那个模块，
+# 打包时只能写字面量——构建脚本不 import 运行时代码。
+PRODUCT_NAME = "Admit 二课"
+PUBLISHER = "Env0i"
+VERSION_INFO_DESCRIPTIONS = {
+    "campus-activity-watch": "Admit 二课",
+    "grab-worker": "Admit 二课 后台进程",
+    "update-launcher": "Admit 二课 启动器",
+}
+# 启动器自己的版本号与主版本脱钩：它只在打包方式变了时才变。
+LAUNCHER_VERSION = "1.0.0"
+# PyInstaller --version-file 的格式就是一段可 eval 的 Python 表达式。
+_VERSION_INFO_TEMPLATE = """\
+# 由 local/build/build_exe.py 生成，不要手改。
+VSVersionInfo(
+  ffi=FixedFileInfo(
+    filevers=%(quad)s, prodvers=%(quad)s,
+    mask=0x3f, flags=0x0, OS=0x40004, fileType=0x1, subtype=0x0, date=(0, 0)
+  ),
+  kids=[
+    StringFileInfo([
+      StringTable('040904B0', [
+%(strings)s
+      ])
+    ]),
+    VarFileInfo([VarStruct('Translation', [1033, 1200])])
+  ]
+)
+"""
 # 只删报名链路用不到的调试资源：驱动核心（lib/coreBundle.js）只在录制器（recorder，
 # 录制生成代码与 page.pause）、调试回放查看器（traceViewer）、调试面板（dashboard）
 # 三处读取 lib/vite，htmlReport 在核心代码里没有引用；local/ 下的 Python 代码不调
@@ -97,6 +127,52 @@ def fail_if_missing() -> None:
         )
 
 
+def _version_quad(text: str) -> "tuple[int, int, int, int]":
+    """把 1.2.3 补成 Windows 版本资源的四段元组（第四段缺省为 0）。"""
+    parts = [int(part) for part in text.split(".")]
+    parts += [0] * (4 - len(parts))
+    return (parts[0], parts[1], parts[2], parts[3])
+
+
+def version_info_path(name: str) -> Path:
+    """版本信息文件按 EXE 名落一份：run_pyinstaller 写它，启动器指纹也读它。"""
+    return WORK / "version-info" / (name + ".txt")
+
+
+def write_version_info(name: str) -> Path:
+    """按 PyInstaller 的 --version-file 格式写一份版本资源，返回路径。
+
+    不写的话「应用和功能」与文件属性里只有 EXE 文件名、发布者为空。主程序与
+    worker 的版本跟 VERSION 走；启动器只认 LAUNCHER_VERSION + 打包修订号，
+    带上主版本号的话每次发版它的内容都变，指纹随之改变，已发布的启动器就永远
+    复用不上（决策 022）。
+    """
+    description = VERSION_INFO_DESCRIPTIONS[name]
+    if name == "update-launcher":
+        version = "%s.%d" % (LAUNCHER_VERSION, LAUNCHER_BUILD_REVISION)
+    else:
+        version = read_version()
+    quad = _version_quad(version)
+    fields = (
+        ("CompanyName", PUBLISHER),
+        ("FileDescription", description),
+        ("FileVersion", version),
+        ("InternalName", name),
+        ("LegalCopyright", "Copyright (c) %s" % PUBLISHER),
+        ("OriginalFilename", name + ".exe"),
+        ("ProductName", PRODUCT_NAME),
+        ("ProductVersion", version),
+    )
+    text = _VERSION_INFO_TEMPLATE % {
+        "quad": quad,
+        "strings": "\n".join("        StringStruct(%r, %r)," % pair for pair in fields),
+    }
+    path = version_info_path(name)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
 def run_pyinstaller(name: str, source: Path, mode: str, add_ui: bool,
                     extra_data: "list[tuple[Path, str]] | None" = None) -> Path:
     stage = WORK / name
@@ -119,6 +195,7 @@ def run_pyinstaller(name: str, source: Path, mode: str, add_ui: bool,
         "--workpath", str(stage / "build"), "--specpath", str(stage),
         "--onefile" if mode == "onefile" else "--onedir",
         "--console" if name == "grab-worker" else "--windowed",
+        "--version-file", str(write_version_info(name)),
     ]
     if name != "grab-worker":
         args += ["--icon", str(icon_path)]
@@ -219,15 +296,17 @@ def _compute_launcher_fingerprint(
     py_version: "str | None" = None,
     pyinstaller_version: "str | None" = None,
     revision: "int | None" = None,
+    version_info: "Path | None" = None,
 ) -> str:
-    """按固定顺序拼接启动器源码、图标、Python 与 PyInstaller 版本及修订号算 SHA-256。"""
+    """按固定顺序拼接启动器源码、图标、版本信息、Python 与 PyInstaller 版本及修订号算 SHA-256。"""
     src_bytes = Path(launcher_src or (LOCAL / "update_launcher.py")).read_bytes()
     ico_bytes = Path(icon_path or (LOCAL / "ui" / "brand" / "app.ico")).read_bytes()
     py_ver = sys.version if py_version is None else py_version
     pi_ver = _pyinstaller_version() if pyinstaller_version is None else pyinstaller_version
     rev = LAUNCHER_BUILD_REVISION if revision is None else revision
+    info_bytes = b"" if version_info is None else Path(version_info).read_bytes()
     digest = hashlib.sha256()
-    for part in (src_bytes, ico_bytes, py_ver.encode("utf-8"),
+    for part in (src_bytes, ico_bytes, info_bytes, py_ver.encode("utf-8"),
                  pi_ver.encode("utf-8"), str(rev).encode("utf-8")):
         digest.update(part)
         digest.update(b"\x00")
@@ -235,8 +314,11 @@ def _compute_launcher_fingerprint(
 
 
 def _write_launcher_fingerprint(out: Path) -> Path:
+    # 版本信息文件一起进指纹：改名或换修订号都说明启动器换了，漏掉它会让旧指纹
+    # 命中、新启动器被静默跳过。
+    version_info = write_version_info("update-launcher")
     path = out / LAUNCHER_FINGERPRINT_FILE
-    path.write_text(_compute_launcher_fingerprint() + "\n", encoding="utf-8")
+    path.write_text(_compute_launcher_fingerprint(version_info=version_info) + "\n", encoding="utf-8")
     return path
 
 
@@ -292,7 +374,7 @@ def assemble(mode: str) -> Path:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="构建校园活动预报名工具 EXE")
+    parser = argparse.ArgumentParser(description="构建 Admit 二课 EXE")
     parser.add_argument("--mode", choices=("onedir", "onefile"), default="onedir",
                         help="默认 onedir；onefile 仅在需要单文件入口时使用")
     args = parser.parse_args()

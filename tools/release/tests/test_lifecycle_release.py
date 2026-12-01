@@ -171,7 +171,7 @@ class AssetNamingTests(unittest.TestCase):
 
     def test_release_label_keeps_chinese_product_name(self):
         """中文产品名仍用于 Release 标题/说明，不能因为改文件名就丢掉品牌。"""
-        self.assertEqual(self.rel.PRODUCT_NAME, "校园活动预报名工具")
+        self.assertEqual(self.rel.PRODUCT_NAME, "Admit 二课")
         notes = self.rel.release_notes("v1.2.3")
         self.assertIn("campus-activity-watch-installer-v1.2.3-win-x64.exe", notes,
                       "说明里的下载名必须与资产名同源（安装器是推荐形态）")
@@ -522,7 +522,7 @@ class InstallerSourceIntegrationTests(unittest.TestCase):
 
     class _FakeBuilder:
         """替身 build_installer：记录被喂的 EXE，吐出约定命名的假安装包。"""
-        PRODUCT_NAME = "校园活动预报名工具"
+        PRODUCT_NAME = "Admit 二课"
 
         def __init__(self):
             self.calls = []

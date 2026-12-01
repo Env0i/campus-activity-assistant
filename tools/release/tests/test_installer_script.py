@@ -230,9 +230,11 @@ class RenderTest(unittest.TestCase):
 class ProductNameTest(unittest.TestCase):
     """产品名全仓唯一：窗口、向导、卸载项、安装包文件名不许出现第二种叫法。"""
 
-    def test_product_name_matches_window_title(self):
-        """与 GUI 窗口标题同口径（local/README.md 写明）。"""
-        self.assertEqual(bi.PRODUCT_NAME, "校园活动预报名工具")
+    def test_product_name_matches_listing_name(self):
+        """与系统列表里的名字同源（app_identity.LISTING_NAME，决策 022）。"""
+        from infrastructure.desktop import app_identity
+
+        self.assertEqual(bi.PRODUCT_NAME, app_identity.LISTING_NAME)
 
     def test_template_uses_product_name_constant(self):
         self.assertIn('#define MyAppName "@@PRODUCT_NAME@@"', bi.ISS_TEMPLATE)
@@ -245,6 +247,53 @@ class ProductNameTest(unittest.TestCase):
         """旧叫法「校园校园活动报名工具」不得再出现在模板里。"""
         self.assertNotIn("校园校园活动报名工具", bi.ISS_TEMPLATE)
         self.assertNotIn("校园活动报名工具", bi.ISS_TEMPLATE)
+
+
+class RenameUpgradeTest(unittest.TestCase):
+    """改名（决策 022）后的升级：旧快捷方式要清掉，新图标要带应用标识。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.out = Path(self.tmp.name).resolve()
+        self.exe = Path("C:/fake/src/campus-activity-watch-v9.9.9-win-x64.exe")
+
+    def test_start_menu_group_does_not_reuse_previous_name(self):
+        """UsePreviousGroup 默认 yes：留着它，升级后开始菜单仍叫旧名字。"""
+        self.assertIn("UsePreviousGroup=no",
+                      bi.render_iss("9.9.9", self.exe, self.out))
+
+    def test_shortcuts_carry_app_user_model_id(self):
+        """快捷方式的 AppUserModelID 与程序运行时上报的值同源（app_identity.py）。"""
+        from infrastructure.desktop import app_identity
+
+        text = bi.render_iss("9.9.9", self.exe, self.out)
+        icons = [line for line in text.splitlines()
+                 if line.startswith('Name: "{group}') or line.startswith('Name: "{autodesktop}')]
+        self.assertTrue(icons)
+        for line in icons:
+            if "遇到问题先看我.txt" in line or "{uninstallexe}" in line:
+                continue
+            self.assertIn('AppUserModelID: "%s"' % app_identity.APP_USER_MODEL_ID, line)
+
+    def test_publisher_is_env0i(self):
+        """发布者原来写占位的 Author；「应用和功能」里显示的就是这一行。"""
+        self.assertIn('#define MyAppPublisher "Env0i"',
+                      bi.render_iss("9.9.9", self.exe, self.out))
+
+    def test_install_delete_removes_old_name_shortcuts(self):
+        text = bi.render_iss("9.9.9", self.exe, self.out)
+        self.assertIn('Type: filesandordirs; Name: "{autoprograms}\\校园活动预报名工具"', text)
+        self.assertIn('Type: files; Name: "{autodesktop}\\校园活动预报名工具.lnk"', text)
+
+    def test_install_delete_still_removes_root_exe_in_version_dir_mode(self):
+        payload = self.out / "onedir" / "9.9.9"
+        payload.mkdir(parents=True)
+        (payload / "campus-activity-watch.exe").write_bytes(b"onedir-app")
+        (payload / "update-launcher.exe").write_bytes(b"launcher")
+        text = bi.render_iss("9.9.9", self.exe, self.out, payload_dir=payload,
+                             updater=payload / "update-launcher.exe")
+        self.assertIn('Type: files; Name: "{app}\\{#MyAppExeName}"', text)
 
 
 class DocListTest(unittest.TestCase):
@@ -319,8 +368,8 @@ class TroubleDocCopyTest(unittest.TestCase):
             self.assertIn(channel, self.text, "反馈入口要写明：%s" % channel)
 
     def test_product_name_is_unified(self):
-        self.assertIn("校园活动预报名工具", self.text)
-        self.assertNotIn("校园校园活动报名工具", self.text)
+        self.assertIn("Admit 二课", self.text)
+        self.assertNotIn("卸载 校园活动预报名工具", self.text, "旧名字不能还当现行名字用")
 
 
 class SourceCheckTest(unittest.TestCase):
@@ -377,7 +426,7 @@ class BuildEntryPointTest(unittest.TestCase):
         with mock.patch.object(bi, "probe_iscc", return_value=self.fake_iscc), \
                 mock.patch.object(bi.subprocess, "run", side_effect=fake_run):
             got = bi.build(self.exe, self.out, version="9.9.9")
-        self.assertEqual(got, self.out / "校园活动预报名工具-安装版-9.9.9.exe")
+        self.assertEqual(got, self.out / "Admit 二课-安装版-9.9.9.exe")
         self.assertIn('Source: "%s"' % self.exe, rendered["iss"])
         self.assertIn('DestName: "%s"' % bi.EXE_NAME, rendered["iss"])
 
@@ -577,14 +626,16 @@ class VersionDirInstallerLayoutTest(unittest.TestCase):
         self.assertIn("[InstallDelete]", text)
         self.assertIn('Type: files; Name: "{app}\\{#MyAppExeName}"', text)
 
-    def test_non_version_dir_modes_keep_root_exe_without_install_delete(self):
+    def test_non_version_dir_modes_keep_root_exe_and_only_clean_old_shortcuts(self):
         cases = (
             bi.render_iss("9.9.9", self.exe, self.out),
             bi.render_iss("9.9.9", self.exe, self.out, onedir_source=self.payload),
         )
         for text in cases:
             self.assertEqual(re.findall(r"@@[A-Z_]+@@", text), [])
-            self.assertNotIn("[InstallDelete]", text)
+            self.assertIn("[InstallDelete]", text, "旧名字的快捷方式两种模式都要清")
+            self.assertNotIn('Type: files; Name: "{app}\\{#MyAppExeName}"', text,
+                             "非版本目录模式没有旧根目录入口可删")
             self.assertIn("UninstallDisplayIcon={app}\\{#MyAppExeName}", text)
             self.assertIn('Source: "%s"; DestDir: "{app}"; DestName: "%s"' %
                           (self.exe, bi.EXE_NAME), text)

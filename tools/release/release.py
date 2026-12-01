@@ -37,8 +37,8 @@
     dist/release-<tag>/campus-activity-watch-installer-<tag>-win-x64.exe  安装版（Inno Setup，中文向导）
     dist/release-<tag>/manifest.json                               版本/完整 HEAD/来源是否干净/每文件 SHA-256
 
-@article 安装器产物本地名是中文（校园活动预报名工具-安装版-<版>.exe），上传 GitHub 时
-统一改用 ASCII 资产名（GitHub 会规范化中文前缀，v1.1.0 已人工补救过一次）。
+@article 安装器产物本地名是中文（Admit 二课-安装版-<版>.exe，见 build_installer.PRODUCT_NAME），
+上传 GitHub 时统一改用 ASCII 资产名（GitHub 会规范化中文前缀，v1.1.0 已人工补救过一次）。
 @author Env0i
 """
 from __future__ import annotations
@@ -64,7 +64,7 @@ GH = Path(os.environ.get("GH_EXE") or shutil.which("gh") or "gh")
 # 代理不写死：跑发布的人自己的环境里已经有 HTTPS_PROXY/系统代理就用，没有就直连。
 # 写死某个端口只会让别人的机器上 publish 直接失败。
 
-PRODUCT_NAME = "校园活动预报名工具"
+PRODUCT_NAME = "Admit 二课"
 VERSION_FILE = ROOT / "VERSION"
 
 # 构建时注入的站点地址模块：只在构建机 prepare 期间存在（.gitignore 排除），

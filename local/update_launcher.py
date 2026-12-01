@@ -352,7 +352,7 @@ def _default_launcher(path: str) -> object:
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="校园活动预报名工具版本启动器")
+    parser = argparse.ArgumentParser(description="Admit 二课版本启动器")
     modes = parser.add_mutually_exclusive_group(required=True)
     modes.add_argument("--start", action="store_true",
                        help="按 current.json 启动当前版本")

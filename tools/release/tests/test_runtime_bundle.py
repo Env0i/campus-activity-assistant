@@ -2154,7 +2154,9 @@ class BuildTrimmingTests(unittest.TestCase):
                 sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",
                 "--name", "grab-worker", "--distpath", str(stage / "dist"),
                 "--workpath", str(stage / "build"), "--specpath", str(stage),
-                "--onefile", "--console", str(src),
+                "--onefile", "--console",
+                "--version-file", str(work / "version-info" / "grab-worker.txt"),
+                str(src),
             ]
             self.assertEqual(recorded[0], expected)
 
@@ -2359,8 +2361,48 @@ class WorkerLayoutAndFingerprintTests(unittest.TestCase):
             src.write_bytes(b"print('v2')")
             self.assertNotEqual(fp1, self.be._compute_launcher_fingerprint(src, ico, **kw))
             src.write_bytes(b"print('v1')")
-            with mock.patch.object(self.be, "LAUNCHER_BUILD_REVISION", 2):
-                self.assertNotEqual(fp1, self.be._compute_launcher_fingerprint(src, ico, **kw))
+            bumped = dict(kw, revision=self.be.LAUNCHER_BUILD_REVISION + 1)
+            self.assertNotEqual(fp1, self.be._compute_launcher_fingerprint(src, ico, **bumped))
+
+    def test_launcher_version_info_is_in_fingerprint(self):
+        """版本信息文件进了指纹：改名或换修订号都换了一个启动器，不能复用旧的。"""
+        with tempfile.TemporaryDirectory() as name:
+            tmp = Path(name)
+            src = tmp / "update_launcher.py"
+            ico = tmp / "app.ico"
+            info = tmp / "update-launcher.txt"
+            src.write_bytes(b"print('v1')")
+            ico.write_bytes(b"ico-1")
+            info.write_bytes(b"filevers=(1, 0, 0, 1)")
+            kw = dict(py_version="3.12.9", pyinstaller_version="6.22.3",
+                      version_info=info)
+            fp1 = self.be._compute_launcher_fingerprint(src, ico, **kw)
+            self.assertEqual(fp1, self.be._compute_launcher_fingerprint(src, ico, **kw))
+            info.write_bytes(b"filevers=(1, 0, 0, 2)")
+            self.assertNotEqual(fp1, self.be._compute_launcher_fingerprint(src, ico, **kw))
+
+    def test_version_info_names_and_launcher_version(self):
+        """三个 EXE 的 ProductName / CompanyName / 版本号；启动器不跟主版本走。"""
+        with tempfile.TemporaryDirectory() as name:
+            work = Path(name)
+            with mock.patch.object(self.be, "WORK", work), \
+                    mock.patch.object(self.be, "read_version", return_value="1.3.3"), \
+                    mock.patch.object(self.be, "LAUNCHER_BUILD_REVISION", 7):
+                main = self.be.write_version_info("campus-activity-watch").read_text(encoding="utf-8")
+                worker = self.be.write_version_info("grab-worker").read_text(encoding="utf-8")
+                launcher = self.be.write_version_info("update-launcher").read_text(encoding="utf-8")
+                self.assertTrue((work / "version-info" / "grab-worker.txt").is_file())
+            for text in (main, worker, launcher):
+                self.assertIn("StringStruct('ProductName', 'Admit 二课')", text)
+                self.assertIn("StringStruct('CompanyName', 'Env0i')", text)
+            self.assertIn("StringStruct('FileDescription', 'Admit 二课')", main)
+            self.assertIn("StringStruct('FileDescription', 'Admit 二课 后台进程')", worker)
+            self.assertIn("StringStruct('FileDescription', 'Admit 二课 启动器')", launcher)
+            self.assertIn("filevers=(1, 3, 3, 0)", main)
+            self.assertIn("StringStruct('FileVersion', '1.3.3')", main)
+            self.assertIn("filevers=(1, 0, 0, 7)", launcher)
+            self.assertIn("StringStruct('FileVersion', '1.0.0.7')", launcher)
+            self.assertNotIn("1.3.3", launcher, "启动器版本不能带主版本号")
 
     def test_worker_path_prefers_dir_worker_and_ignores_here(self):
         app = _app()

@@ -18,8 +18,8 @@ make_portable.py 的构建能力。
    登录态一律在 `%LOCALAPPDATA%\\TianSoftActivityPreRegistration`。卸载时
    **由用户确认后**才删这块数据：不能因为「想干净」就静默删掉别人的登录态——
    那等于远程替用户注销登录。
-4. **产品名全仓唯一**：窗口标题口径是「校园活动预报名工具」（见 local/README.md），
-   安装向导、卸载项、安装包文件名必须用同一个名字，不得再引入第二种叫法。
+4. **产品名全仓唯一**：系统列表里写「Admit 二课」（见 app_identity.py，决策 022），安装
+   向导、卸载项与安装包文件名同名；UsePreviousGroup=no 免得升级后沿用旧分组名。
 
 用法：
     python local/build/build_installer.py                    # 打 dist/campus-grab-exe
@@ -56,9 +56,9 @@ DEFAULT_SOURCE = PROJECT / "dist" / "campus-grab-exe"
 DEFAULT_OUT = PROJECT / "dist" / "installer"
 EXE_NAME = "campus-activity-watch.exe"
 VERSION_ROOT_NAME = "versions"
-# 产品名唯一来源：与 GUI 窗口标题同口径（local/README.md），安装向导、卸载项、
-# 安装包文件名、开始菜单全部用它。改它 = 改对外品牌，需同步 UI 与文档。
-PRODUCT_NAME = "校园活动预报名工具"
+# 产品名唯一来源：与 app_identity.LISTING_NAME 同源（决策 022），安装向导、卸载项、
+# 安装包文件名、开始菜单都用它。改它 = 改对外品牌，需同步 UI 与文档。
+PRODUCT_NAME = "Admit 二课"
 # 中文向导的语言文件：跟着仓库走，不依赖本机 Inno 安装目录（官方包不带中文）。
 # 来源与 BOM 说明见文件头注释。
 LANGUAGE_FILE = LOCAL / "installer" / "ChineseSimplified.isl"
@@ -163,7 +163,7 @@ ISS_TEMPLATE = """; ============================================================
 ; 排障都变麻烦；而开始菜单、卸载项里显示的仍是上行的中文 MyAppName。
 #define MyAppDirName "CampusActivityWatch"
 #define MyAppExeName "@@EXE_NAME@@"
-#define MyAppPublisher "Author"
+#define MyAppPublisher "Env0i"
 #define MyDataDirName "@@DATA_DIR_NAME@@"
 
 [Setup]
@@ -177,6 +177,7 @@ AppPublisher={#MyAppPublisher}
 ; 两种情况下登录态都写 %LOCALAPPDATA%（Program Files 对普通进程不可写）。
 DefaultDirName={autopf}\\{#MyAppDirName}
 DefaultGroupName={#MyAppName}
+UsePreviousGroup=no
 DisableDirPage=auto
 DisableProgramGroupPage=auto
 @@LICENSE_LINE@@OutputDir=@@OUT_DIR@@
