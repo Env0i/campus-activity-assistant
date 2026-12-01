@@ -7132,6 +7132,19 @@ class TermsConsentContractTests(unittest.TestCase):
         # 内嵌全文不另立版本常量：版本由后端 bootstrap 带进来
         self.assertNotIn("TERMS_VERSION", html)
 
+    def test_terms_developer_signature_is_env0i_across_docs_and_html(self):
+        """C5：未发布的 2026-11-30-r8 条款开发者署名统一为 Env0i，不留 Author 占位。"""
+        html = (LOCAL / "ui" / "index.html").read_text(encoding="utf-8")
+        agreement = (LOCAL.parent / "docs" / "USER_AGREEMENT.md").read_text(encoding="utf-8")
+        privacy = (LOCAL.parent / "docs" / "PRIVACY_POLICY.md").read_text(encoding="utf-8")
+        for label, text in (("USER_AGREEMENT.md", agreement), ("PRIVACY_POLICY.md", privacy)):
+            self.assertIn("开发者：个人开发者（Env0i）", text, label)
+            self.assertNotIn("个人开发者（Author）", text, label)
+            self.assertIn("2026-11-30-r8", text, label)
+        self.assertEqual(html.count("开发者：个人开发者（Env0i）"), 2)
+        self.assertNotIn("个人开发者（Author）", html)
+        self.assertIn("2026-11-30-r8", html)
+
     def test_disclosure_covers_campus_data_dir_migration_and_uninstall_scope(self):
         """§6.1 披露四件事：CAMPUS_DATA_DIR 覆盖、迁移源副本保留、卸载只删
         默认数据目录、同意后的周期学校刷新；两处误导性旧表述必须绝迹。"""
