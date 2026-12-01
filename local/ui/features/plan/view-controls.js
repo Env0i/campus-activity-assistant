@@ -42,8 +42,8 @@ export function updateControls() {
   const warned = (Number(S.preWarnCount) || 0) > 0;
   $("#btn-plan").textContent = S.busy ? "计划运行中"
     : (S.startRequest.state === "reconciling" ? "正在确认是否启动…"
-      : (S.starting ? "正在提交…"
-        : (clockDown ? "北京时间未校准" : (S.editing ? "重新开始计划"
+      : S.startRequest.state === "waiting_check" ? "正在确认登录状态…"
+        : (S.starting ? "正在提交…" : (clockDown ? "北京时间未校准" : (S.editing ? "重新开始计划"
           : (warned ? "仍然开始报名计划" : "开始报名计划")))));
   paintWhy();
   $("#btn-stop").disabled = !S.busy || !S.plan.id || S.stopping;

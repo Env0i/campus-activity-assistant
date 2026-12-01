@@ -12,6 +12,49 @@ import { updateControls } from "./view-controls.js";
 import { RUNTIME_ERRORS } from "../shell/state-runtime.js";
 import { autoJoinEditing } from "../shell/actions-auto-join.js";
 
+const CHECK_WAIT_TOTAL_MS = 5000;
+const CHECK_RETRY_STEP_MS = 1000;
+let checkWaitState = null;
+let unloadBound = false;
+
+function monoNowMs() {
+  return typeof performance !== "undefined" && typeof performance.now === "function"
+    ? performance.now() : Date.now();
+}
+
+export function clearCheckWait() {
+  if (!checkWaitState) return;
+  clearTimeout(checkWaitState.timer);
+  checkWaitState = null;
+}
+
+function bindStartCleanup() {
+  if (unloadBound || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+  unloadBound = true;
+  const cleanup = () => {
+    clearCheckWait();
+    if (S.startRequest) {
+      clearTimeout(S.startRequest.timer);
+      clearTimeout(S.startRequest.queryTimer);
+    }
+  };
+  window.addEventListener("pagehide", cleanup);
+  window.addEventListener("beforeunload", cleanup);
+}
+
+export function notifyStartCheckSettled() {
+  if (!checkWaitState || !S.startRequest || S.startRequest.state !== "waiting_check") return;
+  clearTimeout(checkWaitState.timer);
+  retryFromCheckWait();
+}
+
+function retryFromCheckWait() {
+  const pending = checkWaitState;
+  if (!pending) return;
+  checkWaitState = null;
+  sendStartAttempt(pending.items, pending.deadline);
+}
+
 export function startPlan() {
   if (S.busy || S.starting || S.cancel.busyId) return;
   /* 条款未同意：报名计划是学校网络动作，拒绝后按钮已禁用，这里只兜底不强弹 */
@@ -32,19 +75,72 @@ export function startPlan() {
   /* 显式传 sign_end 与 signup_mode：重载/刷新时序下后端虽以自己快照为权威，
    * 前端把当前判定一起交上去，缺口数据时后端也能按报名截止拦截 */
   const items = selectedItems().map((item) => ({
-    id: item.id,
-    name: item.name,
-    sign_start: item.sign_start || "",
-    sign_end: item.sign_end || "",
-    act_start: item.act_start || "",
-    act_end: item.act_end || "",
-    signed: !!item.signed,
-    signup_mode: modeOf(item),
+    id: item.id, name: item.name,
+    sign_start: item.sign_start || "", sign_end: item.sign_end || "",
+    act_start: item.act_start || "", act_end: item.act_end || "",
+    signed: !!item.signed, signup_mode: modeOf(item),
   }));
   setResult(null);
-  /* FB1 轻量提交中标志：只做即时按钮反馈（连点不会创建第二套提交——后端
-   * 最终接纳点的原子重检是最终权威），成功/拒绝/reject 均释放。
-   * 本轮再加 request_id：15 秒无响应时按 ID 对账，绝不清标志放行第二次开始。 */
+  clearCheckWait();
+  sendStartAttempt(items, monoNowMs() + CHECK_WAIT_TOTAL_MS);
+}
+
+function enterCheckWait(items, deadline, res) {
+  const left = deadline - monoNowMs();
+  if (left <= 0) {
+    clearCheckWait();
+    S.starting = false;
+    S.startRequest.state = "settled";
+    setBusy(false);
+    showPlanError(res && res.text, res && res.conflicts, res && res.errors);
+    return;
+  }
+  bindStartCleanup();
+  S.starting = true;
+  S.startRequest.state = "waiting_check";
+  setResult({ ok: "partial", title: "正在确认登录状态…", text: "后台正在核对登录态，完成后自动开始；最多等 5 秒。" });
+  updateControls();
+  checkWaitState = { items: items, deadline: deadline, timer: null };
+  checkWaitState.timer = setTimeout(retryFromCheckWait, Math.min(CHECK_RETRY_STEP_MS, left));
+}
+
+function handleStartReply(res, requestId, items, waitDeadline) {
+  if (!S.startRequest || S.startRequest.id !== requestId) return;
+  clearTimeout(S.startRequest.timer);
+  clearTimeout(S.startRequest.queryTimer);
+  if (res && res.pending) {
+    /* 去重命中了仍在进行的那次开始：只对账，绝不重发（R11） */
+    clearCheckWait();
+    S.starting = true;
+    reconcileStart(requestId);
+    return;
+  }
+  if (res && res.ok === false && res.error === "checking_login") {
+    enterCheckWait(items, waitDeadline, res);
+    return;
+  }
+  clearCheckWait();
+  S.starting = false;
+  S.startRequest.state = "settled";
+  if (!res || res.ok === false) {
+    setBusy(false);
+    /* 后端条款回绝：不按普通业务失败弹结果框，回到条款门禁 */
+    if (res && res.error === "terms_required") { noteTermsRequired(res); return; }
+    if (res && res.error && RUNTIME_ERRORS[res.error]) {
+      /* FB4：开始计划的组件失败同样只挂横幅与唯一恢复入口，不生成同义失败结果框 */
+      noteRoundError(res.error);
+      paintBanners();
+      updateControls();
+      return;
+    }
+    showPlanError(res && res.text, res && res.conflicts, res && res.errors);
+    return;
+  }
+  if (staleAcceptance(res.plan_id, res.plan_generation)) { updateControls(); return; }
+  acceptStartReply(res, items);
+}
+
+function sendStartAttempt(items, waitDeadline) {
   const requestId = newRoundId("start");
   if (S.startRequest) {
     /* 替换请求必须撤销旧计时器：旧 15 秒/5 秒回调不得落到这次新开始上 */
@@ -59,42 +155,10 @@ export function startPlan() {
   api("start_plan", items, $("#headed").checked,
       { retry_for_s: S.retryPolicy.retry_for_s, max_attempts: S.retryPolicy.max_attempts },
       requestId).then((res) => {
-    if (!S.startRequest || S.startRequest.id !== requestId) return;
-    clearTimeout(S.startRequest.timer);
-    clearTimeout(S.startRequest.queryTimer);
-    if (res && res.pending) {
-      /* 去重命中了仍在进行的那次开始：继续对账，不能当成失败也不能再发一次 */
-      S.starting = true;
-      reconcileStart(requestId);
-      return;
-    }
-    S.starting = false;
-    S.startRequest.state = "settled";
-    if (!res || res.ok === false) {
-      setBusy(false);
-      /* 后端条款回绝：不按普通业务失败弹结果框，回到条款门禁 */
-      if (res && res.error === "terms_required") {
-        noteTermsRequired(res);
-        return;
-      }
-      if (res && res.error && RUNTIME_ERRORS[res.error]) {
-        /* FB4：开始计划的组件失败同样只挂横幅与唯一恢复入口，
-         * 不生成同义失败结果框；并计入本轮刷新故障累计（迟到成功不得撤） */
-        noteRoundError(res.error);
-        paintBanners();
-        updateControls();
-        return;
-      }
-      showPlanError(res && res.text, res && res.conflicts, res && res.errors);
-      return;
-    }
-    if (staleAcceptance(res.plan_id, res.plan_generation)) {
-      updateControls();
-      return;
-    }
-    acceptStartReply(res, items);
+    handleStartReply(res, requestId, items, waitDeadline);
   }).catch((err) => {
     if (!S.startRequest || S.startRequest.id !== requestId) return;
+    clearCheckWait();
     clearTimeout(S.startRequest.timer);
     /* 桥接异常不等于没启动：先对账再说话，不能直接放开第二次开始 */
     S.startRequest.state = "reconciling";

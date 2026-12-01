@@ -2231,5 +2231,71 @@ out.push({ items: S.items.length, selected: S.selected.size,
         self.assertEqual(row["error"], "", "不写列表错误")
 
 
+class StartPlanCheckWaitTests(unittest.TestCase):
+    """A6：后台检查中返回 checking_login 时等待重发（事件立刻唤醒/5 秒超时）、遵守 R11、切回不重复刷新。"""
+
+    def test_checking_login_retries_on_check_event_and_adopts_plan(self):
+        data = run_js(FLOW_PRELUDE + r'''
+let starts = 0;
+window.pywebview = { api: {
+  start_plan: () => {
+    starts += 1;
+    if (starts === 1) return Promise.resolve({ ok: false, error: "checking_login", text: "正在检查登录态，等这次检查完成再开始" });
+    return Promise.resolve({ ok: true, plan_id: "p1", plan_generation: 1 });
+  },
+} };
+load([mk("a1", "活动甲")]); S.selected.add("a1");
+startPlan(); await flush();
+const waiting = { state: S.startRequest.state, btn: $("#btn-plan").textContent, title: $("#result").textContent, starts };
+window.onBackend.check({ ok: true, result: "valid", hours_left: 5 });
+await flush();
+out.push({ waiting, after: { busy: S.busy, starts, plan: S.plan.id } });
+''')[0]
+        self.assertEqual(data["waiting"]["state"], "waiting_check")
+        self.assertEqual(data["waiting"]["btn"], "正在确认登录状态…")
+        self.assertIn("正在确认登录状态", data["waiting"]["title"])
+        self.assertTrue(data["after"]["busy"])
+        self.assertEqual(data["after"]["starts"], 2)
+        self.assertEqual(data["after"]["plan"], "p1")
+
+    def test_checking_login_timeout_and_r11_pending_and_pagehide(self):
+        data = run_js(FLOW_PRELUDE + r'''
+let timers = [];
+let cleared = [];
+globalThis.setTimeout = (fn) => { timers.push(fn); return timers.length; };
+globalThis.clearTimeout = (id) => { cleared.push(id); };
+let starts = 0;
+window.pywebview = { api: {
+  start_plan: () => { starts += 1; return Promise.resolve({ ok: false, error: "checking_login", text: "正在检查登录态，等这次检查完成再开始" }); },
+} };
+load([mk("a1", "活动甲")]); S.selected.add("a1");
+startPlan(); await flush();
+__advanceMono(5500);
+timers.pop()();
+await flush();
+const timedOut = { starting: S.starting, result: $("#result").textContent, starts };
+let pendingStarts = 0;
+window.pywebview = { api: {
+  start_plan: () => { pendingStarts += 1; return Promise.resolve({ pending: true }); },
+  start_request_state: () => Promise.resolve({ state: "pending" }),
+} };
+startPlan(); await flush();
+out.push({ timedOut, cleared: cleared.length, pending: { starts: pendingStarts, state: S.startRequest.state } });
+''')[0]
+        self.assertFalse(data["timedOut"]["starting"])
+        self.assertIn("正在检查登录态，等这次检查完成再开始", data["timedOut"]["result"])
+        self.assertEqual(data["timedOut"]["starts"], 2)
+        self.assertGreater(data["cleared"], 0)
+        self.assertEqual(data["pending"]["starts"], 1, "pending 只对账不重发 start_plan")
+        self.assertEqual(data["pending"]["state"], "reconciling")
+
+    def test_visibilitychange_does_not_fire_extra_refresh(self):
+        src = (Path(__file__).resolve().parents[2] / "ui" / "app.js").read_text(encoding="utf-8")
+        block = src[src.index('document.addEventListener("visibilitychange"'):]
+        block = block[:block.index("setInterval(")]
+        self.assertNotIn("refresh(true", block)
+        self.assertIn("autoRefreshTick()", block)
+
+
 if __name__ == "__main__":
     unittest.main()

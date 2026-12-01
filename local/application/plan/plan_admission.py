@@ -251,7 +251,8 @@ class PlanAdmission:
             checking = self._coord.checking
             last = dict(self._login.last_check)
         if checking:
-            return {"ok": False, "text": "正在检查登录态，等这次检查完成再开始"}
+            return {"ok": False, "error": "checking_login",
+                    "text": "正在检查登录态，等这次检查完成再开始"}
         result = last.get("result") or "unknown"
         messages = {"none": "还没有登录：打开顶栏的登录状态，点「登录」先登录一次",
                     "expired": "登录态已失效：打开顶栏的登录状态，点「重新登录」后再开始"}

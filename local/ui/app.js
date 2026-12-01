@@ -499,12 +499,9 @@ document.addEventListener("visibilitychange", () => {
   const windowSync = planSyncContext();
   api("bootstrap").then((info) => {
     if (info) {
-      const synced = ingestBootstrapPlan(info, planSyncContextCurrent(windowSync));
-      /* 窗口恢复是程序自己发起的：只在已接纳的空闲快照上立即补刷新，不闪骨架（U2/U3） */
-      if (synced && !info.busy) refresh(true, { background: true });
+      ingestBootstrapPlan(info, planSyncContextCurrent(windowSync));
     }
-    /* 窗口变为可见：计划运行中上面不会刷新，隐藏期间错过的那次自动刷新在这里立即补上；
-     * 上面刚刷新过的话，autoRefreshTick 会因为「正在拉列表」自己跳过，不会连刷两次 */
+    /* 窗口变为可见：隐藏期间错过的那次自动刷新在这里由 autoRefreshTick 补上，不再无条件重复发起 */
     autoRefreshTick().catch(() => {});
   }).catch(() => { autoRefreshTick().catch(() => {}); });
 });
