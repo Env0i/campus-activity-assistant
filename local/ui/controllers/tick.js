@@ -1,6 +1,16 @@
 /* 每秒心跳：走字/增量重绘/睡眠检测 + doCheck 与错误人话。 */
 let lastBeat = _monoMs();
 
+/* 睡眠记账单独成函数：tick 里只留一行调用，窗口隐藏的判断不再把心跳函数撑过行数记录值。 */
+function noteSleepGap(gap) {
+  if (gap <= SLEEP_GAP_MS || S.sleepGap) return;
+  S.sleepGap = gap;
+  /* 记下睡眠窗口：这段时间里到点、没提交的场次在时刻表标「错过了」 */
+  const nowS = bnowS();
+  if (nowS !== null) S.sleepWindow = { from: nowS - gap / 1000, to: nowS };
+  paintBanners();
+}
+
 function tick() {
   /* 模块图还没挂回 window（首秒心跳可能早于 main.js）：paintLogin 还不是函数就先不走字 */
   if (!window.__modulesReady && typeof paintLogin !== "function") return;
@@ -8,13 +18,8 @@ function tick() {
   const monoMs = _monoMs();
   const gap = monoMs - lastBeat;
   lastBeat = monoMs;
-  if (gap > SLEEP_GAP_MS && !S.sleepGap) {
-    S.sleepGap = gap;
-    /* 记下睡眠窗口：这段时间里到点、没提交的场次在时刻表标「错过了」 */
-    const nowS = bnowS();
-    if (nowS !== null) S.sleepWindow = { from: nowS - gap / 1000, to: nowS };
-    paintBanners();
-  }
+  noteSleepGap(gap);
+  if (document.hidden || S.windowHidden) return; /* 不可见时停走字；叫回由可见/焦点事件补拍 */
   paintFreshness();
   /* 顶栏时间只认业务北京时间：未知显示待校准，绝不拿系统时间顶上 */
   paintClockStatus();

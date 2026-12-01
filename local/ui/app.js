@@ -13,7 +13,6 @@ async function boot() {
   const bootStarted = _monoMs();
   const bootSync = planSyncContext();   /* 回包可能晚于最早的计划事件：先记归属上下文 */
   const info = bridgeReady ? await api("bootstrap").catch(() => null) : null;
-  const bootRtt = _monoMs() - bootStarted;
   fillHelp((info && info.help) || DEFAULT_HELP);
   /* 当前版本唯一显示位，来自后端；打开帮助不代表已查询GitHub。 */
   $("#help-version").textContent = info && info.version ? String(info.version) : "—";
@@ -49,7 +48,7 @@ async function boot() {
     ingestTerms(info.terms);
     /* 独立北京时间：bootstrap 权威快照建立锚点（决策 012），
      * 桥接往返计入误差；随后由后台轮询接管后续快照 */
-    ingestBusinessClock(info.business_clock, { authoritative: true, rttMs: bootRtt });
+    ingestBusinessClock(info.business_clock, { authoritative: true, rttMs: _monoMs() - bootStarted });
     S.businessClock.attempted = true;
     setLogin(info.login && info.login.hours_left, null,
              loginPresent(info.login, !!info.demo), info.login);
@@ -70,8 +69,7 @@ async function boot() {
       if (tourWillAuto) requestAutoTour();
     }
   } else {
-    /* 拿不到 bootstrap：条款状态也无从而知，按未知处理（fail closed），
-     * 学校动作交给后端门禁 + 前端横幅双重拦住 */
+    /* 拿不到 bootstrap：条款状态未知（fail closed），学校动作交给后端门禁 + 前端横幅 */
     markTermsUnknown();
     setLogin(null, null);
     S.listState = "idle";
@@ -84,6 +82,8 @@ async function boot() {
     refresh(true);
     startAutoRefresh();   /* 活动列表每 10 分钟后台自动刷新（条件见 controllers/refresh.js） */
   }
+  /* 桥接是否等到：main.js 据此决定要不要读那几处启动状态（见那里的注释） */
+  return bridgeReady;
 }
 
 window.onBackend = {

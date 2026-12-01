@@ -59,7 +59,7 @@
    * local/ui/controllers/terms.js。默认「已同意本版」：老场景原本没有 terms，
    * 前端 markTermsUnknown 后登录/列表/开始全被停用，断言只会假失败；缺字段
    * 是真实缺陷形状，所以由 termsMode=absent 显式制造，而不是当作默认。 */
-  const TERMS_VERSION = "2026-11-29-r7";
+  const TERMS_VERSION = "2026-11-30-r8";
   const TERMS_DECLINED_OLD = "2026-10-05-r1";
   /* 随包 LICENSE 原文（与仓库根 LICENSE 逐字一致）：生产 Api.get_license_text
    * 从安装目录读，QA 离线所以内嵌同文。state.licenseFail=true 注入失败。 */
@@ -563,6 +563,36 @@
     },
     auto_join_editing: (on) => { record("auto_join_editing", [on]); return Promise.resolve({ ok: true }); },
     auto_join_unpick: (activityId) => { record("auto_join_unpick", [activityId]); return Promise.resolve({ ok: true }); },
+    /* 决策 021：自动启动与「没跑完的计划」提醒。QA 默认给关闭态、空提醒；
+     * 场景要预置时改 window.__QA_STATE.autostart / .unfinishedPlan。 */
+    autostart_state: () => {
+      record("autostart_state", []);
+      const st = state.autostart || {};
+      return Promise.resolve(Object.assign({ enabled: false, status: "off", mode: "standalone",
+        feishu: false }, st));
+    },
+    set_autostart: (on, confirmed) => {
+      record("set_autostart", [!!on, !!confirmed]);
+      const st = state.autostart || {};
+      if (on && !st.enabled && !confirmed) return Promise.resolve({ need_confirm: true });
+      state.autostart = Object.assign({}, st, { enabled: !!on, status: on ? "ok" : "off" });
+      return Promise.resolve({ ok: true, state: state.autostart });
+    },
+    fix_autostart_entry: () => {
+      record("fix_autostart_entry", []);
+      state.autostart = Object.assign({}, state.autostart || {}, { enabled: true, status: "ok" });
+      return Promise.resolve({ ok: true, state: state.autostart });
+    },
+    unfinished_plan_notice: () => {
+      record("unfinished_plan_notice", []);
+      const rows = Array.isArray(state.unfinishedPlan) ? state.unfinishedPlan : [];
+      return Promise.resolve({ rows: rows, count: rows.length, text: rows.length ? "上次的报名计划没跑完。" : "" });
+    },
+    dismiss_unfinished_plan: () => {
+      record("dismiss_unfinished_plan", []);
+      state.unfinishedPlan = [];
+      return Promise.resolve({ cleared: true });
+    },
     append_to_plan: (activityId) => { record("append_to_plan", [activityId]); return Promise.resolve({ ok: true }); },
     start_plan: startPlan,
     start_request_state: startRequestState,

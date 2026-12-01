@@ -197,6 +197,8 @@ function submitWindowClose(action) {
     if (res && res.ok === false) {
       addLog("[X] " + String(res.text || "关闭动作没有生效"));
     }
+    /* 隐藏到后台后由后端报告窗口已藏：走字与点阵先停，托盘叫回时再恢复 */
+    if (res && res.hidden === true) S.windowHidden = true;
     return res;
   }).catch((error) => {
     addLog("[X] 关闭动作失败：" + msg(error));

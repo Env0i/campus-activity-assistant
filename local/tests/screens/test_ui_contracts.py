@@ -3979,7 +3979,7 @@ out.push({ phases });
 class AcceptanceDefectRegressionTests(unittest.TestCase):
     """验收时实测出来的三个真缺陷，各留一条能复现的回归。"""
 
-    LOCKED = ('S.terms = { version: "2026-11-29-r7", acceptedVersion: "", acceptedAt: "",'
+    LOCKED = ('S.terms = { version: "2026-11-30-r8", acceptedVersion: "", acceptedAt: "",'
               ' declined: false, prompted: true, unknown: false }; \n')
 
     def test_retry_for_accepts_adaptive_choice(self):
@@ -7103,7 +7103,7 @@ class TermsConsentContractTests(unittest.TestCase):
         self.assertIn("不适用于法律不允许排除的情形", agreement)
 
     def test_terms_version_is_shared_by_docs_html_and_backend(self):
-        """2026-11-29-r7 必须在文档、内嵌全文与后端常量里同时出现。"""
+        """2026-11-30-r8 必须在文档、内嵌全文与后端常量里同时出现。"""
         html = (LOCAL / "ui" / "index.html").read_text(encoding="utf-8")
         version = self._app_terms_version()
         for pane, rel, _count in self.TERMS_DOCS:
@@ -8012,8 +8012,8 @@ let calls = [], saved = [], accepted = 0;
 window.pywebview = { api: {
   accept_terms: () => {
     accepted += 1;
-    return Promise.resolve({ ok: true, terms: { version: "2026-11-29-r7",
-      accepted_version: "2026-11-29-r7", accepted_at: "2026-10-27 12:00:00" } });
+    return Promise.resolve({ ok: true, terms: { version: "2026-11-30-r8",
+      accepted_version: "2026-11-30-r8", accepted_at: "2026-10-27 12:00:00" } });
   },
   save_prefs: (patch) => { saved.push(JSON.parse(JSON.stringify(patch))); return Promise.resolve({ ok: true }); },
   check: (id) => { calls.push("check"); return new Promise(() => {}); },
@@ -8029,7 +8029,7 @@ const autoOpenBefore = document.querySelector("#dlg-terms").open;
 const bannerBefore = document.querySelector("#banners").innerHTML;
 openTerms();
 /* 内嵌全文版本（生产取自 index.html）：harness 的 DOM 桩不解析 HTML */
-document.querySelector("#dlg-terms-document-version").textContent = "2026-11-29-r7";
+document.querySelector("#dlg-terms-document-version").textContent = "2026-11-30-r8";
 document.querySelector("#chk-terms-agree").checked = true; /* 方案 A：先勾选再点同意 */
 document.querySelector("#btn-terms-accept").click();
 await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
@@ -8050,8 +8050,8 @@ out.push({ lockedBefore, autoOpenBefore, bannerBefore, after });
         after = case["after"]
         self.assertFalse(after["unknown"], "回执校验通过后才允许清 unknown")
         self.assertFalse(after["locked"], "确认成功必须解锁门禁")
-        self.assertEqual(after["version"], "2026-11-29-r7", "要写入回执里的条款版本")
-        self.assertEqual(after["acceptedVersion"], "2026-11-29-r7")
+        self.assertEqual(after["version"], "2026-11-30-r8", "要写入回执里的条款版本")
+        self.assertEqual(after["acceptedVersion"], "2026-11-30-r8")
         self.assertEqual(after["acceptedAt"], "2026-10-27 12:00:00")
         self.assertTrue(after["prompted"])
         self.assertFalse(after["dialogOpen"], "确认成功必须关掉条款弹窗")
@@ -8072,8 +8072,8 @@ window.pywebview = { api: {
   accept_terms: () => {
     if (mode === "reject") return Promise.reject(new Error("桥接断了"));
     if (mode === "prefs_busy") return Promise.resolve({ ok: false, text: "条款同意状态暂未保存，另一个窗口正在保存数据；请再点一次。" });
-    if (mode === "missing_at") return Promise.resolve({ ok: true, terms: { version: "2026-11-29-r7", accepted_version: "2026-11-29-r7" } });
-    if (mode === "version_mismatch") return Promise.resolve({ ok: true, terms: { version: "2026-11-29-r7", accepted_version: "2026-10-27", accepted_at: "2026-10-27 12:00:00" } });
+    if (mode === "missing_at") return Promise.resolve({ ok: true, terms: { version: "2026-11-30-r8", accepted_version: "2026-11-30-r8" } });
+    if (mode === "version_mismatch") return Promise.resolve({ ok: true, terms: { version: "2026-11-30-r8", accepted_version: "2026-10-27", accepted_at: "2026-10-27 12:00:00" } });
     if (mode === "doc_mismatch") return Promise.resolve({ ok: true, terms: { version: "2026-11-05-r1", accepted_version: "2026-11-05-r1", accepted_at: "2026-11-05 09:00:00" } });
   },
   save_prefs: (patch) => { saved.push(JSON.parse(JSON.stringify(patch))); return Promise.resolve({ ok: true }); },
@@ -8103,11 +8103,11 @@ async function probe(m, docVersion) {
   startPlan();
   return state;
 }
-const missingAt = await probe("missing_at", "2026-11-29-r7");
-const versionMismatch = await probe("version_mismatch", "2026-11-29-r7");
-const docMismatch = await probe("doc_mismatch", "2026-11-29-r7");
-const prefsBusy = await probe("prefs_busy", "2026-11-29-r7");
-const bridgeReject = await probe("reject", "2026-11-29-r7");
+const missingAt = await probe("missing_at", "2026-11-30-r8");
+const versionMismatch = await probe("version_mismatch", "2026-11-30-r8");
+const docMismatch = await probe("doc_mismatch", "2026-11-30-r8");
+const prefsBusy = await probe("prefs_busy", "2026-11-30-r8");
+const bridgeReject = await probe("reject", "2026-11-30-r8");
 out.push({ missingAt, versionMismatch, docMismatch, prefsBusy, bridgeReject,
   calls, saved });
 """)
@@ -8238,13 +8238,13 @@ window.pywebview = { api: {
 } };
 S.demo = false;
 S.prefs = {};
-ingestTerms({ version: "2026-11-29-r7", accepted_version: "", accepted_at: "" });
+ingestTerms({ version: "2026-11-30-r8", accepted_version: "", accepted_at: "" });
 document.querySelector("#btn-terms-intro-decline").click();
 await Promise.resolve(); await Promise.resolve();
 /* 模拟重启：全新会话状态 + prefs 带回上次拒绝过的版本 */
 S.terms = { version: "", acceptedVersion: "", acceptedAt: "", declined: false,
             prompted: false, unknown: false };
-ingestTerms({ version: "2026-11-29-r7", accepted_version: "" });
+ingestTerms({ version: "2026-11-30-r8", accepted_version: "" });
 const afterRestart = { open: document.querySelector("#dlg-terms-intro").open,
   readerOpen: document.querySelector("#dlg-terms").open,
   declined: S.terms.declined };
@@ -8317,19 +8317,19 @@ out.push({ nullPayload, missing, emptyObject, badType, calls });
         res = run_js(r"""
 S.demo = false;
 S.prefs = { terms_declined_version: "2026-10-27" };
-ingestTerms({ version: "2026-11-29-r7", accepted_version: "" });
+ingestTerms({ version: "2026-11-30-r8", accepted_version: "" });
 /* 版本变化的强弹现在落在首次说明框（从没同意过 → FU01 路由） */
 const firstOpen = document.querySelector("#dlg-terms-intro").open;
 const firstReaderOpen = document.querySelector("#dlg-terms").open;
 document.querySelector("#dlg-terms-intro").close();
-ingestTerms({ version: "2026-11-29-r7", accepted_version: "" });
+ingestTerms({ version: "2026-11-30-r8", accepted_version: "" });
 const againOpen = document.querySelector("#dlg-terms-intro").open;
 document.querySelector("#dlg-terms-intro").close();
 /* 已拒绝过当前版本：不再弹 */
-S.prefs.terms_declined_version = "2026-11-29-r7";
+S.prefs.terms_declined_version = "2026-11-30-r8";
 S.terms = { version: "", acceptedVersion: "", acceptedAt: "", declined: false,
             prompted: false, unknown: false };
-ingestTerms({ version: "2026-11-29-r7", accepted_version: "" });
+ingestTerms({ version: "2026-11-30-r8", accepted_version: "" });
 const declinedOpen = document.querySelector("#dlg-terms-intro").open;
 out.push({ firstOpen, firstReaderOpen, againOpen, declinedOpen });
 """)
@@ -8710,7 +8710,7 @@ out.push({ calls, declined: S.terms.declined,
         res = run_js(r"""
 S.demo = false;
 S.prefs = {};
-ingestTerms({ version: "2026-11-29-r7", accepted_version: "2026-11-29-r7",
+ingestTerms({ version: "2026-11-30-r8", accepted_version: "2026-11-30-r8",
   accepted_at: "2026-10-27 12:00:00" });
 document.querySelector("#btn-help-terms").click();
 const sub = document.querySelector("#dlg-terms-sub");
@@ -8718,7 +8718,7 @@ out.push({
   subHidden: sub.hidden,
   /* vm 假元素不聚合 innerHTML：合并行文案用纯函数 builder 直接断言，
      渲染态（data-tone/computed color/按钮可点）由浏览器场景钉 */
-  line: termsViewOnlyLineHtml("2026-11-29-r7", "2026-10-27 12:00:00"),
+  line: termsViewOnlyLineHtml("2026-11-30-r8", "2026-10-27 12:00:00"),
 });
 """)
         case = res[0]
@@ -8729,7 +8729,7 @@ out.push({
         self.assertIn("《用户协议》与《隐私政策》", text, "书名号整句进状态行")
         self.assertEqual(line.count('class="doc-link" data-doc='), 2,
                          "两处书名号仍是可点的 doc-link 蓝链")
-        self.assertIn("<b>2026-11-29-r7</b>", line, "版本号用 <b> 保留")
+        self.assertIn("<b>2026-11-30-r8</b>", line, "版本号用 <b> 保留")
         self.assertIn("（10-27 12:00 同意）", text,
                       "当年内时间省略年份：月-日 时:分")
         self.assertIn("更新后会再次展示并要求重新同意", text)
@@ -10091,8 +10091,8 @@ class FirstUseAndUpdateModalsTests(unittest.TestCase):
     """FU01/FU02/TM08/TM09（plan 20261108-c3-dialogs decisions 第 1/2 条）：
     首次说明框与条款更新框的打开时机、小框⇄全文往返、勾选门、拒绝路径与数据。"""
 
-    # views/terms.js 的 TERMS_CHANGES 条数（TM09 用其真实内容；r7 补「我的二课」后由 4 条改为 5 条）
-    TERMS_CHANGES_COUNT = 5
+    # views/terms.js 的 TERMS_CHANGES 条数（TM09 用其真实内容；r8 补自动启动后由 5 条改为 6 条）
+    TERMS_CHANGES_COUNT = 6
 
     def test_routing_three_terms_states(self):
         """三种条款状态各开哪个框：从没同意→首次说明框；同意过旧版→条款更新框；
@@ -10133,7 +10133,7 @@ out.push({ neverBox, neverReader, updateBox, updateReader, unknownReader, unknow
         res = run_js(r"""
 window.pywebview = { api: {} };
 S.demo = false; S.prefs = {}; S.terms.prompted = true;
-ingestTerms({ version: "2026-11-29-r7", accepted_version: "2026-10-27-r3", accepted_at: "" });
+ingestTerms({ version: "2026-11-30-r8", accepted_version: "2026-10-27-r3", accepted_at: "" });
 openTerms("banner");
 const box = document.querySelector("#dlg-terms-update");
 out.push({
@@ -10148,7 +10148,7 @@ out.push({
 """)
         r = res[0]
         self.assertTrue(r["open"])
-        self.assertEqual(r["version"], "2026-11-29-r7", "副题新版号读 S.terms.version")
+        self.assertEqual(r["version"], "2026-11-30-r8", "副题新版号读 S.terms.version")
         self.assertEqual(r["from"], "2026-10-27-r3", "副题旧版号读已同意版本")
         self.assertEqual(r["items"], self.TERMS_CHANGES_COUNT, "变更清单条数＝TERMS_CHANGES")
         self.assertEqual(r["badges"], self.TERMS_CHANGES_COUNT, "每条一个「新增」徽章")
@@ -10945,10 +10945,99 @@ out.push({ body, rules: (body.match(/class="rule/g) || []).length,
         block = re.search(r"const TERMS_CHANGES = \[(.*?)\n\];", store, re.S)
         self.assertIsNotNone(block, "条款变更清单要留在 store 里")
         items = re.findall(r'^  "(.*)",?$', block.group(1), re.M)
-        self.assertEqual(len(items), 5)
-        self.assertEqual(FirstUseAndUpdateModalsTests.TERMS_CHANGES_COUNT, 5)
+        self.assertEqual(len(items), 6)
+        self.assertEqual(FirstUseAndUpdateModalsTests.TERMS_CHANGES_COUNT, 6)
         self.assertIn("新增「我的二课」", items[4])
         self.assertIn("只在本次运行里显示，不保存、不外发", items[4])
+
+class AutostartSettingsContractTests(unittest.TestCase):
+    """S5/S8：设置「程序」组新增「登录 Windows 后自动在后台启动」一行与首次确认框。
+
+    文案以 design/prototype/workbench-2026-11/Autostart.dc.html 为准。"""
+
+    def test_row_follows_close_window_row_with_prototype_copy(self):
+        html = read("ui/index.html")
+        drawer = settings_drawer(html)
+        prog = drawer[drawer.index('id="set-prog"'):]
+        at = prog.index("登录 Windows 后自动在后台启动")
+        self.assertLess(prog.index("关闭窗口时"), at, "新行要加在「关闭窗口时」之后")
+        self.assertLess(at, prog.index("版本与更新"), "新行仍在「程序」组里")
+        for text in ("登录进 Windows 之后才启动，停在登录界面时不运行",
+                     "睡眠或合盖时工具也停，到点照样会错过",
+                     "下次登录不会自动启动。", "改成现在这个",
+                     "工具在后台时你不一定看得到电脑通知，建议配好飞书提醒。", "去配置"):
+            self.assertIn(text, prog, "设置行缺文案：%s" % text)
+        for needle in ("autostart-status", "autostart-status-text", "autostart-switch",
+                       "autostart-moved", "btn-autostart-fix",
+                       "autostart-feishu-tip", "btn-autostart-feishu-go"):
+            self.assertIn('id="%s"' % needle, prog, "设置行缺组件 #%s" % needle)
+        switch = prog[prog.index('id="autostart-switch"'):]
+        self.assertIn('role="switch"', switch, "开关要能被读屏认成 switch")
+        self.assertIn('aria-checked="false"', switch, "默认关闭")
+
+    def test_four_states_copy_and_disabled_switch(self):
+        res = run_js(r"""
+const cases = [
+  ["off", { enabled: false, status: "off", mode: "standalone", feishu: true }],
+  ["on-no-feishu", { enabled: true, status: "ok", mode: "installed", feishu: false }],
+  ["moved", { enabled: true, status: "moved", mode: "installed", feishu: true }],
+  ["source", { enabled: false, status: "unsupported", mode: "source", feishu: true }]
+];
+out.push(cases.map((pair) => {
+  S.autostart = pair[1];
+  openSettings("prog");
+  return { label: pair[0], text: $("#autostart-status-text").textContent,
+    disabled: $("#autostart-switch").disabled,
+    movedHidden: $("#autostart-moved").hidden,
+    tipHidden: $("#autostart-feishu-tip").hidden };
+}));
+""")
+        rows = {row["label"]: row for row in res[0]}
+        self.assertEqual(rows["off"]["text"], "没开")
+        self.assertFalse(rows["off"]["disabled"], "关闭态开关要能点")
+        self.assertTrue(rows["off"]["movedHidden"])
+        self.assertTrue(rows["off"]["tipHidden"], "没开时不推飞书")
+        self.assertEqual(rows["on-no-feishu"]["text"], "已开启 · 下次登录时在后台启动")
+        self.assertFalse(rows["on-no-feishu"]["tipHidden"], "开着但没配飞书要出建议条")
+        self.assertEqual(rows["moved"]["text"], "启动项指向的程序不在了")
+        self.assertFalse(rows["moved"]["movedHidden"], "moved 要在行下给黄条")
+        self.assertEqual(rows["source"]["text"], "源码运行时不支持")
+        self.assertTrue(rows["source"]["disabled"], "源码运行时不支持，开关必须禁用")
+
+    def test_confirm_dialog_copy_and_buttons(self):
+        html = read("ui/index.html")
+        start = html.index('<dialog class="dlg dlg-autostart"')
+        block = html[start:html.index("</dialog>", start)]
+        self.assertIn('aria-labelledby="dlg-autostart-title"', block)
+        self.assertIn("登录 Windows 后自动启动？", block)
+        for text in ("每次登录都在后台启动，托盘有图标，", "自动加入照常报名；", "会在启动项里加一项，关掉开关就删掉。"):
+            self.assertIn(text, block, "确认框缺要点：%s" % text)
+        self.assertIn("<b>双击叫回窗口</b>", block)
+        self.assertIn("<b>手动的计划不会替你开始</b>", block)
+        self.assertIn('id="btn-autostart-cancel" type="button">先不打开</button>', block)
+        self.assertIn('id="btn-autostart-confirm" type="button">打开自动启动</button>', block)
+
+    def test_unfinished_plan_banner_copy_and_actions(self):
+        res = run_js(r"""
+S.unfinishedPlan = { rows: [
+  { id: "a", name: "青年创新创业实训沙龙", sign_start: "2026-11-08 14:00:00" },
+  { id: "b", name: "简历门诊", sign_start: "2026-11-08T16:00:00+08:00" } ], count: 2 };
+paintBanners();
+out.push($("#banners").innerHTML);
+""")
+        html = res[0]
+        self.assertIn("<b>上次的报名计划没跑完。</b>重启前这 2 场还没开放，没有替你接着报。", html)
+        self.assertIn("青年创新创业实训沙龙<span>11-08 14:00 开放</span>", html)
+        self.assertIn("简历门诊<span>11-08 16:00 开放</span>", html, "带时区的 ISO 时刻要取学校时区")
+        self.assertIn('data-act="unfinished-ok">知道了</button>', html)
+        self.assertIn('data-act="unfinished-recheck">重新勾上这 2 场</button>', html)
+
+    def test_bridge_methods_are_wired_in_page_scripts(self):
+        scripts = read("ui/app.js")
+        for name in ("autostart_state", "set_autostart", "fix_autostart_entry",
+                     "unfinished_plan_notice", "dismiss_unfinished_plan"):
+            self.assertIn('api("%s"' % name, scripts, "前端要调用桥接方法 %s" % name)
+
 
 if __name__ == "__main__":
     unittest.main()

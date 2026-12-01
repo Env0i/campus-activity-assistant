@@ -30,7 +30,7 @@ from pathlib import Path
 TESTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TESTS))
 
-from fixtures.ui_harness import LOCAL, run_js, page_scripts  # noqa: E402
+from fixtures.ui_harness import LOCAL, run_js, page_scripts, run_native_smoke  # noqa: E402
 
 # 业务现在 = 北京时间 2026-11-06 14:00
 SETUP = r"""
@@ -2127,7 +2127,7 @@ LOCAL = Path(__file__).resolve().parents[2]
 # 「已同意版本 == 当前版本」的判定失效，测试就是要盯住这一点。
 # r6：只补披露（手机访问通道、GitHub 下载、手机配对记录），仍要求重新同意，
 # 旧 r1–r5 的同意记录不再放行。
-TEST_TERMS = "2026-11-29-r7"
+TEST_TERMS = "2026-11-30-r8"
 
 SCHOOL_METHODS = ("check", "list_activities", "login", "grab", "start_plan")
 # 手机能发起的学校动作：都经同一组 Api 方法，门禁必须在方法里而不是在手机页
@@ -3148,6 +3148,179 @@ out.push({ afterScore, afterSettings });
                              "图标态靠 aria-label 保留可读名称：%s" % btn)
         self.assertIn("@media (max-width: 799px)", css)
         self.assertIn(".brand-name { position: absolute;", css, "不到 800 连品牌名也只留标志")
+
+class AutostartWindowBehaviorTests(unittest.TestCase):
+    """窗口隐藏时停走字、恢复可见补一拍；确认框取消不写设置；重新勾上不开始计划。"""
+
+    def test_hidden_window_pauses_tick_and_visible_resumes(self):
+        res = run_js(SETUP + r"""
+let beats = 0;
+window.paintLed = () => { beats += 1; };
+document.hidden = true;
+tick(); tick();
+const whileHidden = beats;
+S.windowHidden = true;
+document.hidden = false;
+tick();
+const whileBackendHidden = beats;
+S.windowHidden = false;
+(window.__docListeners.visibilitychange || []).forEach((fn) => fn());
+out.push({ whileHidden: whileHidden, whileBackendHidden: whileBackendHidden, afterVisible: beats });
+""")
+        r = res[0]
+        self.assertEqual(r["whileHidden"], 0, "document.hidden 时每秒走字与点阵要停")
+        self.assertEqual(r["whileBackendHidden"], 0, "后端报告隐藏时也要停")
+        self.assertEqual(r["afterVisible"], 1, "恢复可见要立刻补拍")
+
+    def test_confirm_dialog_cancel_does_not_enable(self):
+        res = run_js(r"""
+const calls = [];
+window.pywebview = { api: { set_autostart: (...args) => {
+  calls.push(args); return Promise.resolve({ need_confirm: true });
+} } };
+S.autostart = { enabled: false, status: "off", mode: "standalone", feishu: true };
+$("#autostart-switch").click();
+await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+const asked = $("#dlg-autostart").open;
+$("#btn-autostart-cancel").click();
+await Promise.resolve();
+out.push({ asked: asked, calls: calls.map((args) => args.join(",")),
+  openAfter: $("#dlg-autostart").open, enabled: S.autostart.enabled });
+""")
+        r = res[0]
+        self.assertTrue(r["asked"], "第一次打开开关要先弹确认框")
+        self.assertEqual(r["calls"], ["true,false"], "先只问需不需要确认，不能直接写入")
+        self.assertFalse(r["openAfter"], "选「先不打开」要收起确认框")
+        self.assertFalse(r["enabled"], "选「先不打开」不能改开关状态")
+
+    def test_recheck_puts_back_eligible_rows_without_starting_plan(self):
+        res = run_js(SETUP + r"""
+load([mk("p1", "还来得及的"), mk("p3", "已经报了的", { signed: true })]);
+S.selected = new Set();
+S.unfinishedPlan = { rows: [
+  { id: "p1", name: "还来得及的", sign_start: "2026-11-08 14:00:00" },
+  { id: "p2", name: "列表里没有了", sign_start: "2026-11-08 15:00:00" },
+  { id: "p3", name: "已经报了的", sign_start: "2026-11-08 16:00:00" } ], count: 3 };
+let started = 0;
+window.startPlan = () => { started += 1; };
+let cleared = 0;
+window.pywebview = { api: { dismiss_unfinished_plan: () => {
+  cleared += 1; return Promise.resolve({ cleared: true });
+} } };
+paintBanners();
+const evt = { target: { closest: (sel) => (String(sel).indexOf("unfinished-recheck") >= 0
+  ? { dataset: { act: "unfinished-recheck" } } : null) } };
+$("#banners").listeners.click.forEach((fn) => fn(evt));
+await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+out.push({ selected: Array.from(S.selected), started: started, cleared: cleared,
+  keptBack: S.unfinishedPlan.keptBack, banner: $("#banners").textContent });
+""")
+        r = res[0]
+        self.assertEqual(r["selected"], ["p1"], "只放回当前列表里还能勾的场次")
+        self.assertEqual(r["started"], 0, "「重新勾上」只放回勾选，不开始计划")
+        self.assertEqual(r["cleared"], 1, "点过就清掉后端的未完成记录")
+        self.assertEqual(r["keptBack"], 2, "列表里没有的与已报名的都算没放回")
+        self.assertIn("另外 2 场没放回", r["banner"])
+        self.assertNotIn("重新勾上", r["banner"], "点过之后不再给重复放回的按钮")
+
+
+# 可手动冲的定时器：冒烟沙箱把 setTimeout 换成返回 0 的桩，桥接就绪轮询永远走不到
+# 下一拍。这里换成队列，由 after 片段逐轮冲，轮询才会真正往下走。
+BRIDGE_SCHEDULER = r"""
+globalThis.__pending = [];
+globalThis.setTimeout = (fn) => { globalThis.__pending.push(fn); return globalThis.__pending.length; };
+globalThis.__flush = () => {
+  const batch = globalThis.__pending.splice(0, globalThis.__pending.length);
+  batch.forEach((fn) => { try { fn(); } catch (err) { /* 一轮出错不影响下一轮 */ } });
+};
+globalThis.__calls = [];
+"""
+
+SETTLE = r"""
+const settle = async () => {
+  for (let i = 0; i < 12; i += 1) { __flush(); await Promise.resolve(); }
+};
+"""
+
+
+class StartupStateWaitsForBridgeTests(unittest.TestCase):
+    """启动时那几处状态读取要等桥接就绪（决策 021 第 7 条）。
+
+    模块加载那一刻 WebView 还没注入 pywebview.api，此时读状态只会全部失败；之前
+    重启后「按规则自动加入」显示「没开」就是这么来的。这里用真加载复现两种时刻：
+    完全没有桥接、以及只有容器而没有 bootstrap（后者最容易骗过 hasBridge 判断）。
+    """
+
+    def test_startup_state_is_read_after_the_bridge_is_ready(self):
+        res = run_native_smoke([], before=BRIDGE_SCHEDULER, after=SETTLE + r"""
+const calls = globalThis.__calls;
+const state = (name, value) => () => { calls.push(name); return value; };
+/* 北京时间已校准：不校准那条横幅也排在未完成提醒前面 */
+const clockSnap = { owner_id: "o1", generation: 1, state: "ready",
+  epoch_s: 1793100000, tick_s: 1000, sampled_tick_s: 1000,
+  uncertainty_s: 0.5, age_s: 0, source: "ntp" };
+await settle();   /* 没有桥接：轮询会一直排下一拍，但一处状态都不许读 */
+const beforeBridge = calls.slice();
+window.pywebview = { api: {
+  /* 真实的初始化回包：条款已同意、登录会话在 */
+  bootstrap: () => ({ version: "1.2.3",
+    terms: { version: "t-1", accepted_version: "t-1" },
+    login: { present: true, result: "valid", ok: true, hours_left: 20 },
+    business_clock: clockSnap }),
+  clock_snapshot: () => clockSnap,
+  auto_join_state: state("auto_join_state", { ok: true, settings: { enabled: true }, today: 3 }),
+  autostart_state: state("autostart_state",
+    { enabled: true, status: "ok", mode: "installed", feishu: true }),
+  unfinished_plan_notice: state("unfinished_plan_notice", { rows: [
+    { id: "p1", name: "重启前没开放的", sign_start: "2026-11-07 09:00:00" }], count: 1 }),
+  phone_access_state: state("phone_access_state", { ok: false }),
+  advanced_component_location: state("advanced_component_location", { ok: false }),
+} };
+await settle();
+/* 登录横幅优先级更高：按一次成功校验后的口径把登录置为有效，再重画横幅，
+ * 才能看到排在后面的「上次计划没跑完」 */
+S.login.result = "valid"; S.login.present = true; S.login.ok = true;
+paintLogin(); paintBanners();
+out.push({ beforeBridge: beforeBridge, calls: calls.slice(),
+  aj: $("#aj-status-text").textContent,
+  autostart: $("#autostart-status-text").textContent,
+  banner: $("#banners").textContent,
+  notice: S.unfinishedPlan ? { count: S.unfinishedPlan.count,
+    name: (S.unfinishedPlan.rows[0] || {}).name } : null });
+""")
+        self.assertTrue(res["modulesReady"], "模块图要真加载起来")
+        r = res["after"][0]
+        self.assertEqual(r["beforeBridge"], [], "桥接没到时一处启动状态都不读")
+        for name in ("auto_join_state", "autostart_state", "unfinished_plan_notice"):
+            self.assertIn(name, r["calls"], "桥接就绪后要读 " + name)
+        self.assertEqual(r["aj"], "已开启 · 今天选中 3 场", "读到的是真实状态，不是「没开」")
+        self.assertEqual(r["autostart"], "已开启 · 下次登录时在后台启动")
+        self.assertEqual(r["notice"], {"count": 1, "name": "重启前没开放的"},
+                         "没跑完的提醒也要落到界面状态里")
+        self.assertIn("重启前这 1 场还没开放", r["banner"], "横幅要画出来")
+        self.assertIn("重新勾上这 1 场", r["banner"])
+
+    def test_container_without_bootstrap_does_not_count_as_ready(self):
+        """容器在、方法还没注册时也不算就绪：那时读了照样是错的。"""
+        res = run_native_smoke([], before=BRIDGE_SCHEDULER + r"""
+window.pywebview = { api: {
+  auto_join_state: () => { __calls.push("auto_join_state"); return { ok: false }; },
+  autostart_state: () => { __calls.push("autostart_state"); return { enabled: false }; },
+  unfinished_plan_notice: () => { __calls.push("unfinished_plan_notice"); return { rows: [] }; },
+} };
+""", after=SETTLE + r"""
+await settle();
+const notReadyCalls = __calls.slice();
+window.pywebview.api.bootstrap = () => Promise.reject(new Error("没有 bootstrap"));
+await settle();
+out.push({ notReadyCalls: notReadyCalls, calls: __calls.slice() });
+""")
+        r = res["after"][0]
+        self.assertEqual(r["notReadyCalls"], [], "bootstrap 还没注册，一处启动状态都不读")
+        self.assertEqual(r["calls"].count("auto_join_state"), 1, "就绪后才读，且只读一次")
+        self.assertIn("autostart_state", r["calls"])
+        self.assertIn("unfinished_plan_notice", r["calls"])
+
 
 if __name__ == "__main__":
     unittest.main()

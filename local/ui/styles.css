@@ -143,6 +143,13 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .banner .grow { flex: 1; min-width: 0; }
 .banner b { font-weight: 700; }
 .banner .btn { height: 26px; padding: 0 8px; font-size: 12px; }
+/* 多行横幅：标题与场次清单左对齐堆叠，按钮仍靠右；单行横幅保持原样 */
+.banner.banner-stack { align-items: flex-start; }
+.banner-stack .grow { display: block; }
+.banner-list { margin: 6px 0 0; padding: 0; list-style: none; }
+.banner-list li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-top: 1px solid var(--line-warn); }
+.banner-list li span { flex: none; color: var(--ink-3); }
+.banner-acts { display: flex; flex: none; gap: 8px; margin-left: 8px; }
 
 /* 工作台：时刻表在左，计划栏（黑底点阵）在右，宽 25rem；滚动只发生在两栏内部 */
 .work { display: flex; flex: 1 1 auto; gap: 12px; min-height: 0; margin: 12px var(--gutter) 0; }
@@ -1655,6 +1662,9 @@ dialog.dlg[open]::backdrop { animation: dlg-backdrop-in var(--t-in) ease-out; }
 .aj-feishu-tip { background: var(--blue-tint); box-shadow: inset 0 0 0 1px rgba(30,90,140,.25); color: var(--blue); }
 .aj-missing-tip { background: var(--warn-tint); box-shadow: inset 0 0 0 1px var(--line-warn); color: var(--warn); }
 .aj-feishu-tip .btn, .aj-missing-tip .btn { margin-left: auto; }
+/* 设置行下的限制说明：只解释做不到什么，不重复开关状态；缩进对齐标题列 */
+.prog-notes { margin: 0 1.375rem 10px 3.375rem; padding: 0; list-style: none; color: var(--ink-2); font-size: 12px; line-height: 1.6; }
+.prog-notes li { margin: 2px 0; }
 .aj-drop-confirm { margin: 0 16px 12px; }
 .aj-drop-confirm h4 { margin: 0 0 4px; font-size: 14px; color: var(--ink); }
 .dlg-auto-join { width: min(380px, calc(100vw - 32px)); }

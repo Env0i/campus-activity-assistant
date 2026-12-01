@@ -3,6 +3,7 @@
 import { loginBannerHtml } from "../login/view.js";
 import { termsLocked } from "../terms/state.js";
 import { runtimeErrorCopy } from "./state-runtime.js";
+import { unfinishedPlanBannerCandidate } from "./view-autostart.js";
 
 function withCollapseBtn(html, key, canCollapse) {
   if (!canCollapse) return html;
@@ -147,6 +148,8 @@ function collectSecondaryBanners() {
         '刚才又打开了一次，已切回这个窗口。同一台电脑只开一份，免得同一场报两遍。</span><button class="btn btn-ghost" type="button" data-act="second-ok">知道了</button></div>',
     });
   }
+  const unfinished = unfinishedPlanBannerCandidate();
+  if (unfinished) list.push(unfinished);
   const aj = autoJoinBannerCandidate();
   if (aj) list.push(aj);
   const mig = migrationBannerCandidate();

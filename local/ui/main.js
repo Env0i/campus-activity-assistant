@@ -25,6 +25,7 @@ import { wireHelp } from "./features/shell/actions-help.js";
 import { wireSettings } from "./features/shell/actions-settings.js";
 import { wireScore } from "./features/score/actions.js";
 import { loadAutoJoinState, wireAutoJoinSettings } from "./features/shell/actions-auto-join.js";
+import { loadAutostartState, loadUnfinishedPlanNotice, wireAutostart } from "./features/shell/actions-autostart.js";
 import { wireTourExit } from "./features/shell/actions-tour-exit.js";
 
 installLegacyGlobals();
@@ -44,6 +45,7 @@ wireSettings();
 /* 我的二课：设置之后再接，点设置时由它的监听器先收起成绩单；两个抽屉同时只开一个。 */
 wireScore();
 wireAutoJoinSettings();
+wireAutostart();
 wireTourExit();
 wireTour();
 wireHelp();
@@ -86,13 +88,36 @@ $("#btn-stop-yes").addEventListener("click", confirmStopPlan);
  * 会抛 ReferenceError，把 app.js 后面那 40 余处绑定整批带走。放到这里之后，
  * 先挂回名字再绘制，宽档（不画计划栏）行为不变。 */
 applyBand();
-boot().catch((error) => {
+/* 启动时要读的状态一律等桥接就绪：WebView 先注入 api 容器再注册方法，
+ * 模块加载那一刻 window.pywebview 还不存在，这几处早读会静默落空、之后不再补，
+ * 于是自动加入开关、自动启动行、上次没跑完的横幅都停在初始态（前面几处曾经如此）。
+ * 条款没同意也照读：它们只读本机状态，不做学校动作。15 秒没等到桥接就不读，
+ * 与 boot() 自己的失败口径一致。 */
+function loadStartupState() {
+  loadAutoJoinState();
+  loadAutostartState();
+  loadUnfinishedPlanNotice();
+}
+
+boot().then((bridgeReady) => {
+  if (!bridgeReady) return;
+  loadStartupState();
+}).catch((error) => {
   /* 启动链路整体失败同样没有条款依据：先按未知拦住学校动作再报错 */
   markTermsUnknown();
   addLog("[X] 界面初始化失败：" + msg(error));
   render();
 });
-loadAutoJoinState();
+
+/* 窗口从托盘叫回不一定发 visibilitychange：可见或拿到焦点都清掉后端隐藏标记并补一拍。
+ * 隐藏期间不向后端轮询，自动启动因此没有新增对外通信。 */
+function resumeWindow() {
+  if (!window.S || !window.S.windowHidden) return;
+  window.S.windowHidden = false;
+  window.tick();
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) resumeWindow(); });
+window.addEventListener("focus", resumeWindow);
 window.__modulesReady = true;
 window.__replayBackendQueue();
 startPhonePanel();
