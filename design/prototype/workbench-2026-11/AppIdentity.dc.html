@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>改名 Admit 与 Windows 应用身份（决策 022 原型）</title>
+<!-- 静态画板：决策 design/decisions/022-name-and-windows-identity.md 的原型，假数据。
+     上面是新名字与改名后的窗口顶栏，中间是 Windows 里会出现名字的四处，底部列出不改的内部标识。
+     字体与色值照 Score 画板；Windows 界面按系统浅色样式示意。 -->
+<style>
+@font-face{font-family:"Inter";src:url("fonts/InterVariable.woff2") format("woff2");font-weight:100 900}
+@font-face{font-family:"Smiley Sans";src:url("fonts/SmileySans-Oblique.ttf.woff2") format("woff2");font-weight:400}
+:root{--hall:#e8ecef;--paper:#fff;--paper-2:#f4f6f8;--ink:#1a1f24;--ink-2:#4e5964;--ink-3:#616c76;--line:#dde3e8;--line-2:#c5cdd4;
+--blue:#1e5a8c;--blue-tint:#e3edf6;--board:#121513;--on-board:#ecefea;--on-board-2:#a7afa9;--amber:#ffb020;--ok:#146c43;
+--ui:"Inter","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;--title:"Smiley Sans","Microsoft YaHei UI",sans-serif;--win:"Segoe UI","Microsoft YaHei UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;width:1280px;height:600px;background:var(--hall);color:var(--ink);font:13px/1.5 var(--ui);font-feature-settings:"tnum" 1;-webkit-font-smoothing:antialiased}
+.wrap{padding:32px 28px}
+
+/* 顶部：新名字 */
+.head{display:grid;grid-template-columns:430px 1fr;gap:40px;align-items:center}
+.mark{display:flex;align-items:center;gap:18px}
+.mark img{width:78px;height:78px}
+.mark h1{margin:0;font:400 80px/1 var(--title);letter-spacing:.02em}
+.was{margin:14px 0 0 2px;color:var(--ink-3);font-size:13px}
+.frame{border-radius:10px;overflow:hidden;background:var(--hall);box-shadow:0 22px 50px rgba(17,29,38,.16),0 0 0 1px rgba(17,29,38,.12)}
+.tbar{display:flex;align-items:center;gap:8px;height:30px;padding:0 0 0 12px;background:#f3f3f3;font:12px var(--win);color:#1b1b1b}
+.tbar img{width:14px;height:14px}
+.tbar .ctl{margin-left:auto;display:flex}.tbar .ctl span{width:44px;height:30px;display:grid;place-items:center;color:#555}
+.top{display:flex;align-items:center;gap:10px;height:58px;padding:0 18px}
+.top img{width:28px;height:28px}.top b{font:400 22px var(--title);letter-spacing:.04em}
+.clock{margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--ink-3);font-size:12px}.clock em{color:var(--ink);font:500 20px var(--ui);font-style:normal}
+.pill{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:999px;background:#e7f3ec;box-shadow:inset 0 0 0 1px #b9dbc8;color:var(--ok);font-size:12px;font-weight:700}.pill i{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.tool{color:var(--ink);font-size:12.5px;font-weight:600;margin-left:14px}
+
+/* 中间：Windows 里出现名字的地方 */
+.surf{display:grid;grid-template-columns:400px 270px 250px 248px;gap:22px;margin-top:40px;align-items:start}
+.cap{margin:0 0 8px;color:var(--ink-3);font-size:12px}
+.win{border-radius:8px;background:#fbfbfb;box-shadow:0 8px 24px rgba(17,29,38,.12),0 0 0 1px rgba(17,29,38,.1);font:12px/1.4 var(--win),var(--ui);color:#1b1b1b;overflow:hidden}
+.win h3{margin:0;padding:12px 14px 8px;font:600 14px var(--win),var(--ui)}
+.tm{width:100%;border-collapse:collapse}
+.tm th{white-space:nowrap;padding:6px 10px;text-align:left;font-weight:400;color:#5d5d5d;border-bottom:1px solid #e5e5e5}
+.tm td{padding:7px 10px;white-space:nowrap}
+.tm th:first-child,.tm td:first-child{padding-right:6px}
+.tm tr.me td{background:#e6f0fb}
+.tm td img{width:14px;height:14px;vertical-align:-2px;margin-right:6px}
+.tm .g{display:inline-block;width:14px;height:14px;margin-right:6px;border-radius:3px;background:#c9ced3;vertical-align:-2px}
+.prop{padding:4px 14px 12px}
+.prop div{display:grid;grid-template-columns:72px 1fr;gap:8px;padding:4px 0;border-bottom:1px solid #eee}
+.prop div span{color:#5d5d5d}.prop div b{font-weight:400}
+.start{padding:12px}
+.search{height:32px;border-radius:16px;background:#fff;box-shadow:inset 0 0 0 1px #d6d6d6;padding:0 14px;line-height:32px;color:#1b1b1b}
+.best{margin-top:12px;color:#5d5d5d;font-size:11px}
+.hit{display:flex;align-items:center;gap:10px;margin-top:6px;padding:10px;border-radius:6px;background:#e6f0fb}
+.hit img{width:32px;height:32px}.hit b{display:block;font-weight:600;font-size:13px}.hit span{color:#5d5d5d;font-size:11px}
+.toast{border-radius:8px;background:#2b2b2b;color:#fff;box-shadow:0 12px 28px rgba(0,0,0,.24);padding:12px 14px;font:12px var(--win),var(--ui)}
+.toast .app{display:flex;align-items:center;gap:6px;color:#c8c8c8;font-size:11px}.toast .app img{width:12px;height:12px}
+.toast b{display:block;margin:6px 0 2px;font-size:13px}.toast p{margin:0;color:#dedede}
+.tip{display:inline-block;margin-top:14px;padding:5px 9px;border-radius:4px;background:#fbfbfb;box-shadow:0 2px 8px rgba(0,0,0,.18),0 0 0 1px rgba(0,0,0,.08);font:12px var(--win),var(--ui)}
+
+/* 底部：不改的内部标识 */
+.keep{margin-top:40px;padding-top:18px;border-top:1px solid var(--line-2);display:grid;grid-template-columns:220px 1fr;gap:24px}
+.keep h4{margin:0;font-size:14px}.keep h4+p{margin:6px 0 0;color:var(--ink-3);font-size:12px}
+.keep dl{margin:0;display:grid;grid-template-columns:repeat(3,1fr);gap:10px 24px}
+.keep dt{color:var(--ink-3);font-size:12px}.keep dd{margin:2px 0 0;font:500 13px var(--ui);color:var(--ink)}
+</style>
+</head>
+<body><div class="wrap">
+
+<section class="head">
+  <div>
+    <div class="mark"><img src="../../brand/svg/logo.svg" alt=""><h1>Admit</h1></div>
+    <p class="was">取自门票上的 ADMIT ONE：报上了，就是拿到了一张票。原名「校园活动预报名工具」，只改用户看得到的地方，升级不丢数据。</p>
+  </div>
+  <div class="frame">
+    <div class="tbar"><img src="../../brand/svg/logo-small.svg" alt="">Admit<span class="ctl"><span>—</span><span>☐</span><span>✕</span></span></div>
+    <div class="top"><img src="../../brand/svg/logo.svg" alt=""><b>Admit</b><span class="clock">北京时间<em>14:02:37</em></span><span class="pill"><i></i>已登录</span><span class="tool">我的二课</span><span class="tool">设置</span></div>
+  </div>
+</section>
+
+<section class="surf">
+  <div>
+    <p class="cap">任务管理器 → 启动应用（开了自动启动后）</p>
+    <div class="win"><h3>启动应用</h3>
+      <table class="tm">
+        <tr><th>名称</th><th>发布者</th><th>状态</th><th>启动影响</th></tr>
+        <tr><td><span class="g"></span>OneDrive</td><td>Microsoft Corporation</td><td>已启用</td><td>中</td></tr>
+        <tr class="me"><td><img src="../../brand/svg/logo-small.svg" alt="">Admit 二课</td><td>Env0i</td><td>已启用</td><td>低</td></tr>
+        <tr><td><span class="g"></span>Windows 安全中心</td><td>Microsoft Corporation</td><td>已启用</td><td>低</td></tr>
+      </table>
+    </div>
+  </div>
+  <div>
+    <p class="cap">文件属性 → 详细信息</p>
+    <div class="win"><h3>campus-activity-watch.exe</h3>
+      <div class="prop">
+        <div><span>文件说明</span><b>Admit 二课</b></div>
+        <div><span>产品名称</span><b>Admit 二课</b></div>
+        <div><span>产品版本</span><b>随 VERSION</b></div>
+        <div><span>版权</span><b>© Env0i</b></div>
+      </div>
+    </div>
+  </div>
+  <div>
+    <p class="cap">开始菜单搜索</p>
+    <div class="win start"><div class="search">二课</div><p class="best">最佳匹配</p><div class="hit"><img src="../../brand/svg/logo.svg" alt=""><div><b>Admit 二课</b><span>应用</span></div></div></div>
+  </div>
+  <div>
+    <p class="cap">系统通知与托盘提示</p>
+    <div class="toast"><span class="app"><img src="../../brand/svg/logo-small.svg" alt="">Admit</span><b>已按规则选中 1 场</b><p>开放前 10 分钟自动放进报名计划。</p></div>
+    <span class="tip">Admit（后台运行中）</span>
+  </div>
+</section>
+
+<section class="keep">
+  <div><h4>不改的内部标识</h4><p>改了旧版就升级不上，或者找不到已保存的登录。</p></div>
+  <dl>
+    <div><dt>程序文件名</dt><dd>campus-activity-watch.exe</dd></div>
+    <div><dt>安装目录</dt><dd>CampusActivityWatch</dd></div>
+    <div><dt>数据目录</dt><dd>TianSoftActivityPreRegistration</dd></div>
+    <div><dt>发布包文件名</dt><dd>campus-activity-watch-vX.Y.Z-…</dd></div>
+    <div><dt>启动项名字</dt><dd>CampusActivityWatch</dd></div>
+    <div><dt>安装器标识与仓库名</dt><dd>不变</dd></div>
+  </dl>
+</section>
+
+</div></body></html>
