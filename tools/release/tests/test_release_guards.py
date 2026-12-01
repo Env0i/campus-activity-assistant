@@ -9,9 +9,11 @@ release.py 的入口测试也用替身 RUN_GUARDS / stage_local_assets，不发�
 """
 from __future__ import annotations
 
+import ast
 import contextlib
 import importlib.util
 import io
+import os
 import re
 import shutil
 import subprocess
@@ -234,6 +236,86 @@ class WorkflowCommandTests(unittest.TestCase):
         good_only = subprocess.run([bash, "-c", command], capture_output=True, text=True)
         self.assertEqual(0, good_only.returncode,
                          "只有正确脚本时命令不该失败：%r" % (good_only.stdout + good_only.stderr))
+
+
+class ComponentBuildBundleGuardTests(unittest.TestCase):
+    """静态守卫：组件打包的两条 PyInstaller 命令必须收齐动态加载的同级模块。"""
+
+    @staticmethod
+    def _sibling_modules() -> list[str]:
+        path = ROOT / "local" / "infrastructure" / "components" / "component_packages.py"
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        names: list[str] = []
+        for node in ast.walk(tree):
+            if (isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Name)
+                    and node.func.id == "_load_sibling"
+                    and node.args
+                    and isinstance(node.args[0], ast.Constant)
+                    and isinstance(node.args[0].value, str)):
+                names.append(node.args[0].value)
+        return sorted(set(names))
+
+    @staticmethod
+    def _flag_values(command: list[str], flag: str) -> set[str]:
+        values: set[str] = set()
+        for idx, token in enumerate(command):
+            if token == flag and idx + 1 < len(command):
+                values.add(command[idx + 1])
+            elif token.startswith(flag + "="):
+                values.add(token.split("=", 1)[1])
+        return values
+
+    @staticmethod
+    def _env_has_local(env: dict | None) -> bool:
+        if not isinstance(env, dict):
+            return False
+        target = (ROOT / "local").resolve()
+        for entry in str(env.get("PYTHONPATH") or "").split(os.pathsep):
+            if entry and Path(entry).resolve() == target:
+                return True
+        return False
+
+    def _command_covers_siblings(self, command: list[str], siblings: list[str], env: dict | None = None) -> bool:
+        collected = self._flag_values(command, "--collect-submodules") | self._flag_values(command, "--collect-all")
+        if ("infrastructure.components" in collected or "infrastructure" in collected) and self._env_has_local(env):
+            return True
+        hidden = self._flag_values(command, "--hidden-import")
+        return all(f"infrastructure.components.{name}" in hidden for name in siblings)
+
+    def test_build_advanced_collects_all_dynamic_component_siblings(self):
+        """2026-12-01 漏打事故守卫：component_packages._load_sibling 加载的模块必须在打包清单里。
+
+        1.3.1 起验证码识别组件打包时漏收 component_manifest 等五个同级模块，导致运行时
+        advanced_helper 导入即报错并返回 component_failed。两条 PyInstaller 命令都必须收齐。
+        """
+        siblings = self._sibling_modules()
+        self.assertTrue(siblings, "component_packages.py 应声明 _load_sibling 模块")
+        builder = _load_module("build_advanced_for_guard_test", ROOT / "local" / "build" / "build_advanced.py")
+        invocations: list[tuple[list[str], dict | None]] = []
+        with tempfile.TemporaryDirectory(dir=tempfile.gettempdir()) as tmp:
+            root = Path(tmp)
+
+            def fake_run(command, **kwargs):
+                invocations.append((list(command), kwargs.get("env")))
+                dist_dir = Path(command[command.index("--distpath") + 1]) / "feature-helper"
+                dist_dir.mkdir(parents=True, exist_ok=True)
+                (dist_dir / "feature-helper.exe").write_bytes(b"MZfake")
+                return mock.Mock(returncode=0)
+
+            with mock.patch.object(builder.importlib.util, "find_spec", return_value=object()), \
+                    mock.patch.object(builder.subprocess, "run", side_effect=fake_run), \
+                    mock.patch.object(builder.cp, "supported", return_value=True), \
+                    mock.patch.object(builder.cp, "validate_directory", return_value=None), \
+                    mock.patch.object(builder.cp, "_helper", return_value={"ok": True}):
+                run_root = root / "artifact_run"
+                run_root.mkdir()
+                builder._pyinstaller_directory("relogin_ocr", run_root, ("ddddocr", "onnxruntime"))
+                builder._build_legacy("relogin_ocr", str(root / "legacy_out"))
+        self.assertEqual(2, len(invocations))
+        for idx, (cmd, env) in enumerate(invocations):
+            self.assertTrue(self._command_covers_siblings(cmd, siblings, env),
+                            f"第 {idx + 1} 条 PyInstaller 命令漏收 {siblings}: {cmd}")
 
 
 if __name__ == "__main__":

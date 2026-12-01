@@ -61,14 +61,37 @@ def _check_platform_and_dependencies(dependencies, *, require_pyinstaller=True):
         raise ValueError("Missing dependencies: " + ", ".join(missing))
 
 
+def _pyinstaller_env():
+    """PyInstaller 在构造 Analysis(pathex=...) 前执行 collect_submodules，需靠 PYTHONPATH 找到 local/。"""
+    env = os.environ.copy()
+    existing = env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = str(LOCAL) if not existing else str(LOCAL) + os.pathsep + existing
+    return env
+
+
+def _pyinstaller_base_command(run_root):
+    """两条组件打包命令共用基础参数：显式收齐动态加载的 infrastructure.components 子模块。"""
+    return [sys.executable, "-m", "PyInstaller", "--noconfirm", "--onedir", "--console",
+            "--name", "feature-helper", "--paths", str(LOCAL),
+            "--collect-submodules", "infrastructure.components",
+            "--distpath", str(run_root / "dist"), "--workpath", str(run_root / "work"),
+            "--specpath", str(run_root)]
+
+
+def _verify_runtime_helper(executable, feature):
+    """构建后门禁：所有运行时包跑 --probe；验证码识别再跑空图 op=ocr 挡住漏打模块。"""
+    cp._helper(executable, feature=feature, probe=True)
+    if feature == "relogin_ocr":
+        result = cp._helper(executable, feature=feature, payload={"op": "ocr", "image": ""})
+        if not isinstance(result, dict) or result.get("ok") is not True:
+            raise ValueError("ocr_smoke_failed")
+
+
 def _pyinstaller_directory(feature, run_root, dependencies):
     wrapper = run_root / "entry.py"
     wrapper.write_text("from advanced_helper import main\nraise SystemExit(main(%r))\n" % feature,
                        encoding="utf-8")
-    command = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--onedir", "--console",
-               "--name", "feature-helper", "--paths", str(LOCAL),
-               "--distpath", str(run_root / "dist"), "--workpath", str(run_root / "work"),
-               "--specpath", str(run_root)]
+    command = _pyinstaller_base_command(run_root)
     for name in dependencies:
         command.extend(["--collect-all", name])
     if feature == "phone_control":
@@ -76,7 +99,7 @@ def _pyinstaller_directory(feature, run_root, dependencies):
     else:
         command.extend(["--exclude-module", "segno"])
     command.append(str(wrapper))
-    subprocess.run(command, check=True)
+    subprocess.run(command, check=True, env=_pyinstaller_env())
     directory = run_root / "dist" / "feature-helper"
     if not directory.is_dir():
         raise ValueError("PyInstaller output missing: %s" % directory)
@@ -183,7 +206,7 @@ def _finish_artifact(artifact, output, run_root, directory, manifest):
     _validate_artifact_directory(directory, artifact)
     entry = manifest.get("entry")
     if entry and manifest["role"] == "runtime":
-        cp._helper(directory / entry, feature=manifest["feature"], probe=True)
+        _verify_runtime_helper(directory / entry, manifest["feature"])
     archive = output / ("%s-%s-windows-x64.zip" % (artifact, cp.version()))
     _zip_directory(directory, archive)
     total = sum(p.stat().st_size for p in directory.rglob("*") if p.is_file())
@@ -219,10 +242,7 @@ def _build_legacy(feature, output_dir, cloudflared=None):
     wrapper = run_root / "entry.py"
     wrapper.write_text("from advanced_helper import main\nraise SystemExit(main(%r))\n" % feature,
                        encoding="utf-8")
-    command = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--onedir", "--console",
-               "--name", "feature-helper", "--paths", str(LOCAL),
-               "--distpath", str(run_root / "dist"), "--workpath", str(run_root / "work"),
-               "--specpath", str(run_root)]
+    command = _pyinstaller_base_command(run_root)
     for name in dependencies:
         command.extend(["--collect-all", name])
     # 避免 phone 的静态分析把可选 OCR 打进同一个组件。
@@ -231,7 +251,7 @@ def _build_legacy(feature, output_dir, cloudflared=None):
     else:
         command.extend(["--exclude-module", "segno", *_legacy_ocr_data_args()])
     command.append(str(wrapper))
-    subprocess.run(command, check=True)
+    subprocess.run(command, check=True, env=_pyinstaller_env())
     directory = run_root / "dist" / "feature-helper"
     cloudflare = None
     if feature == "phone_control":
@@ -260,7 +280,7 @@ def _build_legacy(feature, output_dir, cloudflared=None):
         manifest["cloudflared"] = cloudflare
     (directory / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     cp.validate_directory(directory, feature)
-    cp._helper(directory / "feature-helper.exe", feature=feature, probe=True)
+    _verify_runtime_helper(directory / "feature-helper.exe", feature)
     archive = output / ("%s-%s-windows-x64.zip" % (feature, cp.version()))
     with zipfile.ZipFile(archive, "x", compression=zipfile.ZIP_DEFLATED) as package:
         for path in sorted(directory.rglob("*")):

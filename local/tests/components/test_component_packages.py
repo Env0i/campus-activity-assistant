@@ -1546,5 +1546,83 @@ class BuilderTests(unittest.TestCase):
             self.assertIn("charsets-school.json", metadata)
             self.assertEqual(metadata["charsets-school.json"]["image"], [-1, 64])
 
+    def test_ocr_runtime_smoke_gate_runs_empty_ocr_and_blocks_zip_on_failure(self):
+        with tempfile.TemporaryDirectory(dir=TMP_ROOT) as tmp:
+            root = Path(tmp)
+
+            def fake_pyinstaller(feature, location, dependencies):
+                folder = location / "dist" / "feature-helper"
+                folder.mkdir(parents=True)
+                (folder / "feature-helper.exe").write_bytes(b"MZfake")
+                return folder
+
+            with mock.patch.object(builder.importlib.util, "find_spec", return_value=object()), \
+                    mock.patch.object(builder, "_pyinstaller_directory", side_effect=fake_pyinstaller), \
+                    mock.patch.object(builder.cp, "_helper", return_value={"ok": True}) as helper:
+                ok_res = builder.build("relogin_ocr_runtime", root / "ok")
+            self.assertTrue(Path(ok_res["archive"]).is_file())
+            self.assertEqual(len(helper.call_args_list), 2)
+            self.assertTrue(helper.call_args_list[0].kwargs.get("probe"))
+            self.assertEqual(helper.call_args_list[1].kwargs.get("payload"), {"op": "ocr", "image": ""})
+
+            def fail_on_ocr(*args, **kwargs):
+                if kwargs.get("probe"):
+                    return {"ok": True}
+                return {"ok": False, "error": "component_failed"}
+
+            fail_dir = root / "fail"
+            with mock.patch.object(builder.importlib.util, "find_spec", return_value=object()), \
+                    mock.patch.object(builder, "_pyinstaller_directory", side_effect=fake_pyinstaller), \
+                    mock.patch.object(builder.cp, "_helper", side_effect=fail_on_ocr):
+                with self.assertRaises(ValueError):
+                    builder.build("relogin_ocr_runtime", fail_dir)
+            self.assertEqual(list(fail_dir.rglob("*.zip")), [])
+
+    def test_legacy_ocr_smoke_gate_runs_empty_ocr_and_blocks_zip_on_failure(self):
+        with tempfile.TemporaryDirectory(dir=TMP_ROOT) as tmp:
+            root = Path(tmp)
+
+            def fake_run(command, **kwargs):
+                folder = Path(command[command.index("--distpath") + 1]) / "feature-helper"
+                folder.mkdir(parents=True)
+                (folder / "feature-helper.exe").write_bytes(b"MZfake")
+
+            with mock.patch.object(builder.importlib.util, "find_spec", return_value=object()), \
+                    mock.patch.object(builder.subprocess, "run", side_effect=fake_run), \
+                    mock.patch.object(builder.cp, "_helper", return_value={"ok": True}) as helper:
+                ok_res = builder.build("relogin_ocr", root / "ok")
+            self.assertTrue(Path(ok_res["archive"]).is_file())
+            self.assertEqual(helper.call_args_list[1].kwargs.get("payload"), {"op": "ocr", "image": ""})
+
+            def fail_on_ocr(*args, **kwargs):
+                if kwargs.get("probe"):
+                    return {"ok": True}
+                raise builder.cp.PackageError("helper_failed")
+
+            fail_dir = root / "fail"
+            with mock.patch.object(builder.importlib.util, "find_spec", return_value=object()), \
+                    mock.patch.object(builder.subprocess, "run", side_effect=fake_run), \
+                    mock.patch.object(builder.cp, "_helper", side_effect=fail_on_ocr):
+                with self.assertRaises(builder.cp.PackageError):
+                    builder.build("relogin_ocr", fail_dir)
+            self.assertEqual(list(fail_dir.rglob("*.zip")), [])
+
+    def test_phone_runtime_does_not_run_ocr_smoke_gate(self):
+        with tempfile.TemporaryDirectory(dir=TMP_ROOT) as tmp:
+            root = Path(tmp)
+
+            def fake_pyinstaller(feature, location, dependencies):
+                folder = location / "dist" / "feature-helper"
+                folder.mkdir(parents=True)
+                (folder / "feature-helper.exe").write_bytes(b"MZfake")
+                return folder
+
+            with mock.patch.object(builder.importlib.util, "find_spec", return_value=object()), \
+                    mock.patch.object(builder, "_pyinstaller_directory", side_effect=fake_pyinstaller), \
+                    mock.patch.object(builder.cp, "_helper", return_value={"ok": True}) as helper:
+                builder.build("phone_control_runtime", root)
+            self.assertEqual(len(helper.call_args_list), 1)
+            self.assertTrue(helper.call_args_list[0].kwargs.get("probe"))
+
 if __name__ == "__main__":
     unittest.main()

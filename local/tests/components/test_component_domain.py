@@ -54,6 +54,7 @@ class ComponentCheckTimeoutTests(unittest.TestCase):
 
 import base64
 import tempfile
+import threading
 import types
 from unittest import mock
 
@@ -569,6 +570,104 @@ class FeatureStateWaitFieldsTests(unittest.TestCase):
             row = af.feature_state(prefs, root=self.root, frozen=True,
                                    clock=self._clock)[af.PHONE_CONTROL]
         self.assertNotIn("read_error", row)
+
+
+class OcrSelfCheckTests(unittest.TestCase):
+    """C3：冻结态验证码识别组件可用时后台自检一次，失败进 failed 且不就绪，重装后清缓存。"""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory(dir=tempfile.gettempdir())
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self.addCleanup(lambda: af.clear_ocr_self_check(root=self.root))
+
+    def _installed(self):
+        return {"available": True, "source": "split", "error": "", "version": "1.4.2"}
+
+    def test_frozen_ocr_self_check_runs_once_in_background_without_blocking(self):
+        prefs = {"advanced_features": {af.RELOGIN_OCR: True}}
+        started, release = threading.Event(), threading.Event()
+        calls = []
+
+        def fake_invoke(key, payload, *, root=None):
+            calls.append((key, payload, root))
+            started.set()
+            release.wait(2.0)
+            return {"ok": True, "feature": af.RELOGIN_OCR, "protocol": 1, "code": ""}
+
+        with mock.patch.object(af.component_packages, "feature_status", return_value=self._installed()), \
+                mock.patch.object(af.component_packages, "invoke", side_effect=fake_invoke):
+            first = af.feature_state(prefs, root=self.root, frozen=True)[af.RELOGIN_OCR]
+            self.assertTrue(started.wait(2.0), "后台自检应在非阻塞返回后启动")
+            second = af.feature_state(prefs, root=self.root, frozen=True)[af.RELOGIN_OCR]
+            self.assertEqual(first["status"], "ready")
+            self.assertEqual(second["status"], "ready")
+            self.assertEqual(len(calls), 1, "同进程内只应触发一次后台自检")
+            release.set()
+            af._wait_ocr_self_check(root=self.root)
+            third = af.feature_state(prefs, root=self.root, frozen=True)[af.RELOGIN_OCR]
+            self.assertTrue(af.feature_ready(prefs, af.RELOGIN_OCR, root=self.root, frozen=True))
+        self.assertEqual(third["status"], "ready")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][:2], (af.RELOGIN_OCR, {"op": "ocr", "image": ""}))
+
+    def test_frozen_ocr_self_check_failure_marks_failed_and_not_ready(self):
+        prefs = {"advanced_features": {af.RELOGIN_OCR: True}}
+        cases = (
+            ("component_failed", {"ok": False, "error": "component_failed"}),
+            ("package_error", af.component_packages.PackageError("helper_failed")),
+        )
+        for label, effect in cases:
+            with self.subTest(case=label), tempfile.TemporaryDirectory(dir=tempfile.gettempdir()) as d:
+                sub_root = Path(d)
+                self.addCleanup(lambda r=sub_root: af.clear_ocr_self_check(root=r))
+                with mock.patch.object(af.component_packages, "feature_status", return_value=self._installed()), \
+                        mock.patch.object(af.component_packages, "invoke", side_effect=[effect]):
+                    af.feature_state(prefs, root=sub_root, frozen=True)
+                    af._wait_ocr_self_check(root=sub_root)
+                    row = af.feature_state(prefs, root=sub_root, frozen=True)[af.RELOGIN_OCR]
+                    ready = af.feature_ready(prefs, af.RELOGIN_OCR, root=sub_root, frozen=True)
+                self.assertEqual(row["status"], "failed")
+                self.assertFalse(row["available"])
+                self.assertFalse(row["ready"])
+                self.assertEqual(row["error"], "component_failed")
+                self.assertFalse(ready)
+
+    def test_reinstall_and_change_notification_clear_self_check_cache(self):
+        prefs = {"advanced_features": {af.RELOGIN_OCR: True}}
+        with mock.patch.object(af.component_packages, "feature_status", return_value=self._installed()), \
+                mock.patch.object(af.component_packages, "invoke",
+                                  side_effect=[{"ok": False, "error": "component_failed"}, {"ok": True, "code": ""}]):
+            af.feature_state(prefs, root=self.root, frozen=True)
+            af._wait_ocr_self_check(root=self.root)
+            self.assertEqual(af.feature_state(prefs, root=self.root, frozen=True)[af.RELOGIN_OCR]["status"], "failed")
+            with mock.patch.object(af.component_packages, "install", return_value={"ok": True}):
+                af.install_feature(af.RELOGIN_OCR, frozen=True, root=self.root, archive="ocr.zip")
+            af.feature_state(prefs, root=self.root, frozen=True)
+            af._wait_ocr_self_check(root=self.root)
+            row = af.feature_state(prefs, root=self.root, frozen=True)[af.RELOGIN_OCR]
+            self.assertEqual(row["status"], "ready")
+            self.assertTrue(af.feature_ready(prefs, af.RELOGIN_OCR, root=self.root, frozen=True))
+        af.clear_ocr_self_check(root=self.root)
+        with mock.patch.object(af.component_packages, "feature_status", return_value=self._installed()), \
+                mock.patch.object(af.component_packages, "invoke",
+                                  side_effect=[{"ok": False, "error": "component_failed"}, {"ok": True, "code": ""}]) as inv:
+            af.feature_state(prefs, root=self.root, frozen=True)
+            af._wait_ocr_self_check(root=self.root)
+            self.assertFalse(af.feature_ready(prefs, af.RELOGIN_OCR, root=self.root, frozen=True))
+            af.component_packages._notify_changed(af.RELOGIN_OCR, self.root)
+            af.feature_state(prefs, root=self.root, frozen=True)
+            af._wait_ocr_self_check(root=self.root)
+            self.assertTrue(af.feature_ready(prefs, af.RELOGIN_OCR, root=self.root, frozen=True))
+            self.assertEqual(inv.call_count, 2)
+
+    def test_source_mode_never_runs_ocr_self_check(self):
+        prefs = {"advanced_features": {af.RELOGIN_OCR: True}}
+        with mock.patch.object(af, "module_available", return_value=True), \
+                mock.patch.object(af.component_packages, "invoke") as invoke:
+            row = af.feature_state(prefs, root=self.root, frozen=False)[af.RELOGIN_OCR]
+        self.assertEqual(row["status"], "ready")
+        invoke.assert_not_called()
 
 # ==================== 源自 test_reason_maps.py ====================
 """下载失败原因映射的一致性守卫。

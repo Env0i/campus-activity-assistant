@@ -54,6 +54,21 @@ _ARTIFACT_STATUS_CACHE = {}
 # 探测要起子进程，不能每次状态查询都在全局锁里跑一遍；哈希核对不走这份缓存。
 _CLOUDFLARED_PROBE_CACHE = {}
 _TRANSACTION_LOCAL = threading.local()
+_CHANGE_LISTENERS = []
+
+
+def register_change_listener(listener) -> None:
+    """组件安装、切换或移除完成后通知观察方清理运行期缓存。"""
+    if listener not in _CHANGE_LISTENERS:
+        _CHANGE_LISTENERS.append(listener)
+
+
+def _notify_changed(feature: str, root) -> None:
+    for listener in tuple(_CHANGE_LISTENERS):
+        try:
+            listener(feature, root)
+        except Exception:  # noqa: BLE001 - 清理回调异常不能打断事务主路径
+            pass
 
 
 class PackageError(ValueError):
@@ -196,12 +211,16 @@ def status(key, *, root=None):
 
 @_transactional
 def install(archive, key, *, root=None):
-    return _tx_mod.install(archive, key, root=root)
+    result = _tx_mod.install(archive, key, root=root)
+    _notify_changed(key, root)
+    return result
 
 
 @_transactional
 def remove(key, *, root=None):
-    return _tx_mod.remove(key, root=root)
+    result = _tx_mod.remove(key, root=root)
+    _notify_changed(key, root)
+    return result
 
 
 @_transactional
@@ -213,7 +232,9 @@ def artifact_status(artifact_id, *, root=None):
 @_transactional
 def install_artifact(archive, artifact_id, *, root=None):
     """安装单个 schema2 资产，旧 feature 目录不参与换位。"""
-    return _artifacts_mod.install_artifact(archive, artifact_id, root=root)
+    result = _artifacts_mod.install_artifact(archive, artifact_id, root=root)
+    _notify_changed(ARTIFACTS[_artifact_key(artifact_id)]["feature"], root)
+    return result
 
 
 @_transactional
@@ -229,7 +250,9 @@ def cache_artifact(archive, artifact_id, *, root=None, expect_content_sha256=Non
 
 @_transactional
 def commit_artifact_group(feature, artifacts, *, root=None):
-    return _artifacts_mod.commit_artifact_group(feature, artifacts, root=root)
+    result = _artifacts_mod.commit_artifact_group(feature, artifacts, root=root)
+    _notify_changed(feature, root)
+    return result
 
 
 @_transactional
@@ -243,9 +266,12 @@ def feature_status(key, *, root=None):
     return _artifacts_mod.feature_status(key, root=root)
 
 
-@_transactional
 def invoke(key, payload, *, root=None):
-    return _artifacts_mod.invoke(key, payload, root=root)
+    # 没有安装目录时直接判缺失，避免给只读或自检调用造出空目录与锁文件。
+    if not _root(root).is_dir():
+        raise PackageError("component_missing")
+    with _LOCK, _file_transaction(root):
+        return _artifacts_mod.invoke(key, payload, root=root)
 
 
 @_transactional

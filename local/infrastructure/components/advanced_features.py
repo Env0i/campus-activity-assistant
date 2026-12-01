@@ -60,6 +60,94 @@ _PACKAGE_CACHE_LOCK = threading.Lock()
 # 等了多久」，要用单调时钟累计（改系统时间不能让它跳），读成功或读错即清零。
 # 用单调时钟是因为这是「等了多久」，不是业务时刻。
 _LOCK_WAIT_START = {}
+# 冻结态验证码识别组件的进程内自检缓存：按解析后的 root 记结果（running/ok/failed），
+# 配合代次计数避免旧组件自检晚返回覆盖新装组件。
+_OCR_SELF_CHECK_LOCK = threading.Lock()
+_OCR_SELF_CHECK: dict[str, str] = {}
+_OCR_SELF_CHECK_GEN: dict[str, int] = {}
+_OCR_SELF_CHECK_THREADS: dict[str, threading.Thread] = {}
+
+
+def _self_check_key(root) -> str:
+    return "" if root is None else str(Path(root).resolve())
+
+
+def clear_ocr_self_check(*, root=None) -> None:
+    """重新安装、切换或移除验证码识别组件后清空进程内自检缓存，下次查询重新自检。"""
+    root_key = _self_check_key(root)
+    with _OCR_SELF_CHECK_LOCK:
+        _OCR_SELF_CHECK_GEN[root_key] = _OCR_SELF_CHECK_GEN.get(root_key, 0) + 1
+        _OCR_SELF_CHECK.pop(root_key, None)
+        _OCR_SELF_CHECK_THREADS.pop(root_key, None)
+    raw_key = str(root) if root is not None else ""
+    with _PACKAGE_CACHE_LOCK:
+        for cache_key in [k for k in _PACKAGE_CACHE
+                          if k[1] == RELOGIN_OCR and (k[0] == raw_key or _self_check_key(k[0] or None) == root_key)]:
+            _PACKAGE_CACHE.pop(cache_key, None)
+
+
+def _wait_ocr_self_check(*, root=None, timeout: float = 5.0) -> None:
+    """仅供离线测试同步等待后台自检线程收尾；界面线程不调用。"""
+    with _OCR_SELF_CHECK_LOCK:
+        thread = _OCR_SELF_CHECK_THREADS.get(_self_check_key(root))
+    if thread is not None and thread.is_alive():
+        thread.join(timeout=timeout)
+
+
+def _run_ocr_self_check(root, root_key: str, generation: int) -> None:
+    outcome = "failed"
+    try:
+        result = component_packages.invoke(RELOGIN_OCR, {"op": "ocr", "image": ""}, root=root)
+        if isinstance(result, dict) and result.get("ok") is True and result.get("error") != "component_failed":
+            outcome = "ok"
+    except PrefsLockTimeout:
+        # 仅遇到短时事务锁占用时放弃本次记录，下次查询重新自检，不误判为组件损坏。
+        with _OCR_SELF_CHECK_LOCK:
+            if _OCR_SELF_CHECK_GEN.get(root_key, 0) == generation and _OCR_SELF_CHECK.get(root_key) == "running":
+                _OCR_SELF_CHECK.pop(root_key, None)
+        return
+    except Exception:  # noqa: BLE001 - 任何启动或协议故障都判自检失败，界面引导重新安装
+        outcome = "failed"
+    with _OCR_SELF_CHECK_LOCK:
+        if _OCR_SELF_CHECK_GEN.get(root_key, 0) == generation:
+            _OCR_SELF_CHECK[root_key] = outcome
+
+
+def _overlay_ocr_self_check_failure(package: dict, root) -> dict:
+    with _OCR_SELF_CHECK_LOCK:
+        failed = _OCR_SELF_CHECK.get(_self_check_key(root)) == "failed"
+    if failed and package.get("available"):
+        return dict(package, available=False, error="component_failed")
+    return package
+
+
+def _apply_ocr_self_check(package: dict, root) -> dict:
+    if not package.get("available"):
+        return package
+    root_key = _self_check_key(root)
+    thread = None
+    with _OCR_SELF_CHECK_LOCK:
+        state = _OCR_SELF_CHECK.get(root_key)
+        if state == "failed":
+            return dict(package, available=False, error="component_failed")
+        if state is None:
+            generation = _OCR_SELF_CHECK_GEN.get(root_key, 0)
+            _OCR_SELF_CHECK[root_key] = "running"
+            thread = threading.Thread(
+                target=_run_ocr_self_check, args=(root, root_key, generation),
+                name="ocr-self-check", daemon=True)
+            _OCR_SELF_CHECK_THREADS[root_key] = thread
+    if thread is not None:
+        thread.start()
+    return package
+
+
+def _on_component_changed(feature: str, root=None) -> None:
+    if str(feature) == RELOGIN_OCR:
+        clear_ocr_self_check(root=root)
+
+
+component_packages.register_change_listener(_on_component_changed)
 
 
 def _enabled(prefs: dict | None, key: str) -> bool:
@@ -105,7 +193,7 @@ def _frozen_package(key: str, root, clock) -> dict:
         if cached is not None:
             payload = dict(cached, busy=True, lock_wait_s=lock_wait_s,
                            check_timed_out=check_timed_out(lock_wait_s))
-            return payload
+            return _overlay_ocr_self_check_failure(payload, root) if key == RELOGIN_OCR else payload
         return {"available": False, "source": "imported", "error": "", "version": "",
                 "busy": True, "checking": True,
                 "lock_wait_s": lock_wait_s,
@@ -117,9 +205,12 @@ def _frozen_package(key: str, root, clock) -> dict:
             cached = _PACKAGE_CACHE.get(cache_key)
             _LOCK_WAIT_START.pop(cache_key, None)
         if cached is not None:
-            return dict(cached, read_error=True)
+            payload = dict(cached, read_error=True)
+            return _overlay_ocr_self_check_failure(payload, root) if key == RELOGIN_OCR else payload
         return {"available": False, "source": "imported", "error": "", "version": "",
                 "busy": True, "checking": True, "read_error": True}
+    if key == RELOGIN_OCR:
+        package = _apply_ocr_self_check(package, root)
     slim = {"available": package["available"], "source": package["source"],
             "error": package["error"], "version": str(package.get("version") or "")}
     with _PACKAGE_CACHE_LOCK:
@@ -189,10 +280,13 @@ def install_feature(
             return {"ok": False, "error": "package_required",
                     "text": "请选择与当前版本相同、来源可信的组件 ZIP。"}
         try:
-            return component_packages.install(archive, key, root=root)
+            result = component_packages.install(archive, key, root=root)
         except (component_packages.PackageError, OSError, ValueError, zipfile.BadZipFile):
             return {"ok": False, "error": "component_import_failed",
                     "text": "组件未导入。请检查来源、版本及完整性，原有组件仍保留。"}
+        if key == RELOGIN_OCR and isinstance(result, dict) and result.get("ok"):
+            clear_ocr_self_check(root=root)
+        return result
     if module_available(spec.module):
         # 源码环境已装好依赖时只启用；冻结态始终走独立组件。
         return {"ok": True, "feature": key, "text": "%s已启用" % spec.title}
@@ -291,5 +385,5 @@ def allowed_feature(key: str) -> bool:
 __all__ = [
     "FEATURES", "PHONE_CONTROL", "RELOGIN_OCR", "allowed_feature",
     "feature_state", "feature_ready", "install_feature", "module_available",
-    "classify_captcha",
+    "classify_captcha", "clear_ocr_self_check",
 ]
