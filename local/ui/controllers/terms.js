@@ -336,7 +336,7 @@ function acceptTerms() {
     updateControls();
     if (typeof paintLogin === "function") paintLogin();   /* 打开着的登录卡立刻换回正常样子 */
     /* 补加载是程序自己发起的（U2/U3）：列表已有内容走后台轮，空着才走前台轮 */
-    if (hasBridge()) refresh(true, S.items.length ? { background: true } : undefined); /* 完整成功最多补加载一次 */
+    postTermsConsentRefresh(); /* 完整成功最多补加载一次并同步自动加入前提 */
     focusHelpButton();
     resumeTermsTour(); /* 打开时让位的引导回原步骤 */
     runDeferredIntro(); /* boot 被条款推迟的首次欢迎/引导只继续一次 */
@@ -362,6 +362,12 @@ function termsSaveTimeout(seq) {
 
 /* 重新确认状态：只读一次 bootstrap 的条款快照（不调用 boot/refresh/check/
  * list），不写任何东西——按本机事实收口未确认态。 */
+function postTermsConsentRefresh() {
+  if (!hasBridge()) return;
+  refresh(true, S.items.length ? { background: true } : undefined);
+  if (typeof receiveAutoJoin === "function") void receiveAutoJoin({ reload: true });
+}
+
 function recheckTerms() {
   if (S.terms.saving || !S.terms.unconfirmed) return;
   if (!termsDialogIsOpen()) return;
@@ -397,7 +403,7 @@ function recheckTerms() {
       paintBanners();
       updateControls();
       /* 同 acceptTerms 成功路径：程序自己发起的补加载，有列表走后台轮 */
-      if (hasBridge()) refresh(true, S.items.length ? { background: true } : undefined);
+      postTermsConsentRefresh();
       focusHelpButton();
       resumeTermsTour();
       runDeferredIntro();

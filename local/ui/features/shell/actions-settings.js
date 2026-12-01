@@ -7,6 +7,40 @@ import { paintOcrDownload } from "../components/view-ocr.js";
 import { paintFeishuRow } from "./view-feishu.js";
 import { paintAutoJoinSettings } from "./view-auto-join.js";
 import { paintAutostartRow } from "./view-autostart.js";
+import { mergeAutoJoinState } from "../plan/state-auto-join.js";
+
+function applyAutostartPayload(st) {
+  if (!st || typeof st !== "object" || typeof S === "undefined") return;
+  S.autostart = {
+    enabled: !!st.enabled,
+    status: String(st.status || "off"),
+    mode: String(st.mode || "standalone"),
+    feishu: !!st.feishu,
+  };
+  if (typeof paintAutostartRow === "function") paintAutostartRow();
+}
+
+/* 设置抽屉与前提动作共用：重新取自动加入（及可选自动启动）状态 */
+export function refreshPrereqStates(options) {
+  const opts = options || {};
+  if ((typeof hasBridge === "function" && !hasBridge()) || typeof api !== "function") {
+    return Promise.resolve();
+  }
+  const tasks = [
+    api("auto_join_state").then((st) => {
+      if (st && st.ok && typeof S !== "undefined") {
+        S.autoJoin = mergeAutoJoinState(S.autoJoin, { state: st });
+        if (typeof paintAutoJoinSettings === "function") paintAutoJoinSettings();
+        if (typeof paintBanners === "function") paintBanners();
+        if (typeof render === "function") render();
+      }
+    }).catch(() => {}),
+  ];
+  if (opts.includeAutostart) {
+    tasks.push(api("autostart_state").then(applyAutostartPayload).catch(() => {}));
+  }
+  return Promise.all(tasks);
+}
 
 export function openSettings(section) {
   const drawer = $("#settings");
@@ -58,6 +92,7 @@ function refreshSettings() {
   paintAutoJoinSettings();
   paintAutostartRow();
   if (!OcrPanel.location) void ocrLoadLocation().then(() => { if (OcrPanel.location) paintOcrDownload(); });
+  void refreshPrereqStates({ includeAutostart: true });
 }
 
 function saveClosePref(value) {
@@ -89,18 +124,19 @@ async function withdrawTerms() {
   paintTermsRow();
   paintBanners();
   render();
+  void refreshPrereqStates();
 }
 
-/* OC06 / OC07：位置只问一次就记住（数据目录这次运行里不会变）；没拿到就下次打开抽屉再问 */
-async function ocrLoadLocation() {
-  if (OcrPanel.location) return;
-  try {
-    const loc = await api("advanced_component_location", "relogin_ocr");
+/* OC06 / OC07：位置首次缓存，组件安装/切换/移除后传 force=true 重新取 */
+export function ocrLoadLocation(force) {
+  if (!force && OcrPanel.location) return Promise.resolve();
+  if (force) OcrPanel.location = null;
+  return api("advanced_component_location", "relogin_ocr").then((loc) => {
     OcrPanel.location = (loc && loc.ok && loc.short)
       ? { path: String(loc.path || ""), short: String(loc.short) } : null;
-  } catch (err) {
+  }).catch(() => {
     OcrPanel.location = null;
-  }
+  });
 }
 
 /* OC08：标题行「启用」——组件已在本机、只缺启用位，调 B2，不打开导入弹窗 */
@@ -118,8 +154,14 @@ async function enableOcr() {
   } finally {
     OcrPanel.busy = false;
   }
-  if (result && result.ok) OcrPanel.note = "验证码识别已启用。";
-  else OcrPanel.error = String((result && result.text) || "没有启用，请重试。");
+  if (result && result.ok) {
+    OcrPanel.note = "验证码识别已启用。";
+    OcrPanel.location = null;
+    void ocrLoadLocation(true).then(() => paintOcrDownload());
+    void refreshPrereqStates();
+  } else {
+    OcrPanel.error = String((result && result.text) || "没有启用，请重试。");
+  }
   if (window.PhonePanel && typeof window.PhonePanel.refresh === "function") await window.PhonePanel.refresh();
   else paintOcrDownload();
 }
@@ -153,7 +195,10 @@ async function saveFeishu() {
   S.feishuNote = { text: String((result && result.text) || "地址没有保存。"),
                    tone: result && result.ok ? "ok" : "warn" };
   paintFeishuRow(false);
-  if (result && result.ok) addLog("飞书提醒地址已保存");
+  if (result && result.ok) {
+    addLog("飞书提醒地址已保存");
+    void refreshPrereqStates();
+  }
 }
 
 function wireFeishu() {

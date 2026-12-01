@@ -2,7 +2,7 @@
 import { normalizeAutoJoinSettings, mergeAutoJoinState } from "../plan/state-auto-join.js";
 import { toggleTypeValue } from "../list/state-types.js";
 import { closeAutoJoinConfirmDialog, openAutoJoinConfirmDialog, paintAutoJoinSettings } from "./view-auto-join.js";
-import { openSettings, openSettingsSection, closeSettings } from "./actions-settings.js";
+import { closeSettings, openSettings, openSettingsSection, refreshPrereqStates } from "./actions-settings.js";
 import { paintFeishuRow } from "./view-feishu.js";
 import { setRowOpen } from "../components/state-row.js";
 import { paintOcrDownload } from "../components/view-ocr.js";
@@ -11,6 +11,7 @@ import { render } from "./actions-render.js";
 import { setResult } from "./view-result.js";
 
 export function receiveAutoJoin(payload) {
+  if (payload && payload.reload) return refreshPrereqStates();
   S.autoJoin = mergeAutoJoinState(S.autoJoin, payload);
   paintAutoJoinSettings();
   paintBanners();
@@ -18,10 +19,7 @@ export function receiveAutoJoin(payload) {
 }
 
 export function loadAutoJoinState() {
-  if (!hasBridge()) return Promise.resolve();
-  return api("auto_join_state").then((st) => {
-    if (st && st.ok) receiveAutoJoin({ state: st });
-  }).catch(() => {});
+  return refreshPrereqStates();
 }
 
 async function submitAutoJoin(nextSettings, extra) {

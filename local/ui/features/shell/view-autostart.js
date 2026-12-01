@@ -70,5 +70,5 @@ export function closeAutostartConfirmDialog() {
   const dlg = $("#dlg-autostart");
   if (!dlg) return;
   if (typeof dlg.close === "function" && dlg.open) dlg.close();
-  else dlg.removeAttribute("open");
+  else if (typeof dlg.removeAttribute === "function") dlg.removeAttribute("open");
 }

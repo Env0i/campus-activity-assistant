@@ -3223,6 +3223,60 @@ out.push({ selected: Array.from(S.selected), started: started, cleared: cleared,
         self.assertIn("另外 2 场没放回", r["banner"])
         self.assertNotIn("重新勾上", r["banner"], "点过之后不再给重复放回的按钮")
 
+    def test_confirm_unwraps_state_and_failure_logs_without_turning_off(self):
+        res = run_js(r"""
+S.autostart = { enabled: false, status: "off", mode: "standalone", feishu: true };
+let reply = { ok: true, state: { enabled: true, status: "ok", mode: "installed", feishu: true } };
+window.pywebview = { api: { set_autostart: () => Promise.resolve(reply),
+  fix_autostart_entry: () => Promise.resolve({ ok: false, text: "写启动项被拒" }) } };
+await confirmAutostartOn();
+const afterOk = { enabled: S.autostart.enabled, text: $("#autostart-status-text").textContent };
+reply = { ok: false, text: "写入注册表失败" };
+await handleAutostartSwitchClick();
+await fixAutostartEntry();
+out.push({ afterOk, enabledAfterFail: S.autostart.enabled, logs: S.recentLogs.join("|") });
+""")[0]
+        self.assertTrue(res["afterOk"]["enabled"])
+        self.assertIn("已开启", res["afterOk"]["text"])
+        self.assertTrue(res["enabledAfterFail"], "失败返回时不得把开关画成没开")
+        self.assertIn("写入注册表失败", res["logs"])
+        self.assertIn("写启动项被拒", res["logs"])
+
+    def test_open_settings_and_prereq_actions_refresh_states(self):
+        res = run_js(r"""
+const calls = [];
+let missing = ["terms", "ocr"];
+window.pywebview = { api: {
+  auto_join_state: () => { calls.push("auto_join_state"); return Promise.resolve({ ok: true, missing: missing.slice(), settings: {} }); },
+  autostart_state: () => { calls.push("autostart_state"); return Promise.resolve({ enabled: true, status: "ok", mode: "installed", feishu: true }); },
+  phone_access_state: () => Promise.resolve({ ok: true, running: false, advanced: { features: {}, channels: {}, credential: {} } }),
+  advanced_component_location: () => Promise.resolve({ ok: false }),
+  save_feishu_webhook: () => Promise.resolve({ ok: true, url: "https://hook.test/1", text: "已保存" }),
+  enable_advanced_feature: () => Promise.resolve({ ok: true }),
+} };
+openSettings();
+for (let i = 0; i < 6; i += 1) await Promise.resolve();
+const onOpen = calls.slice();
+missing = [];
+$("#feishu-url").value = "https://hook.test/1";
+await saveFeishu();
+await enableOcr();
+await receiveAutoJoin({ reload: true });
+out.push({ onOpen, calls, missingAfter: S.autoJoin.missing });
+""")[0]
+        self.assertIn("auto_join_state", res["onOpen"])
+        self.assertIn("autostart_state", res["onOpen"])
+        self.assertGreaterEqual(res["calls"].count("auto_join_state"), 4)
+        self.assertEqual(res["missingAfter"], [])
+
+    def test_autostart_dialog_header_follows_prototype_amber_board(self):
+        css = (TESTS.parent / "ui" / "styles.css").read_text(encoding="utf-8")
+        self.assertIn(".dlg-autostart .dlg-head", css)
+        block = css[css.index(".dlg-autostart .dlg-head"):]
+        self.assertIn("radial-gradient(", block[:360])
+        self.assertIn("var(--board)", block[:360])
+        self.assertIn("3px solid var(--amber)", block[:360])
+
 
 # 可手动冲的定时器：冒烟沙箱把 setTimeout 换成返回 0 的桩，桥接就绪轮询永远走不到
 # 下一拍。这里换成队列，由 after 片段逐轮冲，轮询才会真正往下走。

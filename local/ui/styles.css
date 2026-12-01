@@ -1312,6 +1312,8 @@ dialog.dlg[open]::backdrop { animation: dlg-backdrop-in var(--t-in) ease-out; }
 .adv-bar i { display: block; width: 0; height: 100%; background: var(--blue); transition: width .2s; }
 /* 小字要跟正文列对齐：写成 .adv-sec p.adv-n，否则被更具体的 .ph-sec p 抢走外边距，贴在卡片左缘 */
 .adv-sec p.adv-n { margin: -6px 16px 14px 68px; color: var(--ink-2); font-size: 12px; overflow-wrap: anywhere; }
+.adv-sec .note-inline-wrap:has(> p.adv-n:not([hidden])) { margin: -6px 16px 14px 68px; }
+.adv-sec .note-inline-wrap > p.adv-n { margin: 0; }
 .adv-n[hidden] { display: none; }
 /* 带上 .adv-sec 与 p 才压得过上面那条基础规则，否则深红与琥珀不生效 */
 .adv-sec p.adv-n.red { color: #8a2a20; }
@@ -1671,6 +1673,9 @@ dialog.dlg[open]::backdrop { animation: dlg-backdrop-in var(--t-in) ease-out; }
 .dlg-auto-join .dlg-head { padding: 16px 20px 14px; background: var(--board); color: var(--on-board); }
 .dlg-auto-join .dlg-head h2 { margin: 0; padding-left: 10px; border-left: 3px solid var(--amber); font-size: 18px; }
 .dlg-auto-join .dlg-head p { margin: 4px 0 0; padding-left: 13px; color: var(--on-board-2); font-size: 12px; }
+.dlg-autostart { width: min(380px, calc(100vw - 32px)); }
+.dlg-autostart .dlg-head { flex: none; padding: 18px 22px; background: radial-gradient(circle at 1.5px 1.5px, rgba(255,255,255,.045) 1px, transparent 1.4px) 0 0/6px 6px, var(--board); color: var(--on-board); }
+.dlg-autostart .dlg-head h2 { margin: 0; padding-left: 11px; border-left: 3px solid var(--amber); font-size: 18px; line-height: 1.3; }
 .aj-dlg-body { padding: 14px 20px 6px; }
 .aj-dlg-body ul { margin: 0; padding: 0; list-style: none; }
 .aj-dlg-body li { position: relative; padding: 0 0 9px 18px; color: var(--ink-2); font-size: 12.5px; line-height: 1.5; }

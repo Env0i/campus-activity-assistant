@@ -2,7 +2,7 @@
  * 收起表单、清除的询问取消确认与执行）；发桥接请求的方法都放在这一层。 */
 
 
-import { openSettings } from "../shell/actions-settings.js";
+import { openSettings, refreshPrereqStates } from "../shell/actions-settings.js";
 import { PhonePanel } from "../phone-access/state.js";
 
 
@@ -57,6 +57,7 @@ export const recoveryActionsPack = {
       PhonePanel.credForm = false;
       PhonePanel.credNote = once ? "已准备好，只在这次运行中使用。" : "已加密保存到本机。";
       PhonePanel.credNoteTone = "ok";
+      void refreshPrereqStates();
     } else {
       PhonePanel.credNote = String((result && result.text) || "账号信息没有保存。");
       PhonePanel.credNoteTone = "bad";
@@ -127,6 +128,7 @@ export const recoveryActionsPack = {
     }
     PhonePanel.credNote = (result && result.ok) ? "已清除本机保存的账号密码。" : "清除没有完成。";
     PhonePanel.credNoteTone = (result && result.ok) ? "ok" : "bad";
+    if (result && result.ok) void refreshPrereqStates();
     await PhonePanel.refresh();
   },
 

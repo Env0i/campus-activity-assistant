@@ -19,6 +19,17 @@ function applyAutostartState(st) {
   paintAutostartRow();
 }
 
+function applyAutostartReply(res, failFallback) {
+  if (res && res.ok === false) {
+    addLog("[X] " + String(res.text || failFallback));
+    paintAutostartRow();
+    return false;
+  }
+  const next = res && res.state && typeof res.state === "object" ? res.state : res;
+  applyAutostartState(next);
+  return true;
+}
+
 export function loadAutostartState() {
   if (!hasBridge()) return Promise.resolve(false);
   return api("autostart_state").then((st) => {
@@ -38,10 +49,10 @@ export function handleAutostartSwitchClick() {
       openAutostartConfirmDialog();
       return false;
     }
-    applyAutostartState(res);
-    return true;
+    return applyAutostartReply(res, "自动启动设置失败");
   }).catch((error) => {
     addLog("[X] 自动启动设置失败：" + msg(error));
+    paintAutostartRow();
     return false;
   });
 }
@@ -50,10 +61,11 @@ export function confirmAutostartOn() {
   return api("set_autostart", true, true).then((res) => {
     if (res && res.need_confirm) return false;
     closeAutostartConfirmDialog();
-    applyAutostartState(res);
-    return true;
+    return applyAutostartReply(res, "自动启动设置失败");
   }).catch((error) => {
+    closeAutostartConfirmDialog();
     addLog("[X] 自动启动设置失败：" + msg(error));
+    paintAutostartRow();
     return false;
   });
 }
@@ -61,10 +73,10 @@ export function confirmAutostartOn() {
 export function fixAutostartEntry() {
   if (!hasBridge()) return Promise.resolve(false);
   return api("fix_autostart_entry").then((res) => {
-    applyAutostartState(res);
-    return true;
+    return applyAutostartReply(res, "修改启动项失败");
   }).catch((error) => {
     addLog("[X] 修改启动项失败：" + msg(error));
+    paintAutostartRow();
     return false;
   });
 }
