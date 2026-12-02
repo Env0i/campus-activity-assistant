@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admit：开放那一秒，替你把报名交上去</title>
+<meta name="description" content="给专升本同学用的二课报名小工具（Windows）：把想报的二课活动排进计划，学校一开放就提交；还能看这学期二课分还差多少。">
+<!-- @author Env0i -->
+<link rel="stylesheet" href="landing.css">
+</head>
+<body>
+
+<header class="wrap top">
+  <a class="brand" href="#" aria-label="Admit 首页">
+    <svg viewBox="0 0 256 256" aria-hidden="true"><path d="M40 52H216A24 24 0 0 1 240 76V102A26 26 0 0 0 240 154V180A24 24 0 0 1 216 204H40A24 24 0 0 1 16 180V154A26 26 0 0 0 16 102V76A24 24 0 0 1 40 52Z" fill="#FFB020"/><path d="M178 76V180" fill="none" stroke="#121513" stroke-opacity=".32" stroke-width="8" stroke-linecap="round" stroke-dasharray="0 17.33"/><path d="M60 127L88 155L136 103" fill="none" stroke="#121513" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    Admit
+  </a>
+  <nav aria-label="页面导航">
+    <a href="#flow">怎么用</a>
+    <a href="#features">功能</a>
+    <a href="#trust">放心用</a>
+    <a href="#download">下载</a>
+    <a href="#faq">常见问题</a>
+    <a class="gh" href="https://github.com/Env0i/campus-activity-assistant">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.88.87 2.34.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.66 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>
+      GitHub
+    </a>
+    <a class="btn btn-sm pc-only" href="https://github.com/Env0i/campus-activity-assistant/releases/latest">下载</a>
+  </nav>
+</header>
+
+<main>
+  <section class="wrap hero" aria-labelledby="hero-title">
+    <div>
+      <h1 id="hero-title"><span>开放那一秒，</span><span>替你把报名交上去</span></h1>
+      <p class="lede">Admit 是给专升本同学用的二课报名小工具，装在 Windows 电脑上。把想报的活动排进计划，学校一开放就提交；还能看这学期二课分还差多少。</p>
+
+      <div class="cta pc-only">
+        <a class="btn" href="https://github.com/Env0i/campus-activity-assistant/releases/latest">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 16h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          下载 Windows 版
+        </a>
+        <p class="cta-meta">免费｜开源｜不用注册｜数据只在你电脑上</p>
+        <p class="cta-ver">1.4.1 安装版约 50 MB，需要 Windows 10 或 11（64 位）。<a href="https://github.com/Env0i/campus-activity-assistant/blob/main/CHANGELOG.md">这一版改了什么</a></p>
+        <p class="cta-more"><a href="#download">不想安装？还有单文件版和压缩包</a></p>
+      </div>
+
+      <div class="phone-note phone-only" role="note">
+        <p><b>Admit 只能在 Windows 电脑上用。</b></p>
+        <p>把这个网页发到电脑上（发给「文件传输助手」就行），用浏览器打开再下载。</p>
+        <button class="btn js-copy" type="button">复制网页地址</button>
+        <input class="copy-box" type="text" readonly hidden aria-label="网页地址，长按全选复制">
+        <p class="phone-more">装好以后，这部手机就能在教室里遥控电脑。<a href="#remote">看看怎么用</a></p>
+      </div>
+    </div>
+
+    <div class="ticket-box">
+      <svg class="ticket" id="ticket" viewBox="0 0 600 428" role="img" aria-labelledby="ticket-desc">
+        <desc id="ticket-desc">计划里的三张入场券叠在一起：最前面是心理健康工作坊，思想成长，12 月 3 日 13:00:00 开放，实践分 0.5；后面露出宿舍文化节布置和简历门诊。存根上的点阵屏倒数到零，三张票依次盖章，都提交了。</desc>
+        <defs>
+          <path id="tk" d="M24 0H576A24 24 0 0 1 600 24V140A30 30 0 0 0 600 200V316A24 24 0 0 1 576 340H24A24 24 0 0 1 0 316V200A30 30 0 0 0 0 140V24A24 24 0 0 1 24 0Z"/>
+          <clipPath id="strip"><rect width="600" height="66"/></clipPath>
+          <filter id="lift" x="-5%" y="-20%" width="110%" height="130%"><feDropShadow dx="0" dy="-3" stdDeviation="5" flood-color="#121513" flood-opacity=".22"/></filter>
+        </defs>
+
+        <!-- 后面两张只露出票头：活动类型、活动名、提交状态 -->
+        <g class="back b2">
+          <use href="#tk" fill="#E29A1C" clip-path="url(#strip)"/>
+          <text class="t-k" x="44" y="29">就业创业</text><text class="t-strip" x="128" y="29">简历门诊</text>
+          <text class="t-k b-wait" x="576" y="29" text-anchor="end">等开放</text>
+          <g class="b-done"><path class="mini-check" d="M486 24l5 5 10-11"/><text class="t-v small" x="576" y="29" text-anchor="end">已提交</text></g>
+        </g>
+        <g class="back b1" transform="translate(0 44)" filter="url(#lift)">
+          <use href="#tk" fill="#F2A81E" clip-path="url(#strip)"/>
+          <text class="t-k" x="44" y="29">宿舍文化</text><text class="t-strip" x="128" y="29">宿舍文化节布置</text>
+          <text class="t-k b-wait" x="576" y="29" text-anchor="end">等开放</text>
+          <g class="b-done"><path class="mini-check" d="M486 24l5 5 10-11"/><text class="t-v small" x="576" y="29" text-anchor="end">已提交</text></g>
+        </g>
+
+        <g class="front" transform="translate(0 88)" filter="url(#lift)">
+          <use href="#tk" fill="#FFB020"/>
+          <path d="M424 30V310" fill="none" stroke="#121513" stroke-opacity=".3" stroke-width="6" stroke-linecap="round" stroke-dasharray="0 14"/>
+          <text class="t-kicker" x="44" y="62">ADMIT ONE</text>
+          <text class="t-title" x="42" y="122">心理健康工作坊</text>
+          <text class="t-k" x="44" y="186">类型</text><text class="t-v" x="112" y="186">思想成长</text>
+          <text class="t-k" x="44" y="222">开放</text><text class="t-v" x="112" y="222">12月3日 13:00:00</text>
+          <text class="t-k" x="44" y="258">实践分</text><text class="t-v" x="112" y="258">0.5</text>
+          <text class="t-foot" x="44" y="306">仅限本人使用</text>
+          <path class="stamp" d="M318 226L350 258L404 196"/>
+          <text class="t-stub before" x="512" y="84" text-anchor="middle">距开放</text>
+          <text class="t-stub after" x="512" y="84" text-anchor="middle">已提交</text>
+          <rect x="448" y="102" width="128" height="72" rx="10" fill="#121513"/>
+          <g id="led" transform="translate(458 116)"></g>
+          <text class="t-stub" x="512" y="214" text-anchor="middle">第 1 场，共 3 场</text>
+          <text class="t-foot after" x="512" y="306" text-anchor="middle">13:00:00 提交</text>
+        </g>
+      </svg>
+      <div class="replay">
+        <span id="ticket-cap">演示：计划里排了 3 场，都在 13:00:00 开放。</span>
+        <button type="button" id="replay">再看一遍</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="flow" id="flow" aria-labelledby="flow-title">
+    <div class="wrap flow-grid">
+      <div>
+        <h2 id="flow-title">从勾选到报上</h2>
+        <p>热门场次往往几秒就满。你只管前一晚挑好，开放那一刻交给电脑。右边可以亲手试一遍。</p>
+        <ol class="steps">
+          <li data-step="0"><time><small>前一晚</small>21:40</time><span class="dot"></span><p><b>勾选想报的场次</b>活动按开放时刻排在时间轴上；和已报名、已选场次撞了时间，当场标出来。</p></li>
+          <li data-step="1"><time>21:42</time><span class="dot"></span><p><b>点「开始报名计划」</b>右边的点阵屏开始倒数到下一批开放。电脑别关机、别睡眠，最小化没关系。</p></li>
+          <li data-step="2"><time><small>第二天</small>12:59</time><span class="dot"></span><p><b>用校准过的北京时间等</b>工具单独校准北京时间，电脑上的钟快了慢了都不影响。</p></li>
+          <li data-step="3"><time>13:00:00</time><span class="dot"></span><p><b>开放那一刻提交</b>不行就自动重试，登录中途失效会先帮你登回来。</p></li>
+          <li data-step="4"><time>13:00:01</time><span class="dot"></span><p><b>每场结果单独显示</b>学校回答不明确的标成「待核对」，到学校活动页看一眼就行。</p></li>
+        </ol>
+      </div>
+      <div class="shot-col">
+        <div class="demo" id="demo" aria-label="可以动手的演示：勾选活动、开始报名计划">
+          <div class="demo-bar">
+            <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 8H52A8 8 0 0 1 60 16V26A6 6 0 0 0 60 38V48A8 8 0 0 1 52 56H12A8 8 0 0 1 4 48V38A6 6 0 0 0 4 26V16A8 8 0 0 1 12 8Z" fill="#B98319"/><path d="M12 12H52A4 4 0 0 1 56 16V22.83A10 10 0 0 0 56 41.17V48A4 4 0 0 1 52 52H12A4 4 0 0 1 8 48V41.17A10 10 0 0 0 8 22.83V16A4 4 0 0 1 12 12Z" fill="#FFB020"/><path d="M20 32L28 40L44 24" fill="none" stroke="#121513" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <b>Admit</b>
+            <span class="demo-clock">北京时间 <span class="num">12:59:55</span><i>已校准</i></span>
+          </div>
+          <div class="demo-body">
+            <div class="demo-list">
+              <p class="demo-when"><b>13:00</b> 开放<em>同抢 2 场</em></p>
+              <label class="act" data-id="a"><input type="checkbox"><span class="act-main"><b>心理健康工作坊</b><span class="act-meta">思想成长，举办 12月3日 14:00–15:30</span><span class="act-warn"></span></span><span class="act-pt">0.5 分</span></label>
+              <label class="act" data-id="b"><input type="checkbox"><span class="act-main"><b>简历门诊</b><span class="act-meta">就业创业，举办 12月4日 10:00–11:30</span><span class="act-warn"></span></span><span class="act-pt">1 分</span></label>
+              <p class="demo-when"><b>16:30</b> 开放</p>
+              <label class="act" data-id="c"><input type="checkbox"><span class="act-main"><b>宿舍文化节布置</b><span class="act-meta">宿舍文化，举办 12月3日 15:00–16:00</span><span class="act-warn"></span></span><span class="act-pt">0.5 分</span></label>
+              <label class="act" data-id="d"><input type="checkbox"><span class="act-main"><b>图书馆志愿整理</b><span class="act-meta">实践学习，举办 12月5日 09:00–11:00</span><span class="act-warn"></span></span><span class="act-pt">1 分</span></label>
+            </div>
+            <div class="demo-board">
+              <span class="chip">报名计划</span>
+              <svg class="demo-led" viewBox="0 0 120 40" aria-hidden="true"><g id="demo-led" transform="translate(4 4)"></g></svg>
+              <p class="demo-next" id="demo-next">还没选场次</p>
+              <p class="demo-count" id="demo-count">已选 0 场</p>
+              <ul class="demo-plan" id="demo-plan"></ul>
+              <button class="demo-go" type="button" id="demo-go" disabled>开始报名计划</button>
+            </div>
+          </div>
+        </div>
+        <p class="shot-cap" id="demo-cap">动手试一下：在左边勾选，再点「开始报名计划」。演示数据都是编的，<a href="assets/main-window.png">看真实界面截图</a>。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="features" id="features" aria-labelledby="features-title">
+    <div class="wrap">
+      <div class="features-head">
+        <span class="chip">功能介绍</span>
+        <h2 id="features-title">抢活动最容易翻车的 4 个瞬间，它都兜住了</h2>
+      </div>
+      <div class="oops-grid">
+        <article class="oops"><p class="oops-what">整点一到，学校的活动页面一直转圈打不开</p><h3>不等页面，到点直接提交</h3><p>工具不靠打开页面去点报名，开放时刻一到就直接把报名交上去；万一不行，再退回到页面上点。</p></article>
+        <article class="oops"><p class="oops-what">电脑上的钟比北京时间慢了 3 秒</p><h3>北京时间单独校准</h3><p>用公共网络授时，不读也不改电脑的时间；没校准好就不让开始，免得早交或晚交。</p></article>
+        <article class="oops"><p class="oops-what">挂着等开放，学校把你踢下线</p><h3>原地重新登录，计划不停</h3><p>保存了账号、装了验证码识别，电脑自己认验证码登回来；没装就提醒你输一下。</p></article>
+        <article class="oops"><p class="oops-what">开放那一刻你正在上课</p><h3>电脑放宿舍，手机看着</h3><p>手机扫码配对，就能看进度、开始或停止计划，电脑要验证码时在手机上输。</p></article>
+      </div>
+      <details class="all-feats">
+        <summary>查看全部 12 项功能</summary>
+      <div class="fgroups">
+        <section class="fgroup" aria-labelledby="fg-before">
+          <h3 class="chip" id="fg-before">报名前</h3>
+          <ul class="flist">
+            <li><b>按开放时刻排好的时间轴</b><span>每场写着开放时刻、实践分和虚拟工资；同一时刻开放好几场，标出「同抢 N 场」。</span></li>
+            <li><b>四类活动一键筛</b><span>思想成长、实践学习、就业创业、宿舍文化固定列着，再按开放时间、签到签退方式筛。</span></li>
+            <li><b>撞时间先拦住</b><span>和已报名、已选场次的举办时间重叠，当场标出来；按规则自动加入还能跳过「报后不可退」的场次。</span></li>
+            <li><b>点「?」看清每场活动</b><span>时间、地点、报名窗口、面向范围和简介，不会误点勾选。</span></li>
+          </ul>
+        </section>
+        <section class="fgroup" aria-labelledby="fg-open">
+          <h3 class="chip" id="fg-open">开放那一刻</h3>
+          <ul class="flist">
+            <li><b>北京时间单独校准</b><span>用公共网络授时，不读也不改电脑的时间；没校准好就不让开始，免得早交或晚交。</span></li>
+            <li><b>到点直接提交，失败重试</b><span>不等学校页面加载，开放时刻一到就直接提交；不行再退回到页面上点击。</span></li>
+            <li><b>中途掉线先登回来</b><span>等开放时登录失效，原地重新登录，计划不停。</span></li>
+            <li><b>每场结果单独显示</b><span>报上、名额已满、学校回答不明确的「待核对」，各写各的。</span></li>
+          </ul>
+        </section>
+        <section class="fgroup" aria-labelledby="fg-daily">
+          <h3 class="chip" id="fg-daily">平时</h3>
+          <ul class="flist">
+            <li><b>我的二课</b><span>实践学分、八类得分和还差几分，在顶栏点开就看。</span></li>
+            <li><b>按规则自动加入</b><span>符合条件的新活动先选中并通知你，开放前 10 分钟才进计划。</span></li>
+            <li><b>取消报名</b><span>还能取消的已报名场次，写明可以取消到几点，确认两次才取消。</span></li>
+            <li><b>手机遥控、后台待命、飞书提醒</b><span>人不在电脑前也能看进度、输验证码；有事才通知你。</span></li>
+          </ul>
+        </section>
+      </div>
+      </details>
+    </div>
+  </section>
+
+  <section class="wrap more" aria-labelledby="more-title">
+    <div class="more-head">
+      <h2 id="more-title">报名之外，二课分也帮你盯着</h2>
+      <p>「我的二课」在顶栏点开就能看；其余几样都在设置里，默认关着，用得上再开。</p>
+    </div>
+
+    <article class="score">
+      <figure class="score-shot"><img src="assets/score.png" width="1088" height="1120" alt="「我的二课」：头部是实践学分的点阵数字和刻度尺，下面八类得分按成绩单排成横条，没达标的一类写着还差几分" loading="lazy"></figure>
+      <div class="score-text">
+        <h3>总分过了线，也可能不合格</h3>
+        <p>学校按八类分别看最低分。下面这份演示成绩，总分 83.0 早过了 60 分的及格线，却因为思想成长、就业创业各差 2 分，学校评定还是不合格。「我的二课」把差的那几分直接标出来。</p>
+        <div class="mini-score" id="mini-score">
+          <p class="ms-head"><span>实践学分 <b class="num" id="ms-total">83.0</b></span><span class="ms-verdict" id="ms-verdict">还有 2 类没到最低分</span></p>
+          <div class="ms-row" data-cat="sx" data-v="8" data-min="10" data-max="16"><span class="ms-name">思想成长</span><span class="ms-bar"><i></i><em></em></span><span class="ms-val"></span></div>
+          <div class="ms-row" data-cat="jy" data-v="4" data-min="6" data-max="16"><span class="ms-name">就业创业</span><span class="ms-bar"><i></i><em></em></span><span class="ms-val"></span></div>
+          <div class="ms-row" data-cat="sj" data-v="21" data-min="10" data-max="24"><span class="ms-name">实践学习</span><span class="ms-bar"><i></i><em></em></span><span class="ms-val"></span></div>
+          <div class="ms-acts">
+            <button type="button" data-add="sx">报一场思想成长（+2 分）</button>
+            <button type="button" data-add="jy">报一场就业创业（+2 分）</button>
+            <button type="button" class="ms-reset" hidden>重来</button>
+          </div>
+          <p class="ms-note">点一下试试。分数是编的；八类最低分照学校通知填，合格与否以学校评定为准。</p>
+        </div>
+      </div>
+    </article>
+
+    <div class="feats">
+      <article class="feat">
+        <figure><img src="assets/auto-join.png" width="1000" height="952" alt="按规则自动加入的设置：活动类型、每天最多几场、实践分至少几分" loading="lazy"></figure>
+        <div>
+          <h3>按规则自动加入</h3>
+          <p>选好思想成长、实践学习、就业创业、宿舍文化里想要的类型，再定每天最多几场、实践分至少几分。新出的活动符合条件就选中并通知你，开放前 10 分钟才进计划，之前随时能撤。</p>
+        </div>
+      </article>
+      <article class="feat">
+        <figure><img src="assets/phone.png" width="780" height="1688" alt="手机页：顶部点阵屏，下面是时间轴与活动卡片" loading="lazy"></figure>
+        <div>
+          <h3 id="remote">人在教室，用手机遥控</h3>
+          <p>扫码配对后，在手机上看进度、开始或停止计划；电脑要你输验证码时，也能在手机上输。</p>
+        </div>
+      </article>
+    </div>
+
+  </section>
+
+  <section class="wrap" id="trust" aria-labelledby="trust-title">
+    <div class="trust">
+      <span class="chip">放心用</span>
+      <h2 id="trust-title">账号、密码和数据，都只在你这边</h2>
+      <div class="trust-grid">
+        <div><h3>只操作你自己的账号</h3><p>不代别人报，不多开，不占位。同一台电脑只运行一份，免得同一场交两遍。</p></div>
+        <div><h3>密码只发给学校</h3><p>默认不保存。要自动登录时才保存，用 Windows 当前用户加密存在这台电脑上，随时能清除。</p></div>
+        <div><h3>数据都在你的电脑上</h3><p>没有账号体系，不经过开发者的服务器，不带遥测。删掉数据目录就全部清除。</p></div>
+        <div><h3>代码全部公开</h3><p>MIT 许可，每一行都能在 GitHub 上看到，也可以自己从源码运行。</p></div>
+      </div>
+      <p class="trust-foot">这是非官方的个人作品，与学校及其系统运营方没有隶属、合作或授权关系；学校接口随时可能调整，工具不保证报名成功。完整条款见<a href="https://github.com/Env0i/campus-activity-assistant/blob/main/docs/USER_AGREEMENT.md">用户协议</a>和<a href="https://github.com/Env0i/campus-activity-assistant/blob/main/docs/PRIVACY_POLICY.md">隐私政策</a>。</p>
+    </div>
+  </section>
+
+  <section class="wrap dl" id="download" aria-labelledby="dl-title">
+    <h2 id="dl-title">下载</h2>
+    <div class="dl-list">
+      <div class="dl-row main">
+        <h3>安装版<small>推荐</small></h3>
+        <p>中文安装向导。以后在程序里检查更新，只下载变化的部分。</p>
+        <a class="btn" href="https://github.com/Env0i/campus-activity-assistant/releases/latest">下载安装版</a>
+      </div>
+      <div class="dl-row">
+        <h3>单文件版</h3>
+        <p>不想安装：放进任意文件夹，双击就能用。</p>
+        <a href="https://github.com/Env0i/campus-activity-assistant/releases/latest">下载单文件版（约 65 MB）</a>
+      </div>
+      <div class="dl-row">
+        <h3>完整压缩包</h3>
+        <p>单文件版加使用说明和许可，解压即用。</p>
+        <a href="https://github.com/Env0i/campus-activity-assistant/releases/latest">下载压缩包（约 65 MB）</a>
+      </div>
+    </div>
+    <div class="ss">
+      <div class="ss-mock" aria-hidden="true">
+        <div class="ss-win">
+          <b>Windows 已保护你的电脑</b>
+          <p>Microsoft Defender SmartScreen 阻止了无法识别的应用启动。</p>
+          <span class="ss-more">更多信息<i>1</i></span>
+          <div class="ss-foot"><span class="ss-btn">仍要运行<i>2</i></span><span class="ss-btn ghost">不运行</span></div>
+        </div>
+      </div>
+      <div class="ss-text">
+        <h3>第一次打开会弹蓝色窗口，两步放行</h3>
+        <p>先点窗口里的「更多信息」，下面会多出「仍要运行」，再点它。</p>
+        <p>这是个人做的免费开源工具，没买代码签名证书，Windows 认不出发布者才会这样提示。代码全在 GitHub 上公开可查，每个版本也附有各文件的 SHA-256，可以核对下载是否完整。</p>
+      </div>
+    </div>
+    <div class="dl-notes">
+      <p><b>需要什么</b>Windows 10 或 11（64 位）和 WebView2 运行时。Windows 11 自带，Windows 10 一般已随 Edge 装好。</p>
+      <p class="phone-only"><b>在手机上看到这里？</b>下载要在电脑上点。<button class="link-btn js-copy" type="button">复制网页地址</button>，发到电脑上用浏览器打开就行。<input class="copy-box" type="text" readonly hidden aria-label="网页地址，长按全选复制"></p>
+    </div>
+  </section>
+
+  <section class="wrap faq" id="faq" aria-labelledby="faq-title">
+    <h2 id="faq-title">常见问题</h2>
+    <div class="faq-list">
+      <details><summary>会不会被学校封号？</summary><p>工具只操作你自己的账号，只在开放时刻短时间内提交你选好的场次。但学校登录页的协议里没有关于脚本或自动化的条款，工具不声称合规，用不用、怎么用由你自己判断。</p></details>
+      <details><summary>电脑时间不准能用吗？</summary><p>能。工具用单独校准的北京时间，不读也不改电脑的时间。校准不了时，登录和看活动照常，只是暂时不能开始报名。</p></details>
+      <details><summary>自动加入会不会替我乱报？</summary><p>默认关闭，打开前要你确认一次。它只选符合条件、又不撞时间的活动，每选中一场都通知你；开放前 10 分钟才放进计划，在那之前随时能撤。</p></details>
+      <details><summary>可以帮室友报名吗？</summary><p>不行。多账号代报属于占位，会挤掉其他同学的名额。请让室友在自己的电脑上用自己的账号。</p></details>
+      <details><summary>怎么更新？</summary><p>在程序里点「检查更新」。下载后先核对大小和 SHA-256，装不装由你决定，不会悄悄自己升级。</p></details>
+      <details><summary>换电脑要注意什么？</summary><p>保存的账号密码用 Windows 当前用户加密，换电脑后解不开，在新电脑上重新登录一次就行。</p></details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <div>
+      <a class="brand" href="#" aria-label="回到顶部">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 8H52A8 8 0 0 1 60 16V26A6 6 0 0 0 60 38V48A8 8 0 0 1 52 56H12A8 8 0 0 1 4 48V38A6 6 0 0 0 4 26V16A8 8 0 0 1 12 8Z" fill="#B98319"/><path d="M12 12H52A4 4 0 0 1 56 16V22.83A10 10 0 0 0 56 41.17V48A4 4 0 0 1 52 52H12A4 4 0 0 1 8 48V41.17A10 10 0 0 0 8 22.83V16A4 4 0 0 1 12 12Z" fill="#FFB020"/><path d="M20 32L28 40L44 24" fill="none" stroke="#121513" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Admit
+      </a>
+      <p>名字取自门票上的 ADMIT ONE：报上了，就是拿到一张票。由 Env0i 制作，MIT 许可。</p>
+    </div>
+    <nav aria-label="更多链接">
+      <a href="https://github.com/Env0i/campus-activity-assistant/blob/main/CHANGELOG.md">变更记录</a>
+      <a href="https://github.com/Env0i/campus-activity-assistant/issues">反馈问题</a>
+      <a href="https://github.com/Env0i/campus-activity-assistant">GitHub</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="landing.js"></script>
+</body>
+</html>
