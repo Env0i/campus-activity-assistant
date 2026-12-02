@@ -15,6 +15,7 @@
 | `contracts/` | 学校接口的脱敏样例 | — |
 | `docs/` | 架构、运维、登录、自动报名、飞书、配置，是工程真源 | — |
 | `design/` | 决策记录（篇数见 `design/decisions/README.md`）、规格、流程、新工作台原型 | — |
+| `site/` | 落地页源码，经 `tools/site/build_site.py` 组装、Actions 发布到 GitHub Pages | GitHub Pages |
 | `tools/` | 发版、QA 和代码结构检查脚本 | — |
 
 ## 硬边界
@@ -133,6 +134,10 @@ ruff check local server tools
 
 # 不登录，用假活动跑界面
 python local/app.py --demo
+
+# 落地页：组装到 dist/site/ 并本机预览
+py -3.12 tools/site/build_site.py
+py -3.12 -m http.server 8792 --bind 127.0.0.1 --directory dist/site
 
 # 发版：不带参数时只读检查；--prepare 只在本地构建，不打 tag、不上传
 # --publish 是对外发布，必须用户授权

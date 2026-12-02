@@ -15,7 +15,7 @@ Admit（原名校园活动预报名工具）是给专升本学生用的 Windows 
 </p>
 
 <p align="center">
-<a href="#下载"><b>下载</b></a>　｜　<a href="#怎么用">怎么用</a>　｜　<a href="#这一版新增">这一版新增</a>　｜　<a href="#可选功能">可选功能</a>　｜　<a href="#常见问题">常见问题</a>　｜　<a href="CHANGELOG.md">变更记录</a>
+<a href="https://env0i.github.io/campus-activity-assistant/"><b>主页</b></a>　｜　<a href="#下载"><b>下载</b></a>　｜　<a href="#怎么用">怎么用</a>　｜　<a href="#这一版新增">这一版新增</a>　｜　<a href="#可选功能">可选功能</a>　｜　<a href="#常见问题">常见问题</a>　｜　<a href="CHANGELOG.md">变更记录</a>
 </p>
 
 > [!IMPORTANT]
