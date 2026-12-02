@@ -101,6 +101,7 @@ function applyClockAnchor(cur, fields, attemptSettled) {
     cur.syncState = "idle";
     cur.syncError = "";
     cur.syncNotice = "";
+    cur.syncNoticeExpiresAt = 0;
   }
 }
 
