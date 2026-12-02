@@ -15,7 +15,9 @@
 # @author Env0i
 from __future__ import annotations
 
+import argparse
 import base64
+from datetime import datetime, timedelta, timezone
 import importlib.util
 import json
 from pathlib import Path
@@ -24,8 +26,10 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[3]
 UI_DIR = ROOT / "local" / "ui"
+SITE_DIR = ROOT / "site"
 OUT = ROOT / "docs" / "images"
 EVIDENCE = ROOT / "design" / "evidence"
+SCHOOL_TZ = timezone(timedelta(hours=8))
 
 
 def _load(path: Path, name: str):
@@ -273,22 +277,104 @@ def shoot_auto_join(browser, ui_url: str) -> None:
     ctx.close()
 
 
-def main() -> None:
-    httpd, port = C2.start_server(UI_DIR)
-    ui_url = "http://127.0.0.1:%d" % port
+def _phone_state_payload() -> dict:
+    """构造手机页演示状态：固定在 13:55:00，离 14:00 批次还差 4 分 59 秒。"""
+    now_epoch = datetime(2026, 11, 6, 13, 55, 0, tzinfo=SCHOOL_TZ).timestamp()
+    return {
+        "reset": True,
+        "seq": 1,
+        "events": [],
+        "state": {
+            "terms_ok": True,
+            "busy": False,
+            "login": {"valid": True, "state": "valid", "checked_at": "13:55"},
+            "business_clock": {
+                "state": "ready",
+                "epoch_s": now_epoch,
+                "tick_s": 100.0,
+                "sampled_tick_s": 100.0,
+                "age_s": 1.0,
+            },
+            "activities": ACTS,
+            "plan": {"plan_id": "", "status": "ready", "tasks": []},
+            "auto_join": AUTO_JOIN,
+        },
+    }
+
+
+def shoot_phone(browser, phone_url: str) -> None:
+    """在 390 宽手机视口拍手机遥控页：顶栏 Admit、点阵屏与时间轴卡片。"""
+    payload = json.dumps(_phone_state_payload(), ensure_ascii=False)
+    ctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
+    ctx.add_cookies([{"name": "campus_phone_csrf", "value": "demo", "url": phone_url}])
+    page = ctx.new_page()
+    page.route("**/api/state*", lambda route: route.fulfill(
+        status=200, content_type="application/json", body=payload,
+    ))
+    page.goto(phone_url + "/index.html", wait_until="networkidle")
+    page.wait_for_function("() => !document.querySelector('#app').hidden")
+    page.wait_for_function("() => document.querySelectorAll('#board-led i').length > 0")
+    page.evaluate("() => document.fonts.ready")
+    page.wait_for_timeout(300)
+    page.screenshot(path=str(OUT / "phone.png"))
+    ctx.close()
+
+
+def shoot_og(browser, site_url: str) -> None:
+    """用减少动态效果打开落地页，裁出 1200×630 分享卡片（左标题 + 右三张已盖章的票）。"""
+    ctx = browser.new_context(
+        viewport={"width": 1200, "height": 630},
+        device_scale_factor=1,
+        reduced_motion="reduce",
+    )
+    page = ctx.new_page()
+    page.goto(site_url + "/index.html?as=pc&offline=1", wait_until="networkidle")
+    page.add_style_tag(content="""
+      body { overflow: hidden; height: 630px; display: flex; flex-direction: column; justify-content: center; align-items: stretch; }
+      header.top { width: 100%; position: static; background: transparent; backdrop-filter: none; height: auto; padding-top: 24px; }
+      main { width: 100%; }
+      header.top nav, .cta, .phone-note, .replay, main > section:not(.hero), footer { display: none !important; }
+      .hero { padding-block: 16px 32px; gap: 44px; grid-template-columns: minmax(0, 1fr) 540px; }
+      .hero h1 { font-size: 62px; }
+      .lede { font-size: 19px; margin-top: 18px; }
+    """)
+    page.wait_for_function("() => document.querySelector('#ticket').classList.contains('s2')")
+    page.evaluate("() => document.fonts.ready")
+    page.wait_for_timeout(200)
+    page.screenshot(path=str(OUT / "og-card.png"))
+    ctx.close()
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="重拍演示截图与落地页分享图")
+    parser.add_argument("--with-hero", action="store_true", help="同时重绘 readme-hero.svg")
+    args = parser.parse_args(argv)
+
+    ui_httpd, ui_port = C2.start_server(UI_DIR)
+    phone_httpd, phone_port = C2.start_server(UI_DIR / "m")
+    site_httpd, site_port = C2.start_server(SITE_DIR)
+    ui_url = "http://127.0.0.1:%d" % ui_port
+    phone_url = "http://127.0.0.1:%d" % phone_port
+    site_url = "http://127.0.0.1:%d" % site_port
     try:
         with sync_playwright() as pw:
             browser = pw.chromium.launch(channel="msedge", headless=True)
-            png, w, h = render_title(browser, ui_url)
-            (OUT / "readme-hero.svg").write_text(build_hero(png, w, h), encoding="utf-8")
-            print("wrote readme-hero.svg")
+            hero_path = OUT / "readme-hero.svg"
+            if args.with_hero or not hero_path.exists():
+                png, w, h = render_title(browser, ui_url)
+                hero_path.write_text(build_hero(png, w, h), encoding="utf-8")
+                print("wrote readme-hero.svg")
             shoot_main(browser, ui_url)
             shoot_score(browser, ui_url)
             shoot_auto_join(browser, ui_url)
-            print("captured main-window.png score.png auto-join.png")
+            shoot_phone(browser, phone_url)
+            shoot_og(browser, site_url)
+            print("captured main-window.png score.png auto-join.png phone.png og-card.png")
             browser.close()
     finally:
-        httpd.shutdown()
+        site_httpd.shutdown()
+        phone_httpd.shutdown()
+        ui_httpd.shutdown()
 
 
 if __name__ == "__main__":
