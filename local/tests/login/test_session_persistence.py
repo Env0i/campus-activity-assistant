@@ -490,6 +490,21 @@ class CheckGateContractTests(unittest.TestCase):
         guidance_only = "    请运行：python grab.py login   （或双击 1-登录.bat）"
         self.assertEqual(app._check_result(state, 2, guidance_only), "unknown")
 
+    def test_worker_none_with_local_session_present_becomes_unknown(self):
+        """worker 偶尔读不到会话报 none 而本机 session_present 为真时，压成 unknown。"""
+        from application.login.login_service import build_check_event
+
+        out = '[X] 本机还没有登录过。\n[login] {"state":"none"}'
+        present = {"session_present": True, "session_expired": False, "hours_left": 5.0}
+        res_yes, _clk, payload_yes = build_check_event(present, 3, out)
+        self.assertEqual(res_yes, "unknown")
+        self.assertEqual(payload_yes["result"], "unknown")
+
+        absent = {"session_present": False, "session_expired": False, "hours_left": None}
+        res_no, _clk2, payload_no = build_check_event(absent, 3, out)
+        self.assertEqual(res_no, "none")
+        self.assertEqual(payload_no["result"], "none")
+
     def test_start_plan_requires_valid_login_unless_demo(self):
         """后端最终防线：checking/unknown/none/expired 拒绝并给下一步；demo 放行登录门禁。
 

@@ -30,6 +30,8 @@ def build_check_event(state: dict, code: int, out: str, err_code: str = ""):
     reason, text = check_reason_line(out)
     structured = parse_login_state_line(out)
     result = structured if structured else check_result(state, code, reason or text)
+    if result == "none" and state.get("session_present"):
+        result = "unknown"
     if err_code:
         result = "unknown"
     clock = parse_clock_line(out) or dict(_CLOCK_UNKNOWN)
