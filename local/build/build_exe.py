@@ -76,8 +76,6 @@ VERSION_INFO_DESCRIPTIONS = {
     "grab-worker": "Admit 二课 后台进程",
     "update-launcher": "Admit 二课 启动器",
 }
-# 启动器自己的版本号与主版本脱钩：它只在打包方式变了时才变。
-LAUNCHER_VERSION = "1.0.0"
 # PyInstaller --version-file 的格式就是一段可 eval 的 Python 表达式。
 _VERSION_INFO_TEMPLATE = """\
 # 由 local/build/build_exe.py 生成，不要手改。
@@ -142,16 +140,12 @@ def version_info_path(name: str) -> Path:
 def write_version_info(name: str) -> Path:
     """按 PyInstaller 的 --version-file 格式写一份版本资源，返回路径。
 
-    不写的话「应用和功能」与文件属性里只有 EXE 文件名、发布者为空。主程序与
-    worker 的版本跟 VERSION 走；启动器只认 LAUNCHER_VERSION + 打包修订号，
-    带上主版本号的话每次发版它的内容都变，指纹随之改变，已发布的启动器就永远
-    复用不上（决策 022）。
+    不写的话「应用和功能」与文件属性里只有 EXE 文件名、发布者为空。三个 EXE 的
+    文件版本与产品版本都跟 VERSION 走（决策 022）。启动器因此每版字节都变，
+    指纹随之改变，不能沿用上一版发布过的启动器。
     """
     description = VERSION_INFO_DESCRIPTIONS[name]
-    if name == "update-launcher":
-        version = "%s.%d" % (LAUNCHER_VERSION, LAUNCHER_BUILD_REVISION)
-    else:
-        version = read_version()
+    version = read_version()
     quad = _version_quad(version)
     fields = (
         ("CompanyName", PUBLISHER),

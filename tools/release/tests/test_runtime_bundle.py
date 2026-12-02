@@ -2382,12 +2382,11 @@ class WorkerLayoutAndFingerprintTests(unittest.TestCase):
             self.assertNotEqual(fp1, self.be._compute_launcher_fingerprint(src, ico, **kw))
 
     def test_version_info_names_and_launcher_version(self):
-        """三个 EXE 的 ProductName / CompanyName / 版本号；启动器不跟主版本走。"""
+        """三个 EXE 的 ProductName / CompanyName / 版本号；文件版本都跟 VERSION 走。"""
         with tempfile.TemporaryDirectory() as name:
             work = Path(name)
             with mock.patch.object(self.be, "WORK", work), \
-                    mock.patch.object(self.be, "read_version", return_value="1.3.3"), \
-                    mock.patch.object(self.be, "LAUNCHER_BUILD_REVISION", 7):
+                    mock.patch.object(self.be, "read_version", return_value="1.3.3"):
                 main = self.be.write_version_info("campus-activity-watch").read_text(encoding="utf-8")
                 worker = self.be.write_version_info("grab-worker").read_text(encoding="utf-8")
                 launcher = self.be.write_version_info("update-launcher").read_text(encoding="utf-8")
@@ -2400,9 +2399,8 @@ class WorkerLayoutAndFingerprintTests(unittest.TestCase):
             self.assertIn("StringStruct('FileDescription', 'Admit 二课 启动器')", launcher)
             self.assertIn("filevers=(1, 3, 3, 0)", main)
             self.assertIn("StringStruct('FileVersion', '1.3.3')", main)
-            self.assertIn("filevers=(1, 0, 0, 7)", launcher)
-            self.assertIn("StringStruct('FileVersion', '1.0.0.7')", launcher)
-            self.assertNotIn("1.3.3", launcher, "启动器版本不能带主版本号")
+            self.assertIn("filevers=(1, 3, 3, 0)", launcher)
+            self.assertIn("StringStruct('FileVersion', '1.3.3')", launcher)
 
     def test_worker_path_prefers_dir_worker_and_ignores_here(self):
         app = _app()
