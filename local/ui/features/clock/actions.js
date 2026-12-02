@@ -68,6 +68,8 @@ function settleClockAttempt(cur, fields) {
       clearTimeout(cur.syncTimer);
       cur.syncState = "idle";
       cur.syncError = fields.syncStatus === "failed" ? CLOCK_SYNC_FAILURE : "";
+      cur.syncNotice = "";
+      cur.syncNoticeExpiresAt = 0;
       attemptSettled = true;
     }
   }
@@ -98,6 +100,7 @@ function applyClockAnchor(cur, fields, attemptSettled) {
   if (advanced && !attemptSettled) {
     cur.syncState = "idle";
     cur.syncError = "";
+    cur.syncNotice = "";
   }
 }
 
@@ -114,8 +117,13 @@ export function wireClockActions() {
 export function resyncClock() {
   const c = S.businessClock;
   if (c.syncState === "syncing") return;
+  const prevError = c.syncError || "";
+  const prevNotice = c.syncNotice || "";
+  const prevNoticeExpiresAt = c.syncNoticeExpiresAt || 0;
   c.syncState = "syncing";
   c.syncError = "";
+  c.syncNotice = "";
+  c.syncNoticeExpiresAt = 0;
   const request = (c.syncRequest || 0) + 1;
   c.syncRequest = request;
   c.syncRequestRound = c.syncRound;
@@ -124,8 +132,26 @@ export function resyncClock() {
   paintClockStatus();
   if (clockPopOpenNow()) renderClockPop();
   paintClockPopFeedback();
-  api("sync_clock").then(() => {
+  api("sync_clock").then((res) => {
     if (c.syncRequest !== request || c.syncState !== "syncing") return;
+    if (res && res.skipped) {
+      clearTimeout(c.syncTimer);
+      c.syncState = "idle";
+      if (res.skipped === "cooldown") {
+        const waitS = Math.max(1, Math.ceil(Number(res.retry_in_s) || 0));
+        c.syncError = "";
+        c.syncNotice = "刚校准过，约 " + waitS + " 秒后可以再校准。";
+        c.syncNoticeExpiresAt = _monoMs() + waitS * 1000;
+      } else {
+        c.syncError = prevError;
+        c.syncNotice = prevNotice;
+        c.syncNoticeExpiresAt = prevNoticeExpiresAt;
+      }
+      paintClockStatus();
+      if (clockPopOpenNow()) renderClockPop();
+      paintClockPopFeedback();
+      return;
+    }
     /* 结果经 business_clock 事件/轮询回收；超时无回执才在详情里报失败 */
     c.syncTimer = setTimeout(() => {
       if (S.businessClock.syncRequest === request && S.businessClock.syncState === "syncing"

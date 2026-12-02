@@ -853,10 +853,10 @@ class RetryBackoffTests(unittest.TestCase):
         return BusinessClock(sources=SOURCES, tick_fn=tick, transport=transport,
                              snapshot_dir=tempfile.mkdtemp(prefix="campus-clock-t-"))
 
-    def test_failures_schedule_five_ten_twenty_then_thirty(self):
+    def test_failures_schedule_fifteen_fifteen_twenty_then_thirty(self):
         tick = Tick(1000.0)
         clock = self._clock(tick, echo_transport(tick, live_sources=()))
-        expected = [5.0, 10.0, 20.0, 30.0, 30.0]
+        expected = [15.0, 15.0, 20.0, 30.0, 30.0]
         for attempt, delay in enumerate(expected, start=1):
             clock.sync()
             snap = clock.snapshot()
@@ -866,18 +866,17 @@ class RetryBackoffTests(unittest.TestCase):
             self.assertEqual(snap["last_failure_reason"], "transport_error",
                              "源不可用按白名单映射成 transport_error")
             self.assertTrue(snap["last_failure_source"])
-            # 越过每源冷却（64 秒），下一轮才有真实样本失败可记
-            tick.advance(65.0)
+            tick.advance(delay)
         clock.close()
 
     def test_success_clears_backoff_and_failure_fields(self):
         tick = Tick(1000.0)
         clock = self._clock(tick, echo_transport(tick, live_sources=()))
         clock.sync()
-        tick.advance(65.0)
+        tick.advance(15.0)
         clock.sync()
         self.assertEqual(clock.snapshot()["retry_attempt"], 2)
-        tick.advance(65.0)
+        tick.advance(15.0)
         clock._transport = echo_transport(tick, base_epoch=TARGET)
         clock.sync()
         snap = clock.snapshot()
@@ -894,9 +893,9 @@ class RetryBackoffTests(unittest.TestCase):
         clock.sync()
         self.assertFalse(clock._retry_gate_open(tick(), False),
                          "退避未到期前后台循环不得发起新轮")
-        self.assertTrue(clock._retry_gate_open(tick() + 5.0, False),
+        self.assertTrue(clock._retry_gate_open(tick() + 15.0, False),
                         "到期后必须放行")
-        tick.advance(5.0)
+        tick.advance(15.0)
         clock.request_resync()
         clock._force_resync = False          # 消费掉强制位，模拟循环取走标志
         clock.sync()
@@ -904,6 +903,148 @@ class RetryBackoffTests(unittest.TestCase):
         self.assertTrue(clock._retry_gate_open(tick(), True),
                         "request_resync 的强制重校不受退避限制")
         clock.close()
+
+    def test_two_tier_cooldown_and_empty_round_preserves_failure_fields(self):
+        tick, calls = Tick(1000.0), []
+        base = echo_transport(tick, live_sources=())
+
+        def rec_transport(source, packet, timeout_s):
+            calls.append((source, tick()))
+            return base(source, packet, timeout_s)
+
+        clock = self._clock(tick, rec_transport)
+        try:
+            clock.sync()
+            first = clock.snapshot()
+            n1 = len(calls)
+            tick.advance(14.0)
+            clock.sync()
+            empty = clock.snapshot()
+            self.assertEqual(len(calls), n1, "14 秒仍在失败冷却内，空轮不得发包")
+            self.assertEqual(empty["sync_round"], first["sync_round"])
+            self.assertEqual(empty["retry_attempt"], 1)
+            self.assertEqual(empty["last_failure_source"], first["last_failure_source"])
+            self.assertEqual(empty["last_failure_reason"], "transport_error")
+            tick.advance(1.0)
+            clock.sync()
+            self.assertGreater(len(calls), n1, "满 15 秒后失败冷却解除，应重发")
+            tick.advance(15.0)
+            ok_base = echo_transport(tick, base_epoch=TARGET)
+            clock._transport = lambda s, p, t: (calls.append((s, tick())), ok_base(s, p, t))[1]
+            clock.sync()
+            self.assertEqual(clock.snapshot()["sync_status"], "succeeded")
+            n_ok = len(calls)
+            tick.advance(63.0)
+            clock.sync()
+            self.assertEqual(len(calls), n_ok, "成功源 64 秒内不得重问")
+            tick.advance(1.0)
+            clock.sync()
+            self.assertGreater(len(calls), n_ok, "满 64 秒后成功冷却解除")
+        finally:
+            clock.close()
+
+    def test_manual_sync_bypasses_failure_cooldown_respects_success_and_debounce(self):
+        tick, calls = Tick(1000.0), []
+        fail = echo_transport(tick, live_sources=())
+        clock = self._clock(tick, lambda s, p, t: (calls.append(s), fail(s, p, t))[1])
+        try:
+            clock.sync()
+            self.assertIsNone(clock.manual_sync_skip())
+            n1 = len(calls)
+            clock.sync_manual()
+            self.assertGreater(len(calls), n1, "手动校准必须越过 15 秒失败冷却")
+            self.assertEqual(clock.manual_sync_skip(), {"ok": True, "skipped": "debounce"})
+            n2 = len(calls)
+            clock.sync_manual()
+            self.assertEqual(len(calls), n2, "5 秒防连点内手动调用不得发包")
+            tick.advance(5.0)
+            self.assertIsNone(clock.manual_sync_skip())
+            ok = echo_transport(tick, base_epoch=TARGET)
+            clock._transport = lambda s, p, t: (calls.append(s), ok(s, p, t))[1]
+            clock.sync_manual()
+            self.assertEqual(clock.snapshot()["sync_status"], "succeeded")
+            skip = clock.manual_sync_skip()
+            self.assertEqual(skip["skipped"], "cooldown")
+            self.assertGreater(skip["retry_in_s"], 60.0)
+            n3 = len(calls)
+            clock.sync_manual()
+            self.assertEqual(len(calls), n3, "成功冷却期内手动也不得绕过")
+        finally:
+            clock.close()
+
+    def test_empty_round_with_cooldown_and_inflight_reschedules(self):
+        tick = Tick(1000.0)
+        clock = self._clock(tick, echo_transport(tick, live_sources=()))
+        try:
+            clock._retry_attempt = 2
+            clock._retry_at_tick = tick() - 1.0
+            clock._last_failure_source = "src-a"
+            clock._last_failure_reason = "transport_error"
+            slots = list(clock._slots.values())
+            for slot in slots:
+                slot.last_attempt_tick = tick()
+                slot.last_outcome = "fail"
+            slots[0].last_outcome = "ok"
+            slots[2].inflight = True
+            before = (clock._sync_status, clock._round_seq)
+            clock.sync()
+            self.assertFalse(clock._retry_gate_open(tick(), False))
+            self.assertGreaterEqual(clock._retry_at_tick, tick() + 1.0)
+            self.assertEqual((clock._sync_status, clock._round_seq), before)
+            self.assertEqual(clock._retry_attempt, 2)
+            self.assertEqual(clock._last_failure_source, "src-a")
+            self.assertEqual(clock._last_failure_reason, "transport_error")
+        finally:
+            clock.close()
+
+    def test_all_inflight_empty_round_waits_for_round_deadline(self):
+        tick = Tick(1000.0)
+        clock = self._clock(tick, echo_transport(tick, live_sources=()))
+        try:
+            for slot in clock._slots.values():
+                slot.inflight = True
+                slot.last_attempt_tick = tick()
+                slot.last_outcome = "fail"
+            clock._retry_attempt = 4
+            clock._retry_at_tick = tick() - 1.0
+            clock._last_failure_reason = "transport_error"
+            clock.sync()
+            self.assertFalse(clock._retry_gate_open(tick(), False))
+            self.assertGreaterEqual(clock._retry_at_tick, tick() + 5.0)
+            self.assertEqual(clock._retry_attempt, 4)
+            self.assertEqual(clock._last_failure_reason, "transport_error")
+        finally:
+            clock.close()
+
+    def test_manual_skip_reports_busy_when_any_source_is_inflight(self):
+        tick = Tick(1000.0)
+        clock = self._clock(tick, echo_transport(tick))
+        try:
+            clock.sync()
+            next(iter(clock._slots.values())).inflight = True
+            self.assertEqual(clock.manual_sync_skip(), {"ok": True, "skipped": "busy"})
+        finally:
+            clock.close()
+
+    def test_clock_service_sync_returns_skipped_without_spawning_thread(self):
+        from application.desktop.clock_service import ClockService
+        tick = Tick(1000.0)
+        clock = self._clock(tick, echo_transport(tick, base_epoch=TARGET))
+        try:
+            clock.sync()
+            svc = ClockService(
+                clock=clock, lock=threading.Lock(), coordination=mock.Mock(),
+                plan_manager=mock.Mock(), ports={"demo": lambda: False, "snapshot": clock.snapshot,
+                                                 "emit": mock.Mock(), "now": clock.now, "ready": lambda: True,
+                                                 "payload": clock.snapshot, "list_wait": lambda: 0, "list_poll": lambda: 0.1},
+            )
+            with mock.patch("application.desktop.clock_service.threading.Thread") as th:
+                res = svc.sync()
+            self.assertEqual(res.get("skipped"), "cooldown")
+            self.assertFalse(svc.syncing)
+            th.assert_not_called()
+        finally:
+            clock.close()
 
     def test_unknown_failure_reason_is_whitelisted(self):
         tick = Tick(1000.0)
@@ -1001,13 +1142,14 @@ class SyncProgressTailTests(unittest.TestCase):
     def test_failed_rounds_advance_attempt_identity_without_clock_generation(self):
         def offline(*args):
             raise OSError('offline')
+        tick = Tick(1000.0)
         with tempfile.TemporaryDirectory() as tmp:
-            clock = BusinessClock(sources=('a', 'b'), transport=offline, snapshot_dir=tmp,
-                                  per_source_cooldown_s=0)
+            clock = BusinessClock(sources=('a', 'b'), tick_fn=tick, transport=offline, snapshot_dir=tmp)
             try:
                 self.assertEqual(clock.snapshot().get('sync_round'), 0)
                 clock.sync()
                 self.assertEqual(clock.snapshot().get('sync_round'), 1)
+                tick.advance(15.0)
                 clock.sync()
                 self.assertEqual(clock.snapshot().get('sync_round'), 2)
                 self.assertEqual(clock.generation, 0)
@@ -1118,6 +1260,61 @@ out.push(S.businessClock.syncState,S.businessClock.syncError,S.businessClock.gen
         self.assertEqual(result[5], 'idle')
         self.assertIn('未成功', result[6], '携带更近锚点不能抹掉本次失败结论')
         self.assertEqual(result[7], 21)
+
+    def test_resync_clock_skipped_settles_without_waiting_timeout(self):
+        result = run_js(r'''
+const timers=[]; setTimeout=(fn)=>{timers.push(fn);return timers.length;};
+const replies=[{ok:true,skipped:'cooldown',retry_in_s:41.2},{ok:true,skipped:'debounce'}];
+window.pywebview={api:{sync_clock:()=>Promise.resolve(replies.shift())}};
+const snap={schema:1,owner_id:'harness-clock',generation:20,state:'ready',
+ epoch_s:1793016000,tick_s:0,sampled_tick_s:0,age_s:0,uncertainty_s:0.1,
+ sync_status:'succeeded',sync_round:5};
+ingestBusinessClock(snap); S.clockPopOpen=true; renderClockPop();
+resyncClock(); for(let i=0;i<4;i++) await Promise.resolve();
+const cd={sync:S.businessClock.syncState,timers:timers.length,fb:$('#clock-pop-feedback').textContent};
+S.businessClock.syncError='上一轮失败原因';
+resyncClock(); for(let i=0;i<4;i++) await Promise.resolve();
+const db={sync:S.businessClock.syncState,timers:timers.length,err:S.businessClock.syncError};
+out.push({cd,db,explain:CLOCK_COPY.retrying.explain});
+''')
+        row = result[0]
+        self.assertEqual(row['cd']['sync'], 'idle')
+        self.assertEqual(row['cd']['timers'], 0)
+        self.assertIn('刚校准过，约 42 秒后可以再校准', row['cd']['fb'])
+        self.assertEqual(row['db'], {'sync': 'idle', 'timers': 0, 'err': '上一轮失败原因'})
+        self.assertNotIn('5、10、20、30', row['explain'])
+
+    def test_resync_clock_busy_settles_without_cooldown_notice(self):
+        result = run_js(r'''
+const timers=[]; setTimeout=(fn)=>{timers.push(fn);return timers.length;};
+window.pywebview={api:{sync_clock:()=>Promise.resolve({ok:true,skipped:'busy'})}};
+const snap={schema:1,owner_id:'harness-clock',generation:20,state:'ready',
+ epoch_s:1793016000,tick_s:0,sampled_tick_s:0,age_s:0,uncertainty_s:0.1,
+ sync_status:'succeeded',sync_round:5};
+ingestBusinessClock(snap); S.clockPopOpen=true; renderClockPop();
+S.businessClock.syncError='上一轮失败原因';
+resyncClock(); for(let i=0;i<4;i++) await Promise.resolve();
+out.push(S.businessClock.syncState,timers.length,S.businessClock.syncError,
+ $('#clock-pop-feedback').textContent,S.businessClock.syncNotice);
+''')
+        self.assertEqual(result[:3], ['idle', 0, '上一轮失败原因'])
+        self.assertNotIn('刚校准过', result[3])
+        self.assertEqual(result[4], '')
+
+    def test_cooldown_notice_expires_on_repaint(self):
+        result = run_js(r'''
+window.pywebview={api:{sync_clock:()=>Promise.resolve({ok:true,skipped:'cooldown',retry_in_s:1.2})}};
+const snap={schema:1,owner_id:'harness-clock',generation:20,state:'ready',
+ epoch_s:1793016000,tick_s:0,sampled_tick_s:0,age_s:0,uncertainty_s:0.1,
+ sync_status:'succeeded',sync_round:5};
+ingestBusinessClock(snap); S.clockPopOpen=true; renderClockPop();
+resyncClock(); for(let i=0;i<4;i++) await Promise.resolve();
+paintClockPopFeedback(); out.push($('#clock-pop-feedback').textContent);
+__advanceMono(2001); paintClockPopFeedback();
+out.push($('#clock-pop-feedback').textContent);
+''')
+        self.assertIn('刚校准过', result[0])
+        self.assertNotIn('刚校准过', result[1])
 
     def test_preference_requests_serialize_and_retry_latest_value(self):
         result = run_js(r'''

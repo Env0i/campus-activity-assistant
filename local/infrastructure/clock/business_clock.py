@@ -51,12 +51,15 @@ from .sntp_packet import (
     _ntp_timestamp as _ntp_timestamp,
     build_client_packet, classify_failure, parse_server_packet,
 )
+from .source_slots import FAILURE_COOLDOWN_S, MANUAL_DEBOUNCE_S, RETRY_DELAYS_S, RETRY_MAX_DELAY_S
+from .source_slots import _SourceSlot, retry_delay_s, retry_gate_open, sync_gate, sync_outcome
 
 __all__ = [
     "ClockUnavailable", "BusinessClock", "ClockClient", "SNTPPacketError",
     "SNTP_PORT", "NTP_UNIX_DELTA", "ERA_CANDIDATES", "ERA_MIN_YEAR", "ERA_MAX_YEAR",
     "MAX_ROOT_DELAY_S", "CLUSTER_TOLERANCE_S", "READY_UNCERTAINTY_S",
     "HOLDOVER_DRIFT_PPM", "TICK_RESOLUTION_S", "RETRY_DELAYS_S", "RETRY_MAX_DELAY_S",
+    "FAILURE_COOLDOWN_S", "MANUAL_DEBOUNCE_S",
     "FAILURE_TIMEOUT", "FAILURE_DNS", "FAILURE_BAD_PACKET", "FAILURE_PEER",
     "FAILURE_TRANSPORT", "FAILURE_REASONS",
     "retry_delay_s", "classify_failure", "build_client_packet", "parse_server_packet",
@@ -66,22 +69,6 @@ CLUSTER_TOLERANCE_S = 0.25           # 簇内允许差异 = 双方误差和 + 0.
 # GetTickCount64 文档说明分辨率通常 10–16ms（默认计时器周期 15.625ms）。
 # 固定 1ms 会低报误差；取一个完整周期覆盖「发包」「收包」两次取样。
 TICK_RESOLUTION_S = 0.015625
-
-# 首轮校时失败后的重试节奏（秒）：5、10、20，之后每 30 秒一次。
-# 网络抖动通常几十秒内恢复，指数退避既不会打爆时间服务器，也不会让界面
-# 停在「待校准」太久；退避只影响后台自动重试，手动重校永远立即执行。
-RETRY_DELAYS_S = (5.0, 10.0, 20.0)
-RETRY_MAX_DELAY_S = 30.0
-
-
-def retry_delay_s(failure_count: int) -> float:
-    """按连续失败次数给出下一次自动重试的等待秒数。"""
-    if failure_count <= 0:
-        return 0.0
-    if failure_count <= len(RETRY_DELAYS_S):
-        return RETRY_DELAYS_S[failure_count - 1]
-    return RETRY_MAX_DELAY_S
-
 
 def _default_owner_id() -> str:
     return uuid.uuid4().hex[:16]
@@ -142,20 +129,6 @@ def _select_cluster_candidate(results: list) -> tuple[dict | None, float | None,
     return min(highest, key=lambda c: c["sample"]["rtt"]), ref_tick, ""
 
 
-class _SourceSlot:
-    """单源有界槽位：DNS/接收在后台线程，主调到期即返回；迟到的结果按代次丢弃。"""
-
-    def __init__(self, source: str):
-        self.source = source
-        self.inflight = False
-        self.last_attempt_tick = -1e18
-        self.lock = threading.Lock()
-
-    def can_attempt(self, now_tick: float, cooldown: float) -> bool:
-        with self.lock:
-            return not self.inflight and (now_tick - self.last_attempt_tick) >= cooldown
-
-
 class BusinessClock:
     """应用时钟：sync 后 ready，断网/分歧进入 holdover 或 unavailable，绝不回退墙钟。"""
 
@@ -163,6 +136,8 @@ class BusinessClock:
                  snapshot_dir=None, owner_id=None, sync_timeout_s: float = 5.0,
                  resync_interval_s: float = 300.0, holdover_max_s: float = 900.0,
                  per_source_cooldown_s: float = 64.0,
+                 failure_cooldown_s: float | None = None,
+                 manual_debounce_s: float = MANUAL_DEBOUNCE_S,
                  background: bool = False) -> None:
         self._sources = list(sources or ("ntp.aliyun.com", "ntp1.aliyun.com",
                                          "time.cloudflare.com"))
@@ -172,6 +147,10 @@ class BusinessClock:
         self._resync_interval_s = float(resync_interval_s)
         self._holdover_max_s = float(holdover_max_s)
         self._cooldown_s = float(per_source_cooldown_s)
+        self._fail_cooldown_s = (min(FAILURE_COOLDOWN_S, self._cooldown_s)
+                                 if failure_cooldown_s is None else float(failure_cooldown_s))
+        self._manual_debounce_s = float(manual_debounce_s)
+        self._last_manual_tick = -1e18
         self._owner_id = owner_id or _default_owner_id()
         # RLock：_publish_snapshot 持锁调用 snapshot() 这类内部读取需要可重入
         self._lock = threading.RLock()
@@ -198,7 +177,7 @@ class BusinessClock:
         self._snapshot_dir = str(snapshot_dir)
         os.makedirs(self._snapshot_dir, exist_ok=True)
         self._sync_status = "pending"        # 首轮未开始不等于校准失败
-        # 失败退避：只在后台循环里生效，手动重校与 request_resync 立即执行
+        # 失败退避只在后台循环生效；手动只越过失败冷却，强制重校只越过退避。
         self._retry_attempt = 0              # 连续失败轮数，成功后清零
         self._retry_at_tick = None           # 下一次自动重试的最早 tick
         self._force_resync = False           # request_resync 置位，允许越过退避闸门
@@ -301,7 +280,38 @@ class BusinessClock:
         self._reason = "北京时间已同步"
         self._last_sync_tick = tick_at_recv
 
-    def sync(self, timeout_s: float | None = None) -> str:
+    def _sync_gate_locked(self, now_tick: float, *, manual: bool) -> tuple:
+        return sync_gate(self._slots.values(), now_tick, self._cooldown_s,
+                         self._fail_cooldown_s, self._sync_timeout_s, manual=manual,
+                         last_manual_tick=self._last_manual_tick,
+                         manual_debounce_s=self._manual_debounce_s)
+
+    def manual_sync_skip(self) -> dict | None:
+        """手动预检：在途返回 busy，成功冷却返回 cooldown，连点返回 debounce。"""
+        with self._lock:
+            return self._sync_gate_locked(self.elapsed_s(), manual=True)[0]
+
+    def sync_manual(self, timeout_s: float | None = None) -> str:
+        """用户手动触发的校准：可越过失败冷却，保留成功冷却与 5 秒防连点。"""
+        return self.sync(timeout_s=timeout_s, manual=True)
+
+    def _begin_sync_locked(self, *, manual: bool) -> tuple[bool, int, list, float]:
+        with self._lock:
+            if self._closed:
+                raise ClockUnavailable("时钟已关闭")
+            attempt_tick = self._tick()
+            skip, eligible, empty_delay = self._sync_gate_locked(attempt_tick, manual=manual)
+            if skip is not None:
+                if not manual:
+                    self._retry_at_tick = attempt_tick + empty_delay
+                return False, self._generation, [], attempt_tick
+            if manual:
+                self._last_manual_tick = attempt_tick
+            prev_gen = self._generation
+            self._sync_status = "syncing"
+            return True, prev_gen, eligible, attempt_tick
+
+    def sync(self, timeout_s: float | None = None, *, manual: bool = False) -> str:
         """一轮有界同步：三源各至多一次请求，共享期限；返回结束时的状态。
 
         单飞：已有其它轮在跑时不再叠加第二轮，直接回报当前有效状态——
@@ -310,19 +320,21 @@ class BusinessClock:
         不形成唯一一致簇或超时 → 保持/进入 holdover 或 unavailable，不回退墙钟。"""
         if not self._sync_lock.acquire(blocking=False):
             return self.state()
-        with self._lock:
-            previous_generation = self._generation
-            self._sync_status = "syncing"
+        ran = False
         try:
-            return self._sync_round(timeout_s)
+            ran, prev_gen, eligible, attempt_tick = self._begin_sync_locked(manual=manual)
+            if not ran:
+                return self.state()
+            return self._sync_round(timeout_s, eligible=eligible, attempt_tick=attempt_tick)
         finally:
-            # 即使传输失败或关闭抛错，界面也能区分正在尝试与已经失败。
-            with self._lock:
-                succeeded = self._generation > previous_generation
-                self._sync_status = "succeeded" if succeeded else "failed"
-                self._note_sync_outcome_locked(succeeded)
             try:
-                self._publish_snapshot()
+                if ran:
+                    # 即使传输失败或关闭抛错，界面也能区分正在尝试与已经失败。
+                    with self._lock:
+                        succeeded = self._generation > prev_gen
+                        self._sync_status = "succeeded" if succeeded else "failed"
+                        self._note_sync_outcome_locked(succeeded)
+                    self._publish_snapshot()
             finally:
                 self._sync_lock.release()
 
@@ -334,26 +346,18 @@ class BusinessClock:
             self._source_errors.setdefault(source, reason)
 
     def _note_sync_outcome_locked(self, succeeded: bool) -> None:
-        """按本轮结果排下一次自动重试；成功即清零退避。"""
-        if succeeded:
-            self._retry_attempt = 0
-            self._retry_at_tick = None
-            self._last_failure_source = ""
-            self._last_failure_reason = ""
-            return
-        self._retry_attempt += 1
-        delay = retry_delay_s(self._retry_attempt)
-        self._retry_at_tick = self.elapsed_s() + delay
-        if self._source_errors:
-            source, reason = next(iter(self._source_errors.items()))
-            self._last_failure_source = source
-            self._last_failure_reason = reason
-        else:
-            # 全员被冷却跳过或样本不合簇：没有具体异常可报，按无响应处理
-            self._last_failure_source = ""
-            self._last_failure_reason = ""
+        """按本轮结果排下一次自动重试：取退避与最早可问源剩余冷却的较大值。"""
+        outcome = sync_outcome(
+            self._slots.values(), self.elapsed_s(), self._cooldown_s,
+            self._fail_cooldown_s, self._sync_timeout_s, succeeded=succeeded,
+            retry_attempt=self._retry_attempt, source_errors=self._source_errors)
+        self._retry_attempt = outcome.retry_attempt
+        self._retry_at_tick = outcome.retry_at_tick
+        self._last_failure_source = outcome.last_failure_source
+        self._last_failure_reason = outcome.last_failure_reason
 
-    def _sync_round(self, timeout_s: float | None = None) -> str:
+    def _sync_round(self, timeout_s: float | None = None, *,
+                    eligible: list | None = None, attempt_tick: float | None = None) -> str:
         real_deadline = time.monotonic() + float(timeout_s or self._sync_timeout_s)
         with self._lock:
             if self._closed:
@@ -363,22 +367,21 @@ class BusinessClock:
             if self._anchor_epoch is None:
                 self._reason = "正在获取北京时间"
             self._source_errors = {}         # 每轮重新收集，不继承上一轮原因
-        attempt_tick = self._tick()      # 只用于每源冷却记账，不参与 RTT
+        tick_now = self._tick() if attempt_tick is None else attempt_tick
+        # 只用于每源冷却记账，不参与 RTT
+        slots = list(eligible) if eligible is not None else list(self._slots.values())
         results = []
         threads = []
-        for source in self._sources:
-            slot = self._slots[source]
-            if not slot.can_attempt(attempt_tick, self._cooldown_s):
-                continue
+        for slot in slots:
             with slot.lock:
                 if slot.inflight:
                     continue
                 slot.inflight = True
-                slot.last_attempt_tick = attempt_tick
+                slot.last_attempt_tick = tick_now
+                slot.last_outcome = "fail"
             thread = threading.Thread(
-                target=self._one_source, name="clock-%s" % source,
-                args=(slot, real_deadline, round_id, results),
-                daemon=True)
+                target=self._one_source, name="clock-%s" % slot.source,
+                args=(slot, real_deadline, round_id, results), daemon=True)
             threads.append(thread)
             thread.start()
         for thread in threads:
@@ -428,6 +431,7 @@ class BusinessClock:
             epoch_at_recv = parsed["server_xmit"] + network_half
             err = rtt / 2.0 + parsed["root_delay"] / 2.0 + parsed["dispersion"] \
                 + TICK_RESOLUTION_S
+            slot.mark_outcome(True)
             results.append({"source": slot.source, "epoch": epoch_at_recv,
                             "tick": recv_tick, "rtt": rtt, "err": err,
                             "round": round_id})
@@ -529,16 +533,12 @@ class BusinessClock:
     def request_resync(self) -> None:
         """有未来任务时提前 20 秒请求一次后台重校；尊重每源冷却。"""
         with self._lock:
-            self._force_resync = True     # 手动/任务触发的重校不受退避限制
+            self._force_resync = True     # 任务触发的重校只越过退避，不越过冷却
         self._wakeup.set()
 
     def _retry_gate_open(self, now_tick: float, forced: bool) -> bool:
         """后台循环用：没到退避点且没有被强制重校时，不发起新一轮。"""
-        if forced:
-            return True
-        if self._retry_at_tick is None:
-            return True
-        return now_tick >= self._retry_at_tick
+        return retry_gate_open(now_tick, self._retry_at_tick, forced)
 
     def _background_loop(self) -> None:
         # 启动即先同步一次：不能让界面在 300 秒内一直「正在获取北京时间」

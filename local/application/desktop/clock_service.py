@@ -70,13 +70,22 @@ class ClockService:
         with self._lock:
             if self.syncing:
                 return {"ok": True, "queued": True, "dedup": True}
+            if not self._ports["demo"]():
+                skip_fn = getattr(self.clock, "manual_sync_skip", None)
+                skip = skip_fn() if callable(skip_fn) else None
+                if skip is not None:
+                    return skip
             self.syncing = True
         threading.Thread(target=self._sync_worker, name="clock-resync", daemon=True).start()
         return {"ok": True, "queued": True}
 
     def _sync_worker(self):
         try:
-            state = "ready" if self._ports["demo"]() else self.clock.sync()
+            if self._ports["demo"]():
+                state = "ready"
+            else:
+                manual_sync = getattr(self.clock, "sync_manual", None)
+                state = manual_sync() if callable(manual_sync) else self.clock.sync()
         except Exception:
             state = "unavailable"
         with self._lock:

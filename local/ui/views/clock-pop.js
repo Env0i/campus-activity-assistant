@@ -187,6 +187,7 @@ function paintClockPopFeedback() {
       : "本次校准未成功，仍使用上次校准结果。";
   }
   else if (c.syncError) cell.textContent = c.syncError;
+  else if (c.syncNotice && Number(c.syncNoticeExpiresAt) > _monoMs()) cell.textContent = c.syncNotice;
   else if (c.reason && c.state === "unavailable") cell.textContent = String(c.reason);
   else cell.textContent = "";
 }
