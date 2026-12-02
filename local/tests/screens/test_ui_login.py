@@ -1235,6 +1235,89 @@ out.push({ title: title(), sub: sub(), auto: shown("btn-rl-auto"), cancel: shown
         self.assertTrue(data["cancel"])
         self.assertFalse(data["code"])
 
+    def test_valid_login_with_saved_account_relogs_without_the_form(self):
+        """登录有效但点「重新登录」时，有保存账号就直接自动登录，不再弹表单。"""
+        data = run_js(DIALOG_PRELUDE + r"""
+S.login.result = "valid";
+S.login.ok = true;
+cred({ saved: true, paused: false, username: "20230001" });
+window.__began = 0;
+window.pywebview = { api: { relogin_begin: () => {
+  window.__began += 1;
+  return Promise.resolve({ ok: true, flow_id: "f1", mode: "auto" });
+} } };
+loginEntry();
+await __flush();
+out.push({ form: shown("rl-login"), step: stepOf(), flow: S.relogin.flowId,
+           began: window.__began });
+""")[0]
+        self.assertFalse(data["form"], "登录有效且有保存账号时不该再显示登录表单")
+        self.assertEqual(data["step"], "wait", "应落在等待自动登录那步")
+        self.assertEqual(data["flow"], "f1")
+        self.assertEqual(data["began"], 1, "要调用一次 relogin_begin")
+
+    def test_valid_login_without_saved_account_starts_at_the_form(self):
+        """登录有效但没保存账号时，仍然从登录表单开始。"""
+        data = run_js(DIALOG_PRELUDE + r"""
+S.login.result = "valid";
+cred({ saved: false });
+loginEntry();
+out.push({ title: title(), form: shown("rl-login") });
+""")[0]
+        self.assertEqual(data["title"], "登录学校账号")
+        self.assertTrue(data["form"], "没保存账号要显示登录表单")
+
+    def test_never_logged_in_starts_at_the_form_even_with_saved_account(self):
+        """从没登录过时，即使有保存账号也从登录表单开始。"""
+        data = run_js(DIALOG_PRELUDE + r"""
+S.login.result = "none";
+cred({ saved: true, paused: false, username: "20230001" });
+loginEntry();
+out.push({ title: title(), form: shown("rl-login") });
+""")[0]
+        self.assertEqual(data["title"], "登录学校账号")
+        self.assertTrue(data["form"], "从没登录过要从表单开始")
+
+    def test_unknown_login_uses_the_saved_session_only_when_present(self):
+        """暂时确认不了时，本机有会话就按重新登录走；没有会话则回到表单。"""
+        seen = run_js(DIALOG_PRELUDE + r"""
+S.login.result = "unknown";
+S.login.present = true;
+cred({ saved: true, paused: false, username: "20230001" });
+window.__began = 0;
+window.pywebview = { api: { relogin_begin: () => {
+  window.__began += 1;
+  return Promise.resolve({ ok: true, flow_id: "f1", mode: "auto" });
+} } };
+loginEntry();
+await __flush();
+out.push({ began: window.__began, step: stepOf(), form: shown("rl-login") });
+""")[0]
+        self.assertEqual(seen["began"], 1, "本机有会话时要走自动登录")
+        self.assertEqual(seen["step"], "wait")
+        self.assertFalse(seen["form"])
+        absent = run_js(DIALOG_PRELUDE + r"""
+S.login.result = "unknown";
+S.login.present = false;
+cred({ saved: true, paused: false, username: "20230001" });
+loginEntry();
+out.push({ title: title(), form: shown("rl-login") });
+""")[0]
+        self.assertEqual(absent["title"], "登录学校账号")
+        self.assertTrue(absent["form"], "本机没有会话时要从表单开始")
+
+    def test_valid_login_with_rejected_password_opens_the_update_step(self):
+        """登录有效但保存的密码被拒过时，落在「保存的密码不对」那步。"""
+        data = run_js(DIALOG_PRELUDE + r"""
+S.login.result = "valid";
+cred({ saved: true, paused: true, username: "20230001" });
+loginEntry();
+out.push({ title: title(), bad: shown("rl-bad"), form: shown("rl-login") });
+""")[0]
+        self.assertEqual(data["title"], "保存的密码不对")
+        self.assertTrue(data["bad"])
+        self.assertFalse(data["form"], "不该再显示登录表单")
+
 
 class ReloginCodeStepTests(unittest.TestCase):
     """验证码步：谁填密码、按钮怎么摆、什么时候亮。"""

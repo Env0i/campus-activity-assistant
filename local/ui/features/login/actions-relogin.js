@@ -95,11 +95,16 @@ export function watchBrowserLogin(attempt) {
   }, 1000);
 }
 
-/* 所有「登录 / 重新登录」入口走这里：登录过又失效（含已转人工）走重新登录，
- * 从没登录过的走登录表单。 */
+/* 所有「登录 / 重新登录」入口走这里：登录过的走重新登录，按保存账号自动登录；
+ * 从没登录过、或本机没有会话的才从登录表单开始。
+ * 「登录过」含失效、有效、转人工，以及暂时确认不了但本机有会话。 */
 export function loginEntry() {
   const login = S.login || {};
-  if (login.result === "expired" || login.handoff) { openRelogin(); return; }
+  const loggedBefore = !!login.handoff
+    || login.result === "expired"
+    || login.result === "valid"
+    || (login.result === "unknown" && !!login.present);
+  if (loggedBefore) { openRelogin(); return; }
   openLogin();
 }
 
@@ -129,7 +134,7 @@ export function openRelogin() {
   else reloginStep("login");
 }
 
-/* 顶栏「登录」/「去登录」/过期横幅走这条：不管有没有保存账号，都从登录表单开始 */
+/* 从没登录过、或本机没有会话时走这条：不管有没有保存账号，都从登录表单开始 */
 export function openLogin() {
   const dlg = reloginDialog();
   if (!dlg || (typeof termsLocked === "function" && termsLocked())) { doLogin(); return; }
@@ -178,7 +183,7 @@ export function closeRelogin() {
   /* 返回这次取消的 Promise：「改用浏览器登录」要等它返回再发 login（U6）——relogin_cancel 还在终止
    * 中继 worker 时，worker 仍占着忙碌位，这时到达的 login 会被「已经有一个任务在跑」拒绝。
    * 没有取消可等时返回已完成的 Promise；取消调用失败也算完成，不卡住后面的动作。 */
-  if (live && flowId && !reloginAutoLive(flowId)) return api("relogin_cancel", flowId).catch(() => {});
+  if (live && flowId && !reloginAutoLive(flowId)) return api("relogin_cancel", flowId).catch(() => { });
   return Promise.resolve();
 }
 
