@@ -189,6 +189,9 @@ export const componentsActionsPack = {
     } else if (!(result && result.ok)) {
       PhonePanel.notes.missing = String((result && result.text) || "组件下载没有开始。");
     }
+    if (!(result && result.ok)) {
+      setRowOpen(feature === "relogin_ocr" ? "ocr" : "phone", true);
+    }
     await PhonePanel.refresh();
     /* 下载在后台进行：没开手机访问时也要轮询，进度和结论才能更新 */
     if (result && result.ok) PhonePanel.startPolling();

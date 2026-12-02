@@ -4,6 +4,7 @@
 
 
 import { PhonePanel, clearSettledRetryBase } from "./state.js";
+import { setRowOpen } from "../components/state-row.js";
 import { paintCountdown } from "../plan/view-led.js";
 import { ocrLoadLocation, refreshPrereqStates } from "../shell/actions-settings.js";
 
@@ -33,6 +34,15 @@ export const phoneActionsPack = {
       || !!ocrPrev.ready !== !!ocrNext.ready
       || ((ocrPrev.download || {}).state !== "installed" && (ocrNext.download || {}).state === "installed")
     );
+    /* 仅在下载由非 failed 切到 failed 那一拍自动展开对应卡片，首次快照遗留失败不展开 */
+    if (phonePrev && phoneNext && (phonePrev.download || {}).state !== "failed"
+        && (phoneNext.download || {}).state === "failed") {
+      setRowOpen("phone", true);
+    }
+    if (ocrPrev && ocrNext && (ocrPrev.download || {}).state !== "failed"
+        && (ocrNext.download || {}).state === "failed") {
+      setRowOpen("ocr", true);
+    }
     await PhonePanel.loadLocation(phoneChanged);
     if (ocrChanged) {
       await ocrLoadLocation(true);

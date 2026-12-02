@@ -1795,6 +1795,39 @@ out.push({ before: before, after: OcrPanel.location && OcrPanel.location.short }
         self.assertEqual(data["before"], ".../ocr-1")
         self.assertEqual(data["after"], ".../ocr-2")
 
+    def test_download_failure_expands_ocr_row_once_for_sync_and_poll_only(self):
+        data = run_js(r"""
+let snap = { ok: true, running: false, advanced: { features: {
+  relogin_ocr: { status: "missing", download: { state: "failed" } },
+  phone_control: { status: "missing", download: { state: "" } } }, channels: {}, credential: {} } };
+window.pywebview = { api: { phone_access_state: () => Promise.resolve(snap),
+  download_advanced_feature: () => Promise.resolve({ ok: false, text: "发布页无包" }) } };
+await PhonePanel.refresh();
+const firstSnapOpen = rowOpen("ocr");
+await PhonePanel.downloadComponent("relogin_ocr");
+const syncFailOpen = rowOpen("ocr");
+setRowOpen("ocr", false);
+await PhonePanel.refresh();
+const stayedCollapsed = rowOpen("ocr");
+snap = { ok: true, running: false, advanced: { features: {
+  relogin_ocr: { status: "missing", download: { state: "downloading" } },
+  phone_control: { status: "missing", download: { state: "" } } }, channels: {}, credential: {} } };
+await PhonePanel.refresh();
+snap = { ok: true, running: false, advanced: { features: {
+  relogin_ocr: { status: "missing", download: { state: "failed" } },
+  phone_control: { status: "missing", download: { state: "" } } }, channels: {}, credential: {} } };
+await PhonePanel.refresh();
+const pollFailOpen = rowOpen("ocr");
+setRowOpen("ocr", false);
+await PhonePanel.refresh();
+out.push({ firstSnapOpen, syncFailOpen, stayedCollapsed, pollFailOpen, stillClosed: rowOpen("ocr") });
+""")[0]
+        self.assertFalse(data["firstSnapOpen"], "首次打开遗留 failed 不得自动展开")
+        self.assertTrue(data["syncFailOpen"], "下载动作同步失败时必须展开一次")
+        self.assertFalse(data["stayedCollapsed"], "用户手动收起后刷新不得强行展开")
+        self.assertTrue(data["pollFailOpen"], "轮询从 downloading 变成 failed 时必须展开一次")
+        self.assertFalse(data["stillClosed"], "同一次失败再次轮询后用户收起状态必须保持")
+
 
 if __name__ == "__main__":
     unittest.main()
