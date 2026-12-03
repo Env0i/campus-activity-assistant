@@ -486,7 +486,7 @@
             </div>
           </div>
         </div>
-        <div class="help-tool-row prog-row">
+        <div class="help-tool-row">
           <div class="adv-h">
             <span class="adv-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4.4l2 2H19A1.5 1.5 0 0 1 20.5 9v8.5A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/></svg></span>
             <div class="adv-t"><b>本机数据</b><span class="adv-s"><i></i><span id="help-data-path">登录信息、设置、记录和组件只存在这台电脑</span></span></div>
@@ -757,12 +757,10 @@
   <!-- 分层脚本加载序保持原 app.js 的顶层初始化依赖（const 初始化跨文件引用）；
        模块归属按职责：state=状态与纯规则 / controllers=用例 / views=DOM 呈现 / app=入口 -->
   <script src="state/store.js"></script>
-  <script src="state/rounds.js"></script>
   <script src="controllers/bridge.js"></script>
   <script src="controllers/refresh.js"></script>
   <script src="views/list.js"></script>
   <script src="state/clock.js"></script>
-  <script src="views/clock.js"></script>
   <script src="views/clock-pop.js"></script>
   <script src="views/status-cards.js"></script>
   <script src="views/log.js"></script>
@@ -773,7 +771,6 @@
   <script src="controllers/prefs.js"></script>
   <script src="state/filters.js"></script>
   <script src="state/conflict.js"></script>
-  <script src="views/selection.js"></script>
   <script src="views/conflict-tip.js"></script>
   <script src="state/labels.js"></script>
   <script src="controllers/tick.js"></script>

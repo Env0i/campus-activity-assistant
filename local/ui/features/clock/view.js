@@ -1,5 +1,5 @@
 /* 顶栏时钟呈现（走字不重建浮层）。 */
-function paintClockStatus() {
+export function paintClockStatus() {
   const btn = $("#clock");
   if (!btn) return;
   const ui = clockUiState();

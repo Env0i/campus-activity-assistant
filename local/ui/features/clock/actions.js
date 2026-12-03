@@ -1,5 +1,6 @@
 import { render } from "../shell/actions-render.js";
 import { updateControls } from "../plan/view-controls.js";
+import { paintClockStatus } from "./view.js";
 
 export function markClockUnavailable(reason) {
   const cur = S.businessClock;

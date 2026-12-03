@@ -1,6 +1,7 @@
 import { render } from "../shell/actions-render.js";
 import { toggleTypeValue } from "./state-types.js";
 import { paintTypeFilters } from "./view-types.js";
+import { paintChips } from "./view-chips.js";
 
 /* 筛选入口是常驻胶囊条（原型 FilterBar 画板）：胶囊点开各自小菜单，同一时刻只开一个。
  * 菜单容器沿用旧下拉的 id；开合状态由本模块记账（aria-expanded 与 .open 不交给绘制函数，

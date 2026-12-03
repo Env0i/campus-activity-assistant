@@ -1,6 +1,7 @@
 import { helpStatus } from "./view-help.js";
 import { render } from "./actions-render.js";
 import { paintBanners } from "./view-banners.js";
+import { paintClockStatus } from "../clock/view.js";
 import { OcrPanel } from "../components/state-ocr.js";
 import { setRowOpen } from "../components/state-row.js";
 import { paintOcrDownload } from "../components/view-ocr.js";

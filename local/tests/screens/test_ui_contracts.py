@@ -344,7 +344,7 @@ out.push({ ui: clockUiState(), hint: clockRetryText(), due: clockRetryDueText(),
     def test_backoff_fields_and_copy_are_wired_through_ui(self):
         state_js = (LOCAL / "ui" / "state" / "clock.js").read_text(encoding="utf-8")
         pop_js = (LOCAL / "ui" / "views" / "clock-pop.js").read_text(encoding="utf-8")
-        top_js = (LOCAL / "ui" / "views" / "clock.js").read_text(encoding="utf-8")
+        top_js = (LOCAL / "ui" / "features" / "clock" / "view.js").read_text(encoding="utf-8")
         html = (LOCAL / "ui" / "index.html").read_text(encoding="utf-8")
         styles = (LOCAL / "ui" / "styles.css").read_text(encoding="utf-8")
         for field in ("retry_attempt", "retry_in_s", "last_failure_source",

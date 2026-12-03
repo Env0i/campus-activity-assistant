@@ -1,4 +1,5 @@
 import { paintLogin } from "../login/view.js";
+import { paintChips } from "../list/view-chips.js";
 import { paintTour } from "./view-tour.js";
 import { tourPauseNow, tourResumeNow } from "./actions-tour.js";
 import { paintSelected, paintBoardState, paintPlan } from "../plan/view.js";

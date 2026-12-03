@@ -1,8 +1,8 @@
 # 决策 009 · 五步可重播功能引导
 
-- **状态**：confirmed（待实现）—— 产品规则已确认（2026-10-25，2026-11-02 修订为五步）；旧六步实现仍在当前代码里，随 UI-B 替换。只有拿到实际验收证据后才改 implemented。
+- **状态**：implemented（五步引导与 `TOUR_VERSION = 3` 已落地并通过契约/行为回归测试；真机视觉定位仍由用户目视复核）。
   2026-10-25 返修轮：重播入口改为「更多」与「说明」两处并列（共用同一条处理路径），第 2/5/6 步文案纠正
-  「选中即执行」等误导——**引导内容版本因此升到 2**；软件版本仍 1.1.0，未升版。现行规范见
+  「选中即执行」等误导——**引导内容版本因此升到 2**；2026-11-02 随新工作台修订为五步并升到 **3**，软件版本与引导内容版本解耦。现行规范见
   [../specs/assistance-panels.md](../specs/assistance-panels.md)。
 - **日期**：2026-10-25（用户确认六步方案；提案见 [../proposals/replayable-product-tour.md](../proposals/replayable-product-tour.md)，已标 accepted）；2026-11-02 修订为五步。
 - **问题**：新同学第一次打开工具看不懂主线，老同学找不到「这个功能在哪」；静态三步弹窗一次性、不可回看。2026-11-02 新工作台重排了界面，旧六步指向的区域已不存在。
@@ -30,16 +30,15 @@
 ## 工程契约链接
 
 - `docs/UI_SPEC.md` §5.11（五步引导与生命周期提示验收条款；由 `20261103-ui-c-finish` 的 `docs-contracts` 更新）
-- `local/tests/test_ui_contract.py` 的 TourAndLifecycleContractTests（静态契约）与
+- `local/tests/screens/test_ui_contracts.py` 的 TourAndLifecycleContractTests（静态契约）与
   TourBehaviorTests（node vm 行为回归：版本判定/Tab 循环/背景快捷键隔离/Esc 单次/焦点恢复/暂停放行/重定位）
 - `local/ui/state/store.js` 的 `TOUR_VERSION` / `TOUR_STEPS`；`local/ui/features/shell/actions-tour.js` 的 `tourShouldAutoStart` / `tourTrapTab`；`local/ui/features/shell/view-tour.js` 的 `paintTour`
 
 ## 已知限制
 
-- 五步引导尚未实现；当前代码仍是六步、`TOUR_VERSION` 仍为 2，实现与版本升级归 UI-B `code-ui-dialogs`。
+- 五步引导与 `TOUR_VERSION = 3` 已在代码中落地并由行为回归覆盖；旧六步历史记录仍按原文保留。
 - 引导高亮只在工具窗口内有效；系统弹窗（Chrome 登录窗）无法高亮，只能文字说明。
-- 视觉定位（遮罩贴合、卡片位置）需用户真机验收；旧轮只有 mock 渲染截图证据，不等于有效登录真机验收。
-- 旧六步的行为回归（node vm 装置）已定义未运行；新五步的回归随 UI-B 补。
+- 视觉定位（遮罩贴合、卡片位置）仍以用户真机窗口目视复核为准。
 
 ## 变更方式
 

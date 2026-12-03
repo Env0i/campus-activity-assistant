@@ -1,5 +1,5 @@
-/* 筛选条与选择告警呈现（含计划错误浮层）。 */
-function paintChips() {
+/* 筛选条状态胶囊计数呈现。 */
+export function paintChips() {
   /* 状态胶囊带计数（原型样式）：可报名/已报名/全部按全量数据算；
    * 可报名排除已截止（只能查看），已报名单独计，剩下是已截止 */
   const free = S.items.filter(isEligibleForPlan).length;

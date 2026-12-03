@@ -2,6 +2,7 @@ import { render } from "../shell/actions-render.js";
 /* 登录状态的统一写入与重画：改完状态后按顺序把受影响的视图刷一遍。 */
 
 import { paintLogin } from "./view.js";
+import { paintClockStatus } from "../clock/view.js";
 import { AUTO_STATES } from "./state-machine.js";
 import { paintBoardActions, paintSelected } from "../plan/view.js";
 import { paintBanners } from "../shell/view-banners.js";

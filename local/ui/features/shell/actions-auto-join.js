@@ -1,6 +1,7 @@
 /* 按规则自动加入的设置编排与事件接收。 */
 import { normalizeAutoJoinSettings, mergeAutoJoinState } from "../plan/state-auto-join.js";
 import { toggleTypeValue } from "../list/state-types.js";
+import { paintChips } from "../list/view-chips.js";
 import { closeAutoJoinConfirmDialog, openAutoJoinConfirmDialog, paintAutoJoinSettings } from "./view-auto-join.js";
 import { closeSettings, openSettings, openSettingsSection, refreshPrereqStates } from "./actions-settings.js";
 import { paintFeishuRow } from "./view-feishu.js";

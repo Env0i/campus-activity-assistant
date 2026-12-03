@@ -16,9 +16,9 @@
 | [006](006-session-persistence.md) | 登录态持久化与启动校验 | implemented |
 | [007](007-runtime-timeline.md) | 运行时间线：真实事件 + 原定参考 + 统一截止 | implemented（真机验收待用户） |
 | [008](008-lifecycle-version-release.md) | 应用生命周期、版本单一来源与 EXE/ZIP 发布资产 | implemented（隔离技术已通过，用户与正式发行待确认） |
-| [009](009-replayable-product-tour.md) | 五步可重播功能引导（帮助内重播，内容版本3；2026-11-02 由六步修订） | confirmed（待实现；旧六步实现待 UI-B 替换） |
+| [009](009-replayable-product-tour.md) | 五步可重播功能引导（帮助内重播，内容版本 3；2026-11-02 由六步修订） | implemented（五步引导与行为回归已落地；真机视觉定位由用户复核） |
 | [010](010-standalone-exe-and-settings.md) | 独立可用单EXE与组件诊断 | implemented（离线实包已通过；辅助入口 2026-11-02 改由 011/014 承担） |
-| [011](011-unified-help-and-manual-update.md) | 设置 + 帮助分工与手动检查更新（2026-11-02 由单帮助入口修订） | confirmed（入口分工待实现，技术与用户验收分列） |
+| [011](011-unified-help-and-manual-update.md) | 设置 + 帮助分工与手动检查更新（2026-11-02 由单帮助入口修订） | implemented（设置抽屉与帮助分工已随新工作台上线 1.4.1） |
 | [012](012-independent-beijing-clock.md) | 独立北京时间贯穿界面/计划/worker/登录估算（006/007/008 受影响条款就地修订） | confirmed + implemented（隔离验收见 20261026-independent-beijing-clock result；真实学校验收 pending） |
 | [013](013-distribution-and-privacy.md) | 分发形态、隐私边界与条款同意策略 | implemented（三资产已发布；真实学校窗口属用户验收） |
 | [014](014-workbench-ui.md) | 新工作台：时刻表与计划栏、窗口分档、计划阶段与提醒 | implemented（新工作台已落地；2026-11-24 界面翻新由[决策 017](017-workbench-refresh.md) 承接；2026-11-28 C2 精细化修订） |

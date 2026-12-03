@@ -4,6 +4,7 @@ import { openDescDialog } from "./actions-desc.js";
 import { togglePlace } from "../plan/view-draft.js";
 import { render } from "../shell/actions-render.js";
 import { termsLocked } from "../terms/state.js";
+import { paintChips } from "./view-chips.js";
 import { autoJoinDismiss, autoJoinLocate, autoJoinUnpick, appendToPlan } from "../shell/actions-auto-join.js";
 import { setPlanOpen } from "../shell/view-band.js";
 import { clashWithPicked } from "../plan/state-auto-join.js";

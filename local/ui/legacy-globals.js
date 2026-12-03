@@ -4,7 +4,10 @@ import { tourShouldAutoStart, requestAutoTour, maybeStartTour, tourTrapTab, tour
 import { restoreUpdate, receiveUpdate } from "./features/update/actions.js";
 import { render, setBusy } from "./features/shell/actions-render.js";
 import { ingestBusinessClock, resyncClock, pollClockNow, startClockPolling } from "./features/clock/actions.js";
+import { paintClockStatus } from "./features/clock/view.js";
 import { clearSelection, handleAutoJoinBannerClick, tipGoSigned, toggleSelection } from "./features/list/actions-selection.js";
+import { paintChips } from "./features/list/view-chips.js";
+import { newRoundId, cacheRoundPayload, takeRoundPayload, bumpRoundGeneration, markRoundApplied, firstNotice, loginPresent } from "./features/list/state-rounds.js";
 import { listErrorCopy } from "./features/list/state-errors.js";
 import { isSoonCountdown } from "./features/list/state-timeline.js";
 import { matchesTypeFilter, normalizeTypeFilter } from "./features/list/state-types.js";
@@ -113,6 +116,18 @@ function attachShellGlobals() {
   window.tourSkip = tourSkip;
 }
 
+function attachRoundAndViewGlobals() {
+  window.paintClockStatus = paintClockStatus;
+  window.paintChips = paintChips;
+  window.newRoundId = newRoundId;
+  window.cacheRoundPayload = cacheRoundPayload;
+  window.takeRoundPayload = takeRoundPayload;
+  window.bumpRoundGeneration = bumpRoundGeneration;
+  window.markRoundApplied = markRoundApplied;
+  window.firstNotice = firstNotice;
+  window.loginPresent = loginPresent;
+}
+
 export function installLegacyGlobals() {
   window.restoreUpdate = restoreUpdate;
   window.receiveUpdate = receiveUpdate;
@@ -157,4 +172,5 @@ export function installLegacyGlobals() {
   window.handleDone = handleDone;
   attachPlanGlobals();
   attachShellGlobals();
+  attachRoundAndViewGlobals();
 }
