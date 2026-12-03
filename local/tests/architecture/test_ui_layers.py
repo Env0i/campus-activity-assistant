@@ -724,5 +724,47 @@ class WebViewMimeTests(unittest.TestCase):
                         "bottle.static_file 给 main.js 的类型头必须以 text/javascript 开头，"
                         "实际是 %r" % (content_type,))
 
+
+class DesignTokensGuardTests(unittest.TestCase):
+    """DESIGN.md 与桌面端/手机端/落地页/预览页 CSS :root 令牌一致性守卫。"""
+
+    def _checker(self):
+        spec = importlib.util.spec_from_file_location(
+            "design_tokens_check", ROOT / "tools" / "code_shape" / "design_tokens_check.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_design_tokens_match_all_surfaces(self):
+        mod = self._checker()
+        report = mod.check_all(ROOT)
+        self.assertTrue(report["ok"], "DESIGN.md 与样式表令牌发生漂移：%r" % (report["errors"],))
+        surfaces = report["counts"]["surfaces"]
+        for name in ("desktop", "mobile", "landing", "preview"):
+            self.assertGreater(surfaces.get(name, 0), 5, "%s 校验令牌数异常过低" % name)
+
+    def test_drift_detector_catches_color_mismatch_and_broken_ref(self):
+        import tempfile
+        mod = self._checker()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "DESIGN.md").write_text(
+                "---\nsources:\n  - \"site/landing.css\"\ncolors:\n  hall: \"#e8ecef\"\n"
+                "rounded:\n  md: \"8px\"\n---\n引用 {colors.missing}。\n", encoding="utf-8")
+            (root / "local" / "ui" / "m").mkdir(parents=True)
+            (root / "site").mkdir()
+            (root / "design").mkdir()
+            (root / "local" / "ui" / "styles.css").write_text(":root { --hall: #000000; --r-md: 9px; }", encoding="utf-8")
+            (root / "local" / "ui" / "m" / "styles.css").write_text(":root { --hall: #e8ecef; }", encoding="utf-8")
+            (root / "site" / "landing.css").write_text(":root { --hall: #e8ecef; }", encoding="utf-8")
+            (root / "design" / "design-preview.html").write_text("<style>:root { --hall: #e8ecef; }</style>", encoding="utf-8")
+            report = mod.check_all(root)
+            self.assertFalse(report["ok"])
+            joined = "\n".join(report["errors"])
+            self.assertIn("colors.missing", joined)
+            self.assertIn("--hall=#000000", joined)
+            self.assertIn("--r-md=9px", joined)
+
+
 if __name__ == "__main__":
     unittest.main()

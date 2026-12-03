@@ -106,6 +106,7 @@ python -B -X utf8 tools/code_shape/check.py --init     # 只在 baseline.json �
 - `ui_layer_allow.json`：前端分层的存量白名单。
 - `check.py`：大小守卫命令行。
 - `baseline.json`：大小名单。
+- `design_tokens_check.py`：设计令牌防漂移守卫（只用标准库），比对根目录 `DESIGN.md` 的色值/圆角/来源/引用与 `local/ui/styles.css`、`local/ui/m/styles.css`、`site/landing.css`、`design/design-preview.html` 的 `:root` 变量，接入 `local/tests/architecture/test_ui_layers.py`。
 
 ## 已知限制
 
