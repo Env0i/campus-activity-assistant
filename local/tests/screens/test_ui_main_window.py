@@ -30,7 +30,7 @@ from pathlib import Path
 TESTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TESTS))
 
-from fixtures.ui_harness import LOCAL, run_js, page_scripts, run_native_smoke  # noqa: E402
+from fixtures.ui_harness import LOCAL, run_js, page_scripts, run_native_smoke, module_group_sandbox_src  # noqa: E402
 
 # 业务现在 = 北京时间 2026-11-06 14:00
 SETUP = r"""
@@ -1381,7 +1381,7 @@ out.push({ signed: rowHtml(findItem("s1")), closed: rowHtml(findItem("x1")) });
         self.assertNotIn("不可加入", out["closed"], "已截止的行本来就只能查看，不再写不可加入")
 
     def test_list_script_has_no_inline_clash_text(self):
-        text = (LOCAL / "ui" / "views" / "list.js").read_text(encoding="utf-8")
+        text = (LOCAL / "ui" / "features" / "list" / "view-list.js").read_text(encoding="utf-8")
         self.assertNotIn("不能加入", text)
 
 
@@ -1608,7 +1608,7 @@ out.push({
         self.assertEqual(out["bad"], "活动时间待确认")
 
     def test_not_read_from_the_wall_clock(self):
-        text = (LOCAL / "ui" / "state" / "conflict.js").read_text(encoding="utf-8")
+        text = (LOCAL / "ui" / "features" / "plan" / "state-conflict.js").read_text(encoding="utf-8")
         self.assertNotIn("Date.now", text)
         self.assertNotIn("new Date()", text)
 
@@ -1856,7 +1856,7 @@ class CancelWiringContractTests(unittest.TestCase):
 
     def test_new_scripts_are_loaded_in_index_html(self):
         html = (LOCAL / "ui" / "index.html").read_text(encoding="utf-8")
-        for src in ("state/conflict.js", "views/conflict-tip.js", "features/list/actions-cancel.js"):
+        for src in ("features/plan/state-conflict.js", "features/plan/view-conflict-tip.js", "features/list/actions-cancel.js"):
             self.assertIn(src, [entry["rel"] for entry in page_scripts()])
         self.assertIn('id="cx-tip"', html)
 
@@ -3037,13 +3037,11 @@ class FontBundleTests(unittest.TestCase):
 
 
 TICK_MIN_CONTEXT = r"""
-/* D6：只含 tick.js 的最小上下文。放的因素只有 tick.js 加载时就要用到的 _monoMs，
+/* D6：只含 tick 所在模块图的最小上下文。放的因素只有加载时就要用到的 _monoMs，
  * window 里只有 __modulesReady: false、没有 paintLogin——正是「模块图还没挂回 window」
  * 的那一刻；document 记账，用来确认 tick() 真的什么都没读。 */
 const fs = require("fs");
-const path = require("path");
 const vm = require("vm");
-const uiDir = process.argv[2];
 const touches = [];
 const sandbox = {
   _monoMs: () => 1000,
@@ -3056,8 +3054,7 @@ const sandbox = {
 sandbox.window = sandbox;
 sandbox.window.__modulesReady = false;
 vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync(path.join(uiDir, "controllers", "tick.js"), "utf8"),
-                sandbox, { filename: "tick.js" });
+vm.runInContext(fs.readFileSync(process.argv[3], "utf8"), sandbox, { filename: "actions-tick.js" });
 vm.runInContext("tick();", sandbox, { filename: "call-tick.js" });
 process.stdout.write("__OK__" + JSON.stringify({ touches: touches }));
 """
@@ -3073,7 +3070,9 @@ class TickBeforeModulesReadyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as name:
             harness = Path(name) / "tick-min.js"
             harness.write_text(TICK_MIN_CONTEXT, encoding="utf-8")
-            done = subprocess.run([node, str(harness), str(LOCAL / "ui")], capture_output=True,
+            group = Path(name) / "tick-group.js"
+            group.write_text(module_group_sandbox_src("features/shell/actions-tick.js"), encoding="utf-8")
+            done = subprocess.run([node, str(harness), str(LOCAL / "ui"), str(group)], capture_output=True,
                                   text=True, encoding="utf-8", errors="replace", timeout=30)
         self.assertEqual(done.returncode, 0, "模块没挂好时 tick() 抛错了：%s" % done.stderr[-800:])
         marker = done.stdout.rfind("__OK__")

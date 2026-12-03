@@ -1,4 +1,6 @@
 import { render } from "../shell/actions-render.js";
+import { canCancelNow, cancelBlock, cancelWindowOpen } from "../plan/state-conflict.js";
+import { noteTermsRequired } from "../terms/actions.js";
 
 /* 取消报名控制器（计划 20261107-conflict-cancel，X1–X4）：
  * 点「取消报名」只展开确认块；只有「确认取消报名」才调 cancel_signup。

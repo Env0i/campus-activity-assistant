@@ -1,3 +1,5 @@
+import { canCancelNow, cancelBlock, cancelResultView, refundFlag } from "../plan/state-conflict.js";
+
 /* 时间轴节点与四层卡片视图拼装（纯 DOM 字符串，状态判定借由 state-timeline）。 */
 import { taskDisplayLabel } from "../plan/state-task.js";
 import { termsLocked } from "../terms/state.js";

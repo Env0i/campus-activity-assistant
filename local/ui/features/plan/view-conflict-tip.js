@@ -1,3 +1,6 @@
+import { conflictTipModel } from "./state-conflict.js";
+import { clashOf } from "../list/view-list.js";
+
 /* 「不可加入」的原因气泡（照原型 Main.dc.html 的 cxTipOpen / placeTip / tipView）：
  * 只有鼠标停在「不可加入」标签上（或键盘聚焦标签）才开；扫过整行不弹，
  * 否则冲突行多时会一个接一个地冒，反而看不清。Esc 或移开收起。
@@ -118,3 +121,5 @@ function tipKey(event) {
   }
   return false;
 }
+
+export { tipHtml, tipPair, tipOpen, tipSoon, tipClose, tipLater, tipStay, paintTip, placeTip, tipKey };

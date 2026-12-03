@@ -1,3 +1,6 @@
+import { pad2 } from "../../shared/state-format.js";
+import { termsLocked } from "../terms/state.js";
+
 /* 冲突原因、跨天时段与取消报名的纯规则（计划 20261107-conflict-cancel：R1/R2、X3/X4、U1；
  * 照原型 Main.dc.html 的 tipView / spanAbs / cxWhy 逐条对应）。
  * 只读活动字段与业务时钟（bnowS），不读本机墙钟；不碰 DOM。 */
@@ -7,8 +10,6 @@ const WJ = "\u2060";   /* U+2060 WORD JOINER：连住「（跨N天）」「这�
 function glue(text) {
   return Array.from(String(text)).join(WJ);
 }
-
-function pad2(n) { return String(n).padStart(2, "0"); }
 
 /* 绝对时刻「11月8日 22:40」：与列表原有日期写法一致，不写今天/明天，不带秒 */
 function absWhen(sec) {
@@ -174,3 +175,5 @@ function cancelResultView(res, name) {
   }
   return null;
 }
+
+export { WJ, glue, pad2, absWhen, schoolDayOf, endsAtMidnight, lastDayOf, spanDays, crossDayMark, actSpanAbs, refundFlag, cancelWindowOpen, canCancelNow, cancelUntilText, clashWay, conflictTipModel, cancelBlock, CANCEL_REASONS, cancelResultView };

@@ -1,3 +1,4 @@
+import { paintClockPopFeedback, renderClockPop } from "./view-pop.js";
 import { render } from "../shell/actions-render.js";
 import { updateControls } from "../plan/view-controls.js";
 import { paintClockStatus } from "./view.js";

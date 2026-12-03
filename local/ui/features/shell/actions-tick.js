@@ -1,5 +1,18 @@
+import { paintList, paintRail } from "../list/view-list.js";
+import { paintFreshness } from "../list/view-refresh.js";
+import { canCancelNow } from "../plan/state-conflict.js";
+import { isSoonCountdown } from "../list/state-timeline.js";
+import { paintBanners } from "./view-banners.js";
+import { paintClockPopTime } from "../clock/view-pop.js";
+import { paintClockStatus } from "../clock/view.js";
+import { paintCountdown, paintLed, paintRoute } from "../plan/view-led.js";
+import { paintEditNote, paintRunPanel, paintSelected } from "../plan/view.js";
+import { paintLogin } from "../login/view.js";
+import { runHeadKey } from "../plan/state-board.js";
+import { RUNNING_STATUSES, taskDisplayDetail, taskDisplayLabel, taskModePrefix } from "../plan/state-task.js";
+
 /* 每秒心跳：走字/增量重绘/睡眠检测 + doCheck 与错误人话。 */
-let lastBeat = _monoMs();
+let lastBeat = typeof _monoMs === "function" ? _monoMs() : Date.now();
 
 /* 睡眠记账单独成函数：tick 里只留一行调用，窗口隐藏的判断不再把心跳函数撑过行数记录值。 */
 function noteSleepGap(gap) {
@@ -12,8 +25,8 @@ function noteSleepGap(gap) {
 }
 
 function tick() {
-  /* 模块图还没挂回 window（首秒心跳可能早于 main.js）：paintLogin 还不是函数就先不走字 */
-  if (!window.__modulesReady && typeof paintLogin !== "function") return;
+  /* 模块图还没挂回 window（首秒心跳可能早于 main.js）：先不走字 */
+  if (!window.__modulesReady) return;
   /* 心跳间隔用同源单调读数：系统墙钟跳变不得伪造/吞掉睡眠提示 */
   const monoMs = _monoMs();
   const gap = monoMs - lastBeat;
@@ -132,3 +145,5 @@ function leftText(hours) { return hours >= 1 ? Math.round(hours) + " 小时" : M
 /* ---------------------------------------------------------------- 时间工具 */
 /* 学校时间恒为 UTC+8：不跟随本机时区，也不因夏令时变化。
  * 界面上的「学校时刻」一律用这套格式化。 */
+
+export { lastBeat, noteSleepGap, tick, receiveSecondOpen, doCheck, stripLabel, cleanReason, grabHint, leftText };

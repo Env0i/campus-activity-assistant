@@ -1,3 +1,13 @@
+import { applyTermsFooter, closeHelpIfOpen, closeTermsDialog, closeTermsIntroBox, closeTermsUpdateBox, focusHelpButton, paintLicenseDoc, paintTerms, paintTermsIntro, paintTermsNewMarks, paintTermsToc, paintTermsUpdateBox, paintTermsViewOnlyStatus, resetTermsAgree, resetTermsReaderView, restoreTermsFocusTo, setRecheckBusy, showTermsDialog, showTermsIntroBox, showTermsUpdateBox, termsActiveSurface, termsAgreeMissing, termsBoxAvailable, termsDialogAvailable, termsDialogIsOpen, termsDocVersion, termsStatus } from "./view.js";
+import { paintBanners } from "../shell/view-banners.js";
+import { paintLogin } from "../login/view.js";
+import { requestAutoTour, tourPauseNow, tourResumeNow, tourShouldAutoStart } from "../shell/actions-tour.js";
+import { savePrefsNow } from "../shell/actions-prefs.js";
+import { showHelp } from "../shell/actions-help.js";
+import { termsAccepted, termsLocked } from "./state.js";
+import { tourVisible } from "../shell/view-tour.js";
+import { updateControls } from "../plan/view-controls.js";
+
 /* 条款门禁用例：状态编排、确认/拒绝/复查与桥接效果（DOM 呈现见 views/terms.js）。 */
 
 /* 后端明确回绝时的界面收敛：后端是最终防线，前端要把状态跟上——
@@ -365,7 +375,7 @@ function termsSaveTimeout(seq) {
 function postTermsConsentRefresh() {
   if (!hasBridge()) return;
   refresh(true, S.items.length ? { background: true } : undefined);
-  if (typeof receiveAutoJoin === "function") void receiveAutoJoin({ reload: true });
+  if (typeof window.receiveAutoJoin === "function") void window.receiveAutoJoin({ reload: true });
 }
 
 function recheckTerms() {
@@ -482,3 +492,5 @@ function ensureLicenseText(force) {
     paintLicenseDoc();
   });
 }
+
+export { noteTermsRequired, termsUnknownLogged, markTermsUnknown, ingestTerms, openTerms, resetTermsFlow, yieldTourForTerms, openTermsIntroBox, openTermsUpdateBox, openTermsReader, restoreTermsFocus, resumeTermsTour, runDeferredIntro, acceptTerms, termsSaveTimeout, postTermsConsentRefresh, recheckTerms, declineTerms, ensureLicenseText };

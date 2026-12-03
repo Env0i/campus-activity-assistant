@@ -186,7 +186,9 @@ def _load_line(file: str, seen: set[str]) -> str:
     if not _is_module(file):
         return ('vm.runInContext(fs.readFileSync(path.join(uiDir, %s), "utf8"), sandbox);'
                 % json.dumps(file))
-    group = module_group_sandbox_src(file, seen) + '\nwindow.PhonePanel = PhonePanel;'
+    group = module_group_sandbox_src(file, seen)
+    if "const PhonePanel" in group:
+        group += '\nwindow.PhonePanel = PhonePanel;'
     return ('vm.runInContext(%s, sandbox, { filename: %s });'
             % (json.dumps(group), json.dumps(file)))
 
@@ -270,7 +272,7 @@ def run_phone_js(snippet: str, files=None):
         if files:
             ui_dir = PHONE_DIR.parent
             seen: set[str] = set()
-            if "views/settings.js" in files:
+            if "features/shell/view-settings.js" in files:
                 files = list(files) + ["features/shell/actions-settings.js"]
             harness_source = harness_source.replace(
                 LOAD_PHONE_SCRIPTS_LINE,
@@ -845,7 +847,7 @@ out.push($("#phone-feature-status-text").textContent);
 out.push($("#ocr-feature-status-text").textContent);
 out.push($("#btn-ocr-download").textContent);
 out.push($("#phone-access-detail").hidden);
-''', files=[PANEL_ENTRY, "views/settings.js"])
+''', files=[PANEL_ENTRY, "features/shell/view-settings.js"])
         # fe-ocr-login 同步：验证码识别一节的状态、按钮绘制从 phone.js 搬到 settings.js（paintOcrDownload），
         # 所以这里把 settings.js 一起加载；断言本身（加载失败 chip、重新导入按钮）一字未改
         self.assertEqual(values, ["启用手机控制", "已停用", "加载失败", "重新安装", True])
@@ -862,7 +864,7 @@ globalThis.__api = async (name) => name === "pick_advanced_component"
   ? {ok: true, canceled: true} : {ok: true};
 await PhonePanel.pickComponent("phone_control");
 out.push([$("#comp-phone-note").textContent, PhonePanel.verified.phone_control]);
-''', files=[PANEL_ENTRY, "views/settings.js"])
+''', files=[PANEL_ENTRY, "features/shell/view-settings.js"])
         # fe-ocr-login 同步：同上，验证码识别的「重新导入」按钮由 settings.js 绘制
         self.assertEqual(values, [[True, True, True, True], ["", ""]])
 
@@ -906,7 +908,7 @@ out.push($("#ocr-feature-status").hidden);
 out.push($("#ocr-download-state").textContent);
 out.push($("#phone-import-line").hidden);
 out.push($("#ocr-import-line").hidden);
-''', files=[PANEL_ENTRY, "views/settings.js"])
+''', files=[PANEL_ENTRY, "features/shell/view-settings.js"])
         (install_text, install_hidden, phone_chip, phone_note, reimport_hidden,
          error_hidden, ocr_btn, ocr_hidden, ocr_chip, ocr_chip_hidden, ocr_lead,
          phone_import_hidden, ocr_import_hidden) = values
@@ -946,7 +948,7 @@ out.push($("#ocr-missing").hidden);
 out.push($("#btn-ocr-download").textContent);
 out.push($("#phone-import-line").hidden);
 out.push($("#ocr-import-line").hidden);
-''', files=[PANEL_ENTRY, "views/settings.js"])
+''', files=[PANEL_ENTRY, "features/shell/view-settings.js"])
         (phone_error, phone_error_hidden, phone_block_hidden, phone_button,
          ocr_error, ocr_error_hidden, ocr_block_hidden, ocr_button,
          phone_import_hidden, ocr_import_hidden) = values
@@ -970,7 +972,7 @@ PhonePanel.state.advanced = {credential:{available:true, saved:true, username:"f
 PhonePanel.paint();
 out.push($("#relogin-ocr-sub").textContent);
 out.push($("#relogin-ocr-sub").className);
-''', files=[PANEL_ENTRY, "views/settings.js"])
+''', files=[PANEL_ENTRY, "features/shell/view-settings.js"])
         text, cls = values
         self.assertIn("需要随新版本更新", text)
         self.assertNotIn("还缺验证码识别组件", text)
@@ -1558,7 +1560,7 @@ releaseRefresh();
 await pending;
 out.push({after: {loadingHidden: $("#ocr-loading").hidden, err: $("#ocr-download-error").textContent}});
 """
-        first, last = run_phone_js(snippet, files=[PANEL_ENTRY, "views/settings.js"])
+        first, last = run_phone_js(snippet, files=[PANEL_ENTRY, "features/shell/view-settings.js"])
         before, during, after = first["before"], first["during"], last["after"]
         self.assertEqual(before["err"], "下载没有完成：连不上发布页，可以重试。")
         self.assertFalse(before["importHidden"], "前提：导入前导入行本来可见")
@@ -1723,7 +1725,7 @@ $("#credential-editor").hidden = true;
 PhonePanel.wire();
 $("#btn-phone-cred-go").click();
 out.push([opened, $("#credential-editor").hidden]);
-""", files=["views/settings.js", PANEL_ENTRY])
+""", files=["features/shell/view-settings.js", PANEL_ENTRY])
         self.assertEqual(values, [[["login"], False]])
 
     def test_location_box_uses_the_desktop_only_interface_and_hides_without_a_path(self):
@@ -1867,7 +1869,7 @@ class OcrAndLoginRecoveryTests(unittest.TestCase):
     """fe-ocr-login：验证码识别三态与启用、登录恢复结构与只用这一次、本机数据一句、导入弹窗
     （settings-gap 二 OC、三 CR、四 DT、五 IM）。验证码识别一节由 settings.js 绘制，所以两个脚本一起加载。"""
 
-    FILES = [PANEL_ENTRY, "views/settings.js"]
+    FILES = [PANEL_ENTRY, "features/shell/view-settings.js"]
 
     def _run(self, snippet):
         return run_phone_js(snippet, files=self.FILES)

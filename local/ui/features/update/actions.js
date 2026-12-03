@@ -1,4 +1,6 @@
-/* 更新通道用例：检查/下载/取消/启动与在途收口（DOM 呈现见 views/update.js）。 */
+import { paintUpdate, revealUpdateStatus } from "./view.js";
+
+/* 更新通道用例：检查/下载/取消/启动与在途收口（DOM 呈现见 features/update/view.js）。 */
 
 function watchUpdate(requestId, ms) {
   clearTimeout(S.update.timer);

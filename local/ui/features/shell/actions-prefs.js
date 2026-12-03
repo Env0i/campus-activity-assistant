@@ -39,3 +39,5 @@ function savePrefsNow(patch) {
   clearTimeout(S.saveTimer);
   return flushPrefs();
 }
+
+export { flushPrefs, savePrefs, savePrefsNow };

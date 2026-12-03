@@ -1,3 +1,5 @@
+import { revealHelpStatus } from "../shell/view-help.js";
+
 /* 更新通道呈现：状态文案、检查时间、新版本块、进度块与动作区显隐（只读 S.update，不发桥接）。 */
 function fmtBytes(n) {
   const bytes = Number(n) || 0;
@@ -220,3 +222,5 @@ function paintUpdateChrome(state, errText) {
 function revealUpdateStatus() {
   revealHelpStatus($("#update-status").parentElement);
 }
+
+export { fmtBytes, fmtMB, formatCheckedAt, UPDATE_HASH_MISMATCH_TEXT, updateErrorText, updateSizeTexts, paintUpdate, UPDATE_GUARD_MS, paintUpdateChrome, revealUpdateStatus };

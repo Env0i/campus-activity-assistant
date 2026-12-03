@@ -1,3 +1,5 @@
+import { cancelBlock } from "./state-conflict.js";
+
 /* 计划栏按钮门禁的视图。 */
 
 import { paintReplayButtons } from "../shell/view-help.js";

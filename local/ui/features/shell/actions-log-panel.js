@@ -1,3 +1,5 @@
+import { savePrefs } from "./actions-prefs.js";
+
 /* 运行记录面板：开合状态与偏好保存共用同一入口。 */
 export function setLogOpen(open, silent) {
   S.logOpen = !!open;

@@ -1,3 +1,5 @@
+import { paintTermsRow } from "../shell/view-settings.js";
+
 /* 条款弹窗呈现：版本/状态/底部操作区/全文切换/焦点恢复（只读 S.terms，不发桥接）。 */
 
 function paintTerms() {
@@ -492,3 +494,5 @@ function restoreTermsFocusTo(source, back) {
   const fallback = $("#btn-help");
   if (fallback) { try { fallback.focus(); } catch (err) {} }
 }
+
+export { paintTerms, termsMetaStateHtml, paintTermsMeta, applyTermsFooter, switchTermsDoc, termsUpdateMode, paintTermsNewMarks, paintTermsToc, paintLicenseDoc, termsStatus, termsActiveSurface, termsViewOnlyLineHtml, paintTermsViewOnlyStatus, termsDialogAvailable, termsBoxAvailable, termsCloseIntent, termsDialogIsOpen, showTermsDialog, closeTermsDialog, paintTermsIntro, paintTermsUpdateBox, showTermsIntroBox, closeTermsIntroBox, showTermsUpdateBox, closeTermsUpdateBox, reopenTermsBox, closeHelpIfOpen, resetTermsReaderView, termsDocVersion, setRecheckBusy, focusHelpButton, termsAgreeMissing, termsIntroAgreeMissing, resetTermsAgree, restoreTermsFocusTo };

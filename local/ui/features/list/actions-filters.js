@@ -1,4 +1,5 @@
 import { render } from "../shell/actions-render.js";
+import { savePrefs } from "../shell/actions-prefs.js";
 import { toggleTypeValue } from "./state-types.js";
 import { paintTypeFilters } from "./view-types.js";
 import { paintChips } from "./view-chips.js";

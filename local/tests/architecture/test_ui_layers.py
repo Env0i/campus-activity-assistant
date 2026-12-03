@@ -301,6 +301,11 @@ window.__calls = [];
 window.pywebview = { api: { save_prefs: (patch) => {
   window.__calls.push(patch); return Promise.resolve({ ok: true });
 } } };
+const __flushSave = async () => {
+  const hit = __timers.map((t, i) => ({ t, i })).filter((x) => !x.t.cancelled && x.t.ms === 250).pop();
+  if (hit) { __timers.splice(hit.i, 1); hit.t.fn(); }
+  for (let i = 0; i < 8; i += 1) await Promise.resolve();
+};
 window.onBackend.activities({ ok: true, items: [
   { id: "a1", name: "讲座活动", type: "讲座", sign_start: "2026-11-07 09:00:00", sign_end: "2026-11-08 09:00:00" },
 ] });
@@ -310,12 +315,12 @@ const opened = { hidden: $("#more-types").hidden,
 const item = { dataset: { type: "讲座" }, closest(sel) { return sel === "[data-type]" ? item : null; } };
 const pick = () => $("#more-types").listeners.click.forEach((fn) => fn({ target: item, preventDefault() {} }));
 pick();
-await flushPrefs();
+await __flushSave();
 const picked = { types: S.filter.types.slice(), menuHidden: $("#more-types").hidden,
   savedKeys: Object.keys(window.__calls[0] || {}),
   savedTypes: ((window.__calls[0] || {}).filter || {}).types };
 pick();
-await flushPrefs();
+await __flushSave();
 out.push({ opened, picked, untoggled: S.filter.types.slice(), saves: window.__calls,
   untoggledSavedTypes: ((window.__calls[1] || {}).filter || {}).types });
 """)
@@ -349,8 +354,8 @@ const disabled = { disabled: true };
 dispatch(other);
 dispatch({ closest: () => disabled });
 S.clockPopOpen = true;
-renderClockPop();
-renderClockPop();
+render();
+render();
 const button = { disabled: false };
 dispatch({ closest: (selector) => selector === "#clock-pop-sync" ? button : null });
 out.push({ calls: window.__calls, listeners: pop.listeners.click.length });
@@ -366,14 +371,19 @@ window.__calls = [];
 window.pywebview = { api: { save_prefs: (patch) => {
   window.__calls.push(patch); return Promise.resolve({ ok: true });
 } } };
+const __flushSave = async () => {
+  const hit = __timers.map((t, i) => ({ t, i })).filter((x) => !x.t.cancelled && x.t.ms === 250).pop();
+  if (hit) { __timers.splice(hit.i, 1); hit.t.fn(); }
+  for (let i = 0; i < 8; i += 1) await Promise.resolve();
+};
 const snapshot = () => ({ open: document.querySelector(".log-card").dataset.open,
   label: $("#btn-log-toggle").textContent,
   expanded: $("#btn-log-toggle").getAttribute("aria-expanded") });
 $("#btn-log-toggle").click();
-await flushPrefs();
+await __flushSave();
 const opened = snapshot();
 $("#btn-log-toggle").click();
-await flushPrefs();
+await __flushSave();
 out.push({ opened, closed: snapshot(), saves: window.__calls });
 """)
         self.assertTrue(result["modulesReady"])
@@ -391,8 +401,13 @@ window.__calls = [];
 window.pywebview = { api: { save_prefs: (patch) => {
   window.__calls.push(patch); return Promise.resolve({ ok: true });
 } } };
+const __flushSave = async () => {
+  const hit = __timers.map((t, i) => ({ t, i })).filter((x) => !x.t.cancelled && x.t.ms === 250).pop();
+  if (hit) { __timers.splice(hit.i, 1); hit.t.fn(); }
+  for (let i = 0; i < 8; i += 1) await Promise.resolve();
+};
 applyPrefs({ log_open: true });
-await flushPrefs();
+await __flushSave();
 out.push({ open: document.querySelector(".log-card").dataset.open,
            label: $("#btn-log-toggle").textContent,
            expanded: $("#btn-log-toggle").getAttribute("aria-expanded"),
@@ -460,10 +475,15 @@ window.pywebview = { api: new Proxy({}, {
     return Promise.resolve({ ok: true });
   },
 }) };
+const __flushSave = async () => {
+  const hit = __timers.map((t, i) => ({ t, i })).filter((x) => !x.t.cancelled && x.t.ms === 250).pop();
+  if (hit) { __timers.splice(hit.i, 1); hit.t.fn(); }
+  for (let i = 0; i < 8; i += 1) await Promise.resolve();
+};
 $("#help-status").hidden = false;
 $("#help-status").textContent = "旧反馈";
 $("#btn-help").click();
-await flushPrefs();
+await __flushSave();
 for (let i = 0; i < 12; i += 1) await Promise.resolve();
 out.push({ open: $("#help").open, hidden: $("#help-status").hidden,
   text: $("#help-status").textContent, calls: window.__calls });

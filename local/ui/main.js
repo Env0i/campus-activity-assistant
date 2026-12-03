@@ -1,4 +1,6 @@
 import { wireTour } from "./features/shell/actions-tour.js";
+import { doCheck } from "./features/shell/actions-tick.js";
+import { markTermsUnknown, openTerms } from "./features/terms/actions.js";
 import { checkUpdate, startDownload, confirmDownload, launchInstaller, cancelDownload } from "./features/update/actions.js";
 import { wireClockActions } from "./features/clock/actions.js";
 import { render } from "./features/shell/actions-render.js";

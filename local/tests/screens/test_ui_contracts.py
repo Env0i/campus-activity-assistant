@@ -343,7 +343,7 @@ out.push({ ui: clockUiState(), hint: clockRetryText(), due: clockRetryDueText(),
 
     def test_backoff_fields_and_copy_are_wired_through_ui(self):
         state_js = (LOCAL / "ui" / "state" / "clock.js").read_text(encoding="utf-8")
-        pop_js = (LOCAL / "ui" / "views" / "clock-pop.js").read_text(encoding="utf-8")
+        pop_js = (LOCAL / "ui" / "features" / "clock" / "view-pop.js").read_text(encoding="utf-8")
         top_js = (LOCAL / "ui" / "features" / "clock" / "view.js").read_text(encoding="utf-8")
         html = (LOCAL / "ui" / "index.html").read_text(encoding="utf-8")
         styles = (LOCAL / "ui" / "styles.css").read_text(encoding="utf-8")
@@ -1773,7 +1773,7 @@ out.push({ title: document.querySelector("#empty-title").textContent,
 
         取代旧的「副行说学校当前没有返回可报名活动」：标题已经是这句，副行不再重复，
         改为排除登录原因并给下一步；仍不得残留「学校这次」变体，也不再用「登录是有效的」开头。"""
-        list_src = read("ui/views/list.js")
+        list_src = read("ui/features/list/view-list.js")
         self.assertIn("这不是登录问题，学校发布新活动后会出现在这里。", list_src)
         self.assertNotIn("学校这次", list_src)
         self.assertNotIn("登录是有效的，学校当前没有返回", list_src)
@@ -1782,7 +1782,7 @@ out.push({ title: document.querySelector("#empty-title").textContent,
         panel = read("ui/features/plan/view.js")
         self.assertIn('"学校当前没有活动"', panel)
         self.assertIn('"稍后刷新再看。"', panel)
-        self.assertIn("学校当前没有活动", read("ui/views/list.js"))
+        self.assertIn("学校当前没有活动", read("ui/features/list/view-list.js"))
 
     def test_login_states_get_their_own_next_step(self):
         """none→登录、expired→重新登录、unknown→刷新（且不得说成过期）。"""
@@ -5775,9 +5775,9 @@ class LayerBoundaryContractTests(unittest.TestCase):
     """分层结构契约：呈现归 views，controller 不直接读写 DOM；加载序即依赖序。"""
 
     VIEW_BEFORE_DEPENDENT = (
-        ("views/terms.js", "controllers/terms.js"),
-        ("views/update.js", "features/update/actions.js"),
-        ("views/update.js", "features/shell/actions-help.js"),
+        ("features/terms/view.js", "features/terms/actions.js"),
+        ("features/update/view.js", "features/update/actions.js"),
+        ("features/update/view.js", "features/shell/actions-help.js"),
     )
 
     def test_script_load_order_puts_views_before_dependents(self):
@@ -5796,7 +5796,7 @@ class LayerBoundaryContractTests(unittest.TestCase):
             ".dataset.", "showModal", ".hidden = ", ".disabled = ", ".focus(",
             "classList", "scrollTop", "setAttribute", ".close()", "createElement",
         )
-        for rel in ("ui/controllers/terms.js", "ui/features/update/actions.js"):
+        for rel in ("ui/features/terms/actions.js", "ui/features/update/actions.js"):
             js = read(rel)
             for token in banned:
                 self.assertNotIn(token, js,
@@ -6365,7 +6365,7 @@ out.push({ filtered, zero, terms, comp });
         for needle in ("btn-update-install", "btn-update-confirm", "btn-update-launch",
                        "btn-update-check", "btn-update-close"):
             self.assertIn('id="%s"' % needle, actions, "#%s 要在标题行右侧的按钮区" % needle)
-        self.assertIn("const UPDATE_GUARD_MS = 800;", read("ui/views/update.js"))
+        self.assertIn("const UPDATE_GUARD_MS = 800;", read("ui/features/update/view.js"))
         res = run_js(r"""
 S.update.state = "available";
 S.update.result = { latest_version: "9.9.9", installer: { url: "https://example.invalid/x.exe" } };
@@ -6865,7 +6865,7 @@ class TermsGateFailClosedTests(unittest.TestCase):
         html = read("ui/index.html")
         self.assertIn('id="chk-terms-agree"', html, "条款勾选框被删了")
         self.assertIn('for="chk-terms-agree"', html, "勾选框的 label 也要指向它")
-        self.assertIn("termsAgreeMissing()", read("ui/views/terms.js"),
+        self.assertIn("termsAgreeMissing()", read("ui/features/terms/view.js"),
                       "勾选门本身不能丢")
 
     def test_doc_meta_uses_the_same_terms_version(self):
@@ -7272,11 +7272,11 @@ class TermsConsentContractTests(unittest.TestCase):
                       "宽档左栏 11rem（原型 Main:394）")
         self.assertIn("@media (max-width: 719px) { .terms-toc { display: none; } }", css)
         self.assertNotIn("has-toc", css, "旧「只在全文视图显示」的开关删干净")
-        self.assertNotIn("has-toc", read("ui/views/terms.js"))
+        self.assertNotIn("has-toc", read("ui/features/terms/view.js"))
         # TM03：「本版新增」徽章样式挂在 data-new 节标上（正文文字不动）
         self.assertIn('h3[data-new]::after { content: "本版新增"', css)
         # NEEDS-HUMAN 7：死引用清零，焦点归还改指设置里的查看条款入口
-        self.assertNotIn("btn-help-terms-view", read("ui/views/terms.js"))
+        self.assertNotIn("btn-help-terms-view", read("ui/features/terms/view.js"))
 
     # ---- 内嵌全文 ↔ 规范真源逐字契约（计划 20261028-terms-embedded-exact-sync）----
 

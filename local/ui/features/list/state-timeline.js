@@ -1,8 +1,7 @@
-/* 时间轴与四层卡片纯状态/格式化规则（只读活动字段与业务时钟，不碰 DOM）。 */
+import { endsAtMidnight, spanDays } from "../plan/state-conflict.js";
+import { pad2 } from "../../shared/state-format.js";
 
-function pad2(n) {
-  return String(n).padStart(2, "0");
-}
+/* 时间轴与四层卡片纯状态/格式化规则（只读活动字段与业务时钟，不碰 DOM）。 */
 
 /* 卡片内部统一使用 MM-DD HH:MM 日期格式（学校时区） */
 export function cardDateTime(sec) {

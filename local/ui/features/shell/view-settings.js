@@ -1,3 +1,5 @@
+import { termsAccepted } from "../terms/state.js";
+
 /* 设置抽屉（决策 011 修订、014）：右侧抽屉，顶部分组跳转（高级功能 / 登录 / 程序）。
  * 需要动手的恢复动作都在这里：手机访问、验证码识别、保存的账号与自动登录、关闭窗口方式、
  * 版本与更新、本机数据、条款与隐私（含撤回同意）。帮助只做解释。
@@ -53,3 +55,5 @@ function paintTermsRow() {
   const why = $("#terms-withdraw-why");
   if (why) why.hidden = !(accepted && S.busy);
 }
+
+export { settingsOpen, paintClosePref, termsWithdrawAskOpen, formatAcceptedAt, paintTermsRow };

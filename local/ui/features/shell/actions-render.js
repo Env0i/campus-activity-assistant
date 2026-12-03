@@ -1,3 +1,5 @@
+import { paintList, paintRail } from "../list/view-list.js";
+import { paintTip } from "../plan/view-conflict-tip.js";
 import { paintLogin } from "../login/view.js";
 import { paintChips } from "../list/view-chips.js";
 import { paintTour } from "./view-tour.js";
@@ -23,7 +25,7 @@ export function render() {
   paintBanners();
   updateControls();
   paintTip();
-  tick();
+  window.tick();
   paintLed();
   /* 引导还开着时，列表重画可能挪动高亮目标：重新定位现有高亮，不重开、不假点击 */
   if (S.tour.open && !S.tour.paused) paintTour();

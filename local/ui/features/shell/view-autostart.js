@@ -1,8 +1,7 @@
 /* 「登录 Windows 后自动启动」设置行与「上次计划没跑完」横幅的呈现层。
  * 状态句、按钮可用性与横幅文案由 state-autostart.js 算好；这里只写 DOM。 */
 import { autostartRowView, unfinishedPlanView } from "./state-autostart.js";
-
-function pad2(n) { return String(n).padStart(2, "0"); }
+import { pad2 } from "../../shared/state-format.js";
 
 /* 后端给的是 ISO 时刻（带时区）。带时区的按学校时区换算，不带时区的按学校本地
  * 时间直接取字符串——前者走 Date.parse，后者沿用界面既有的 MM-DD HH:MM 口径。 */

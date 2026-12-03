@@ -1,3 +1,5 @@
+import { termsUpdateMode } from "../terms/view.js";
+
 /* 计划栏草稿段的视图：地点开关、检查条、还差一步、票区与门禁推导。 */
 
 import { termsLocked } from "../terms/state.js";

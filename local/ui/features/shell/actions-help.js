@@ -1,4 +1,6 @@
 import { startTour } from "./actions-tour.js";
+import { paintUpdate } from "../update/view.js";
+import { savePrefs } from "./actions-prefs.js";
 import { helpStatus } from "./view-help.js";
 import { PhonePanel } from "../phone-access/state.js";
 

@@ -1,4 +1,6 @@
 import { setResult } from "../shell/view-result.js";
+import { savePrefs } from "../shell/actions-prefs.js";
+import { tipClose, tipKey, tipPair } from "../plan/view-conflict-tip.js";
 import { cancelAsk, cancelAskDismiss, cancelConfirm } from "./actions-cancel.js";
 import { openDescDialog } from "./actions-desc.js";
 import { togglePlace } from "../plan/view-draft.js";

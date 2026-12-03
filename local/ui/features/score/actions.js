@@ -1,3 +1,5 @@
+import { savePrefs } from "../shell/actions-prefs.js";
+
 /* 我的二课编排层：开合抽屉、发一次只读查询、就地改学校要求与我的目标并保存。
  * 查询只走 second_classroom 这一个桥接方法（后端在一次性 worker 里读学校接口），
  * 结果只放在 S.score.data 里，不写界面缓存、不进日志（决策 020）。 */

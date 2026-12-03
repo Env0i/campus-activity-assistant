@@ -1,3 +1,5 @@
+import { termsLocked } from "../terms/state.js";
+
 /* 列表加载与刷新视图辅助：时间轴骨架、已有列表顶部细进度条、原地刷新失败提示与顶栏 1.5s 已更新勾号。 */
 
 export function skeletonHtml() {
@@ -62,4 +64,41 @@ export function flashRefreshDone() {
       if (typeof paintFreshness === "function") paintFreshness();
     }, 1520);
   }
+}
+
+/* 列表新鲜度：刚刚更新 / N 分钟前更新，超过 10 分钟转警告色（时刻来自本机单调钟，只算间隔） */
+export function paintFreshness() {
+  const fresh = $("#fresh");
+  if (!fresh) return;
+  const known = S.listState === "ready" || S.items.length > 0;
+  if (S.listState === "loading") {
+    fresh.hidden = !known;
+    fresh.textContent = known ? "正在刷新…" : "";
+    fresh.className = known ? "fresh busy" : "fresh";
+    fresh.dataset.tone = "";
+    return;
+  }
+  if (!known || !S.listAtMono) {
+    fresh.hidden = true;
+    return;
+  }
+  const nowMono = _monoMs();
+  if (S.refreshDoneUntil && nowMono < S.refreshDoneUntil && !termsLocked()) {
+    fresh.hidden = false;
+    fresh.textContent = "已更新 ✓";
+    fresh.className = "fresh ok";
+    fresh.dataset.tone = "";
+    return;
+  }
+  const minutes = Math.floor(Math.max(0, nowMono - S.listAtMono) / 60000);
+  fresh.hidden = false;
+  fresh.className = "fresh";
+  if (termsLocked()) {
+    /* 没同意条款：不刷新，列表只读停在上次结果，明说可能过时 */
+    fresh.textContent = "没同意条款，停在上次的结果，可能过时";
+    fresh.dataset.tone = "warn";
+    return;
+  }
+  fresh.textContent = minutes < 1 ? "刚刚更新" : minutes + " 分钟前更新";
+  fresh.dataset.tone = minutes > 10 ? "warn" : "";
 }

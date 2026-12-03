@@ -120,7 +120,7 @@ $("#rows").addEventListener("mouseover", (event) => {
 $("#rows").addEventListener("mouseout", (event) => {
   if (event.target.closest(".state-clash")) tipLater();
 });
-$("#rows").addEventListener("mouseleave", tipLater);
+$("#rows").addEventListener("mouseleave", () => tipLater());
 $("#rows").addEventListener("focusin", (event) => {
   const tag = event.target.closest(".state-clash");
   const row = tag && tag.closest(".row");
@@ -130,10 +130,10 @@ $("#rows").addEventListener("focusout", (event) => {
   if (event.target.closest(".state-clash")) tipLater();
 });
 const cxTip = $("#cx-tip");
-cxTip.addEventListener("mouseenter", tipStay);
-cxTip.addEventListener("mouseleave", tipLater);
-cxTip.addEventListener("focusin", tipStay);
-cxTip.addEventListener("focusout", tipLater);
+cxTip.addEventListener("mouseenter", () => tipStay());
+cxTip.addEventListener("mouseleave", () => tipLater());
+cxTip.addEventListener("focusin", () => tipStay());
+cxTip.addEventListener("focusout", () => tipLater());
 cxTip.addEventListener("click", (event) => {
   if (event.target.closest("[data-act='cx-go']")) tipGoSigned();
 });
@@ -155,7 +155,7 @@ $("#btn-refresh").addEventListener("click", () => refresh(false));
  * 正文里的内联链接只负责切页签。 */
 /* 方案 A：勾选是解锁「同意」的唯一前置；勾选态只活在这个弹窗实例里，
  * 不写 prefs、不写 ui.json——取消勾选立刻把同意按钮压回禁用。 */
-$("#chk-terms-agree").addEventListener("change", applyTermsFooter);
+$("#chk-terms-agree").addEventListener("change", () => applyTermsFooter());
   $("#tab-terms-agreement").addEventListener("click", function () { switchTermsDoc("agreement"); });
   $("#tab-terms-privacy").addEventListener("click", function () { switchTermsDoc("privacy"); });
   /* MIT 许可证：切换即懒加载（S.licenseText 已缓存/在途时是零请求） */
@@ -181,11 +181,11 @@ $("#terms-toc").addEventListener("click", (event) => {
   const head = heads[Number(btn.dataset.toc)];
   if (head && head.scrollIntoView) head.scrollIntoView({ block: "start" });
 });
-$("#btn-terms-accept").addEventListener("click", acceptTerms);
-$("#btn-terms-decline").addEventListener("click", declineTerms);
+$("#btn-terms-accept").addEventListener("click", () => acceptTerms());
+$("#btn-terms-decline").addEventListener("click", () => declineTerms());
 /* 「设置 → 程序」里的查看条款：关闭后焦点回到这里，不把帮助弹出来 */
 $("#btn-help-terms").addEventListener("click", () => openTerms("settings"));
-$("#btn-terms-recheck").addEventListener("click", recheckTerms);
+$("#btn-terms-recheck").addEventListener("click", () => recheckTerms());
 $("#btn-terms-close").addEventListener("click", () => {
   /* 只读查看的「关闭」：走原生关闭，由下面的 close 监听恢复来源焦点 */
   const dialog = $("#dlg-terms");
@@ -223,9 +223,9 @@ if (termsDialog) {
 }
 /* 首次说明框（FU01）：勾选解锁「同意并继续」；「暂不使用」走 declineTerms；
  * 「现在就看」收起本框开全文（回小框由阅读器 close 监听按 xClose 收口）。 */
-$("#chk-terms-intro-agree").addEventListener("change", applyTermsFooter);
-$("#btn-terms-intro-accept").addEventListener("click", acceptTerms);
-$("#btn-terms-intro-decline").addEventListener("click", declineTerms);
+$("#chk-terms-intro-agree").addEventListener("change", () => applyTermsFooter());
+$("#btn-terms-intro-accept").addEventListener("click", () => acceptTerms());
+$("#btn-terms-intro-decline").addEventListener("click", () => declineTerms());
 $("#dlg-terms-intro").addEventListener("click", (event) => {
   if (!event.target.closest("#btn-terms-intro-fulltext")) return;
   openTermsReader("intro");
@@ -249,8 +249,8 @@ if (termsIntroDialog) {
 }
 /* 条款更新框（TM08）：无勾选门（原型 Main:881），「同意新版条款」打开即可点；
  * 「看完整条款」同首次说明框的入口——收本框、开全文、关全文回本框。 */
-$("#btn-tu-accept").addEventListener("click", acceptTerms);
-$("#btn-tu-decline").addEventListener("click", declineTerms);
+$("#btn-tu-accept").addEventListener("click", () => acceptTerms());
+$("#btn-tu-decline").addEventListener("click", () => declineTerms());
 $("#btn-tu-full").addEventListener("click", () => openTermsReader("update"));
 const termsUpdateDialog = $("#dlg-terms-update");
 if (termsUpdateDialog) {
@@ -506,4 +506,4 @@ document.addEventListener("visibilitychange", () => {
   }).catch(() => { autoRefreshTick().catch(() => {}); });
 });
 
-setInterval(tick, 1000);
+setInterval(() => tick(), 1000);

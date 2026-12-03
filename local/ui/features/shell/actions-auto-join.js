@@ -1,3 +1,7 @@
+import { openTerms } from "../terms/actions.js";
+import { savePrefs } from "./actions-prefs.js";
+import { toggleClockPop } from "../clock/view-pop.js";
+
 /* 按规则自动加入的设置编排与事件接收。 */
 import { normalizeAutoJoinSettings, mergeAutoJoinState } from "../plan/state-auto-join.js";
 import { toggleTypeValue } from "../list/state-types.js";

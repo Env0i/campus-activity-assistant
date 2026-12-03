@@ -54,7 +54,7 @@
   },
   "functions": {
     "over100": {
-      "local/ui/controllers/terms.js::acceptTerms": {
+      "local/ui/features/terms/actions.js::acceptTerms": {
         "value": 106,
         "reason": "存量，未排期"
       },
@@ -70,7 +70,7 @@
         "value": 163,
         "reason": "步骤 1 手机页"
       },
-      "local/ui/views/update.js::paintUpdate": {
+      "local/ui/features/update/view.js::paintUpdate": {
         "value": 143,
         "reason": "步骤 2 更新"
       },
@@ -153,13 +153,13 @@
       "local/ui/app.js::boot": {
         "value": 77
       },
-      "local/ui/controllers/terms.js::acceptTerms.#anon1": {
+      "local/ui/features/terms/actions.js::acceptTerms.#anon1": {
         "value": 63
       },
-      "local/ui/controllers/terms.js::recheckTerms": {
+      "local/ui/features/terms/actions.js::recheckTerms": {
         "value": 63
       },
-      "local/ui/controllers/tick.js::tick": {
+      "local/ui/features/shell/actions-tick.js::tick": {
         "value": 82
       },
       "local/ui/features/phone-access/actions-panel.js::wire": {
@@ -180,10 +180,10 @@
       "local/ui/m/ui/ui-status.js::renderBoard": {
         "value": 65
       },
-      "local/ui/views/list.js::paintEmpty": {
+      "local/ui/features/list/view-list.js::paintEmpty": {
         "value": 95
       },
-      "local/ui/views/terms.js::applyTermsFooter": {
+      "local/ui/features/terms/view.js::applyTermsFooter": {
         "value": 77
       },
       "local/infrastructure/update/update_delta.py::apply_delta": {

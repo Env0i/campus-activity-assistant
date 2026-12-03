@@ -191,3 +191,5 @@ function paintClockPopFeedback() {
   else if (c.reason && c.state === "unavailable") cell.textContent = String(c.reason);
   else cell.textContent = "";
 }
+
+export { applyClock, clockCheckedText, paintClockSkew, closeClockPop, toggleClockPop, placeClockPop, clockCardTone, paintClockPopTime, clockCardFactsRows, factsRowsHtml, clockLifeText, renderClockPop, paintClockPopFeedback };

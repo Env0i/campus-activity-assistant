@@ -1,4 +1,7 @@
 import { helpStatus } from "./view-help.js";
+import { paintUpdate } from "../update/view.js";
+import { paintClosePref, paintTermsRow, settingsOpen, termsWithdrawAskOpen } from "./view-settings.js";
+import { savePrefs } from "./actions-prefs.js";
 import { render } from "./actions-render.js";
 import { paintBanners } from "./view-banners.js";
 import { paintClockStatus } from "../clock/view.js";
@@ -118,7 +121,7 @@ async function withdrawTerms() {
     return;
   }
   /* 回执里的条款快照就是后端事实：门禁立刻按它关上，界面不另算 */
-  if (typeof ingestTerms === "function") ingestTerms(result.terms);
+  if (typeof window.ingestTerms === "function") window.ingestTerms(result.terms);
   addLog("已撤回使用条款同意；保存的账号和登录信息没有删除");
   /* 照原型 Main.dc.html:1968 撤回成功后直接关掉设置抽屉（交由顶部横幅与运行记录说明），并把焦点还给设置按钮 */
   closeSettings(true);

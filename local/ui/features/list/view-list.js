@@ -1,3 +1,12 @@
+import { canCancelNow } from "../plan/state-conflict.js";
+import { listErrorCopy } from "./state-errors.js";
+import { executionView } from "../plan/state-task.js";
+import { buildCardHtml, buildGroupBodyHtml, cardStateHtml, clashOfItem } from "./view-timeline.js";
+import { paintFreshness, paintRefreshBarAndFail, skeletonHtml } from "./view-refresh.js";
+import { paintDescIfOpen } from "./view-desc.js";
+import { planOutcome, unknownLabel } from "../plan/state.js";
+import { termsLocked } from "../terms/state.js";
+
 /* 列表渲染：render/paintList/行与分组/空态/统计条。 */
 /* ---------------------------------------------------------------- 时刻表 */
 function paintList() {
@@ -244,43 +253,6 @@ function paintCount(rows) {
   paintFreshness();
 }
 
-/* 列表新鲜度：刚刚更新 / N 分钟前更新，超过 10 分钟转警告色（时刻来自本机单调钟，只算间隔） */
-function paintFreshness() {
-  const fresh = $("#fresh");
-  if (!fresh) return;
-  const known = S.listState === "ready" || S.items.length > 0;
-  if (S.listState === "loading") {
-    fresh.hidden = !known;
-    fresh.textContent = known ? "正在刷新…" : "";
-    fresh.className = known ? "fresh busy" : "fresh";
-    fresh.dataset.tone = "";
-    return;
-  }
-  if (!known || !S.listAtMono) {
-    fresh.hidden = true;
-    return;
-  }
-  const nowMono = _monoMs();
-  if (S.refreshDoneUntil && nowMono < S.refreshDoneUntil && !termsLocked()) {
-    fresh.hidden = false;
-    fresh.textContent = "已更新 ✓";
-    fresh.className = "fresh ok";
-    fresh.dataset.tone = "";
-    return;
-  }
-  const minutes = Math.floor(Math.max(0, nowMono - S.listAtMono) / 60000);
-  fresh.hidden = false;
-  fresh.className = "fresh";
-  if (termsLocked()) {
-    /* 没同意条款：不刷新，列表只读停在上次结果，明说可能过时 */
-    fresh.textContent = "没同意条款，停在上次的结果，可能过时";
-    fresh.dataset.tone = "warn";
-    return;
-  }
-  fresh.textContent = minutes < 1 ? "刚刚更新" : minutes + " 分钟前更新";
-  fresh.dataset.tone = minutes > 10 ? "warn" : "";
-}
-
 /* ---------------------------------------------------------------- 大屏 */
 function paintRail() {
   /* 可报名指标排除已截止：与筛选、开始门禁同一份 isEligibleForPlan 口径 */
@@ -324,3 +296,5 @@ function paintRail() {
 /* ---------------------------------------------------------------- 运行目标 */
 /* 还能动的任务状态：只有这三种参与「当前目标、当前批次、倒计时」。
  * 已取消/已成功/已报名/已失败是终态，不许再充当运行目标或剩余场次。 */
+
+export { paintList, groupTimetable, groupHtml, nowlineHtml, rowHtml, clashOf, stateCellHtml, loginEmptyState, refreshLoginEmptyState, paintEmpty, paintCount, paintRail };

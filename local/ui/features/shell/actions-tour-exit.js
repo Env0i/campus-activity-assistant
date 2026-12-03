@@ -1,3 +1,5 @@
+import { savePrefsNow } from "./actions-prefs.js";
+
 export function tourClose(finished) {
   S.tour.open = false;
   S.tour.paused = false;
