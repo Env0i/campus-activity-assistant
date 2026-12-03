@@ -141,7 +141,7 @@
             </div>
           </div>
         </div>
-        <p class="shot-cap" id="demo-cap">动手试一下：在左边勾选，再点「开始报名计划」。演示数据都是编的，<a href="assets/main-window.png">看真实界面截图</a>。</p>
+        <p class="shot-cap" id="demo-cap">动手试一下：在左边勾选，再点「开始报名计划」。演示数据都是编的，<a href="assets/main-window.png" data-lightbox="assets/main-window.png" data-caption="主界面：左侧按开放时刻排列的时间轴，右侧计划栏点阵倒计时">看真实界面截图</a>。</p>
       </div>
     </div>
   </section>
@@ -200,7 +200,7 @@
     </div>
 
     <article class="score">
-      <figure class="score-shot"><img src="assets/score.png" width="1088" height="1120" alt="「我的二课」：头部是实践学分的点阵数字和刻度尺，下面八类得分按成绩单排成横条，没达标的一类写着还差几分" loading="lazy"></figure>
+      <figure class="score-shot zoomable" tabindex="0" role="button" aria-label="放大查看「我的二课」截图" data-lightbox="assets/score.png" data-caption="我的二课：头部点阵数字与八类得分刻度尺"><img src="assets/score.png" width="1088" height="1120" alt="「我的二课」：头部是实践学分的点阵数字和刻度尺，下面八类得分按成绩单排成横条，没达标的一类写着还差几分" loading="lazy"></figure>
       <div class="score-text">
         <h3>总分过了线，也可能不合格</h3>
         <p>学校按八类分别看最低分。下面这份演示成绩，总分 83.0 早过了 60 分的及格线，却因为思想成长、就业创业各差 2 分，学校评定还是不合格。「我的二课」把差的那几分直接标出来。</p>
@@ -221,14 +221,14 @@
 
     <div class="feats">
       <article class="feat">
-        <figure><img src="assets/auto-join.png" width="1000" height="952" alt="按规则自动加入的设置：活动类型、每天最多几场、实践分至少几分" loading="lazy"></figure>
+        <figure class="zoomable" tabindex="0" role="button" aria-label="放大查看「按规则自动加入」设置截图" data-lightbox="assets/auto-join.png" data-caption="按规则自动加入：活动类型、每天最多几场、实践分最低要求"><img src="assets/auto-join.png" width="1000" height="952" alt="按规则自动加入的设置：活动类型、每天最多几场、实践分至少几分" loading="lazy"></figure>
         <div>
           <h3>按规则自动加入</h3>
           <p>选好思想成长、实践学习、就业创业、宿舍文化里想要的类型，再定每天最多几场、实践分至少几分。新出的活动符合条件就选中并通知你，开放前 10 分钟才进计划，之前随时能撤。</p>
         </div>
       </article>
       <article class="feat">
-        <figure><img src="assets/phone.png" width="780" height="1688" alt="手机页：顶部点阵屏，下面是时间轴与活动卡片" loading="lazy"></figure>
+        <figure class="zoomable" tabindex="0" role="button" aria-label="放大查看手机端遥控界面截图" data-lightbox="assets/phone.png" data-caption="手机遥控：顶部点阵屏与活动时间轴卡片"><img src="assets/phone.png" width="780" height="1688" alt="手机页：顶部点阵屏，下面是时间轴与活动卡片" loading="lazy"></figure>
         <div>
           <h3 id="remote">人在教室，用手机遥控</h3>
           <p>扫码配对后，在手机上看进度、开始或停止计划；电脑要你输验证码时，也能在手机上输。</p>
@@ -284,6 +284,11 @@
         <h3>第一次打开会弹蓝色窗口，两步放行</h3>
         <p>先点窗口里的「更多信息」，下面会多出「仍要运行」，再点它。</p>
         <p>这是个人做的免费开源工具，没买代码签名证书，Windows 认不出发布者才会这样提示。代码全在 GitHub 上公开可查，每个版本也附有各文件的 SHA-256，可以核对下载是否完整。</p>
+        <details class="sha-check">
+          <summary>怎么核对下载文件的 SHA-256</summary>
+          <p>打开最新版本的 <a data-asset="manifest" href="https://github.com/Env0i/campus-activity-assistant/releases/latest">manifest.json</a>（里面记录了各文件的 <code>sha256</code> 值），在下载目录打开 PowerShell 运行下面命令比对：</p>
+          <div class="sha-cmd"><code>Get-FileHash .\campus-activity-watch-installer-*.exe -Algorithm SHA256</code><button type="button" class="sha-copy" data-copy="Get-FileHash .\campus-activity-watch-installer-*.exe -Algorithm SHA256">复制命令</button></div>
+        </details>
       </div>
     </div>
     <div class="dl-notes">
@@ -321,6 +326,16 @@
     </nav>
   </div>
 </footer>
+
+<dialog class="lb" id="lightbox" aria-label="截图预览">
+  <div class="lb-head">
+    <span class="lb-cap" id="lb-cap"></span>
+    <button type="button" class="lb-close" id="lb-close" aria-label="关闭预览">关闭</button>
+  </div>
+  <div class="lb-body">
+    <img id="lb-img" alt="">
+  </div>
+</dialog>
 
 <script src="landing.js"></script>
 </body>

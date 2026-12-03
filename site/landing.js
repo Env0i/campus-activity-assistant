@@ -131,6 +131,7 @@
     installer: /^campus-activity-watch-installer-v[\d.]+-win-x64\.exe$/,
     standalone: /^campus-activity-watch-v[\d.]+-win-x64\.exe$/,
     zip: /^campus-activity-watch-v[\d.]+-win-x64\.zip$/,
+    manifest: /^manifest\.json$/,
   };
 
   function formatMb(bytes) {
@@ -383,5 +384,58 @@
     paint();
     stepsBox.classList.remove("live");
     steps.forEach((li) => li.classList.remove("on", "done"));
+  }
+
+  /* 截图灯箱与 SHA-256 核对命令复制 */
+  const lightbox = document.getElementById("lightbox");
+  const lbImg = document.getElementById("lb-img");
+  const lbCap = document.getElementById("lb-cap");
+  const lbClose = document.getElementById("lb-close");
+  function openLightbox(trigger) {
+    const src = trigger && trigger.dataset.lightbox;
+    if (!src) return;
+    const cap = trigger.dataset.caption || "";
+    if (!lightbox || typeof lightbox.showModal !== "function") {
+      window.open(src, "_blank", "noopener");
+      return;
+    }
+    lbImg.src = src;
+    lbImg.alt = cap;
+    lbCap.textContent = cap;
+    lightbox.showModal();
+  }
+  document.addEventListener("click", (e) => {
+    const trigger = e.target.closest("[data-lightbox]");
+    if (trigger) {
+      if (trigger.tagName === "A") e.preventDefault();
+      openLightbox(trigger);
+      return;
+    }
+    const copyBtn = e.target.closest(".sha-copy");
+    if (copyBtn) {
+      const cmd = copyBtn.dataset.copy || "";
+      if (!cmd) return;
+      (async () => {
+        let ok = false;
+        try { await navigator.clipboard.writeText(cmd); ok = true; } catch (err) { ok = legacyCopy(cmd); }
+        if (ok) {
+          copyBtn.textContent = "已复制";
+          setTimeout(() => { copyBtn.textContent = "复制命令"; }, 2000);
+        }
+      })();
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const zoomEl = e.target.closest(".zoomable[data-lightbox]");
+    if (!zoomEl) return;
+    e.preventDefault();
+    openLightbox(zoomEl);
+  });
+  if (lightbox && lbClose) {
+    lbClose.addEventListener("click", () => lightbox.close());
+    lightbox.addEventListener("click", (e) => {
+      if (e.target === lightbox) lightbox.close();
+    });
   }
 })();
