@@ -1,0 +1,693 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DESIGN.md 可视化预览 · Admit</title>
+<link rel="icon" href="brand/ico/favicon.ico">
+<!-- @author Env0i -->
+<style>
+  @font-face { font-family: "Smiley Sans"; src: url("../local/ui/fonts/smiley-sans.woff2") format("woff2"), url("../site/fonts/SmileySans-subset.woff2") format("woff2"); font-display: swap; }
+  @font-face { font-family: "Inter"; src: url("../local/ui/fonts/inter.woff2") format("woff2"), url("../site/fonts/Inter-subset.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+
+  :root {
+    --hall: #e8ecef; --paper: #ffffff; --paper-2: #f4f6f8;
+    --ink: #1a1f24; --ink-2: #4e5964; --ink-3: #616c76;
+    --line: #dde3e8; --line-2: #c5cdd4;
+    --blue: #1e5a8c; --blue-2: #174a75; --blue-tint: #e3edf6;
+    --board: #121513; --board-2: #1b201c; --board-line: #2c332e; --board-line-2: #4b544d;
+    --on-board: #ecefea; --on-board-2: #a7afa9; --on-board-3: #7e8781;
+    --amber: #ffb020; --amber-dim: #b98319; --amber-ink: #1d1505;
+    --red: #ff5b48; --green: #45dc8a; --led-off: #232823;
+    --ok: #146c43; --ok-tint: #e1f3e9; --line-ok: #b9dbc8;
+    --bad: #b63227; --bad-tint: #fbe6e3; --line-bad: #ebb4ad;
+    --warn: #8f5600; --warn-tint: #fff0d4; --line-warn: #e9c98a;
+    --r-xs: 4px; --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --r-xl: 14px;
+    --sh-1: 0 1px 2px rgba(17,29,38,.06);
+    --sh-2: 0 12px 28px rgba(17,29,38,.18), 0 0 0 1px var(--line-2);
+    --sh-3: 0 24px 64px rgba(17,29,38,.24);
+    --font-ui: "Inter", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    --font-num: "Inter", "Microsoft YaHei UI", sans-serif;
+    --font-title: "Smiley Sans", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+    --font-log: Consolas, "Cascadia Mono", monospace;
+    --dots: radial-gradient(circle at 1.5px 1.5px, rgba(255,255,255,.045) 1px, transparent 1.4px) 0 0/6px 6px;
+    --t-fast: 120ms;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--hall); color: var(--ink);
+    font: 14px/1.55 var(--font-ui); font-feature-settings: "tnum" 1;
+    overflow-x: hidden;
+  }
+  a { color: var(--blue); text-underline-offset: 3px; }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  code, kbd { font-family: var(--font-log); font-size: 12px; }
+  .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+  section[id] { scroll-margin-top: 84px; padding-block: 36px; }
+  section[id] + section[id] { border-top: 1px solid var(--line); }
+
+  /* 顶栏 */
+  .top {
+    position: sticky; top: 0; z-index: 20; height: 68px;
+    background: rgba(232, 236, 239, .86);
+    backdrop-filter: saturate(1.4) blur(12px); -webkit-backdrop-filter: saturate(1.4) blur(12px);
+    border-bottom: 1px solid var(--line);
+  }
+  .top-in { height: 100%; display: flex; align-items: center; gap: 20px; }
+  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); }
+  .brand svg { width: 28px; height: 28px; flex: none; }
+  .brand-name { font-family: var(--font-title); font-size: 22px; font-weight: 400; letter-spacing: .03em; }
+  .brand-sub { font-size: 12px; color: var(--ink-3); padding: 2px 8px; border-radius: var(--r-xs); background: var(--paper); border: 1px solid var(--line); }
+  .top nav { display: flex; align-items: center; gap: 18px; margin-left: auto; font-size: 13px; }
+  .top nav a { color: var(--ink-2); text-decoration: none; font-weight: 600; }
+  .top nav a:hover { color: var(--ink); }
+
+  /* 按钮体系 */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 36px; padding: 0 14px; border-radius: var(--r-md); border: 0;
+    font: 600 13px/1 var(--font-ui); cursor: pointer; text-decoration: none; white-space: nowrap;
+    transition: background var(--t-fast), border-color var(--t-fast), transform var(--t-fast);
+  }
+  .btn:active { transform: translateY(.5px); }
+  .btn-solid { background: var(--ink); color: var(--on-board); }
+  .btn-solid:hover { background: #262c28; }
+  .btn-line { background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-2); }
+  .btn-line:hover { background: var(--paper-2); }
+  .btn-blue { background: var(--blue); color: #fff; }
+  .btn-blue:hover { background: var(--blue-2); }
+  .btn-stop { background: var(--bad); color: #fff; }
+  .btn-stop:hover { background: #98271e; }
+  .bb-primary { background: var(--amber); color: var(--amber-ink); font-weight: 700; height: 42px; padding: 0 18px; }
+  .bb-primary:hover { background: #ffc047; }
+  .bb-ghost { background: transparent; color: var(--on-board); box-shadow: inset 0 0 0 1px var(--board-line-2); }
+  .bb-ghost:hover { background: rgba(255,255,255,.08); }
+
+  /* 节头 */
+  .sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+  .sec-head h2 { margin: 0; font-family: var(--font-title); font-size: 28px; font-weight: 400; line-height: 1.2; }
+  .sec-head p { margin: 0; color: var(--ink-2); font-size: 13px; }
+  .card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 20px; }
+  .board-card {
+    background: var(--board); background-image: var(--dots); color: var(--on-board);
+    border-radius: var(--r-lg); padding: 20px; box-shadow: inset 0 0 0 1px var(--board-line);
+  }
+  .board-card :focus-visible { outline-color: var(--amber); }
+
+  /* 1. 品牌与色板比例 */
+  .hero-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
+  .hero-title { margin: 0; font-family: var(--font-title); font-weight: 400; font-size: clamp(32px, 3.8vw, 44px); line-height: 1.15; }
+  .hero-lede { margin: 12px 0 0; color: var(--ink-2); font-size: 15px; max-width: 44em; }
+  .id-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .id-tag { font-size: 12px; padding: 4px 10px; border-radius: var(--r-xs); background: var(--paper-2); border: 1px solid var(--line); color: var(--ink-2); }
+  .id-tag b { color: var(--ink); }
+  .logo-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .logo-box {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    padding: 18px 12px; border-radius: var(--r-md); background: var(--paper-2); border: 1px solid var(--line); text-align: center;
+  }
+  .logo-box.dark { background: var(--board); background-image: var(--dots); border-color: var(--board-line); color: var(--on-board); }
+  .logo-box span { font-size: 12px; font-weight: 600; }
+  .logo-box small { font-size: 11px; color: var(--ink-3); }
+  .logo-box.dark small { color: var(--on-board-2); }
+
+  .ratio-wrap { margin-top: 18px; }
+  .ratio-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-2); margin-bottom: 8px; }
+  .ratio-bar { display: flex; height: 22px; border-radius: var(--r-sm); overflow: hidden; border: 1px solid var(--line-2); }
+  .ratio-bar span { display: block; height: 100%; }
+
+  /* 色板网格 */
+  .swatch-groups { display: grid; gap: 20px; margin-top: 20px; }
+  .swatch-group h3 { margin: 0 0 10px; font-size: 13px; color: var(--ink-2); font-weight: 700; }
+  .swatch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 10px; }
+  .swatch {
+    display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: center;
+    padding: 8px; border-radius: var(--r-md); background: var(--paper); border: 1px solid var(--line);
+    cursor: pointer; text-align: left; font: inherit; color: inherit;
+    transition: box-shadow var(--t-fast), border-color var(--t-fast);
+  }
+  .swatch:hover { border-color: var(--line-2); box-shadow: var(--sh-1); }
+  .swatch-chip { width: 44px; height: 44px; border-radius: var(--r-sm); border: 1px solid rgba(26,31,36,.12); }
+  .swatch-meta b { display: block; font-size: 12px; font-family: var(--font-log); color: var(--ink); }
+  .swatch-meta small { display: block; font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .contrast-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+  .cp-box { padding: 14px 16px; border-radius: var(--r-md); border: 1px solid var(--line); }
+  .cp-bad { background: var(--hall); border-style: dashed; border-color: var(--bad); }
+  .cp-bad .sample { color: var(--amber); font-weight: 700; font-size: 15px; }
+  .cp-good { background: var(--board); border-color: var(--board-line); color: var(--on-board); }
+  .cp-good .sample { color: var(--amber); font-weight: 700; font-size: 15px; }
+  .cp-box p { margin: 4px 0 0; font-size: 12px; color: var(--ink-2); }
+  .cp-good p { color: var(--on-board-2); }
+
+  /* 2. 字体与七档字号 */
+  .type-list { display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
+  .type-row { display: grid; grid-template-columns: 110px 140px minmax(0, 1fr); gap: 16px; align-items: center; padding: 12px 16px; background: var(--paper); }
+  .type-tag { font-family: var(--font-log); font-size: 12px; color: var(--blue); font-weight: 700; }
+  .type-spec { font-size: 11px; color: var(--ink-3); font-family: var(--font-log); }
+
+  /* 3. 圆角与阴影 */
+  .shape-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+  .shape-box { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); padding: 14px; text-align: center; }
+  .shape-demo { width: 56px; height: 42px; margin: 0 auto 10px; background: var(--paper-2); border: 1.5px solid var(--blue); }
+  .elev-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+  .elev-card { background: var(--paper); border-radius: var(--r-lg); padding: 18px; }
+  .elev-card.e0 { border: 1px solid var(--line); }
+  .elev-card.e1 { border: 1px solid var(--line); box-shadow: var(--sh-1); }
+  .elev-card.e2 { box-shadow: var(--sh-2); }
+  .elev-card.e3 { box-shadow: var(--sh-3); }
+  .elev-card b { display: block; font-size: 13px; margin-bottom: 4px; }
+  .elev-card small { font-size: 11px; color: var(--ink-3); font-family: var(--font-log); display: block; }
+
+  /* 4. 核心组件展板 */
+  .comp-grid { display: grid; grid-template-columns: minmax(0, 1fr) 370px; gap: 20px; align-items: start; }
+  .b-tag {
+    display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: var(--r-xs);
+    background: rgba(255,176,32,.13); color: var(--amber); font-size: 12px; font-weight: 700;
+  }
+  .b-tag i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px rgba(255,176,32,.2); }
+  .b-tag.green { background: rgba(69,220,138,.14); color: var(--green); }
+  .b-tag.green i { box-shadow: 0 0 0 3px rgba(69,220,138,.2); }
+  .b-tag.red { background: rgba(255,91,72,.14); color: var(--red); }
+  .b-tag.red i { box-shadow: 0 0 0 3px rgba(255,91,72,.2); }
+
+  .led-panel { padding: 18px; border-radius: var(--r-lg); background: var(--board); background-image: var(--dots); box-shadow: inset 0 0 0 1px var(--board-line); }
+  .led-panel :focus-visible { outline-color: var(--amber); }
+  .led-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .led-tab {
+    height: 28px; padding: 0 10px; border-radius: var(--r-sm); border: 1px solid var(--board-line-2);
+    background: var(--board-2); color: var(--on-board-2); font: 600 12px var(--font-ui); cursor: pointer;
+  }
+  .led-tab.on { border-color: var(--amber); color: var(--amber); background: rgba(255,176,32,.1); }
+  .led-svg { display: block; height: 56px; width: auto; max-width: 100%; }
+  .led-svg[data-tone="amber"] .on { fill: var(--amber); filter: drop-shadow(0 0 3px rgba(255,176,32,.55)); }
+  .led-svg[data-tone="dim"] .on { fill: var(--amber-dim); }
+  .led-svg[data-tone="red"] .on { fill: var(--red); filter: drop-shadow(0 0 3px rgba(255,91,72,.6)); }
+  .led-svg[data-tone="green"] .on { fill: var(--green); filter: drop-shadow(0 0 3px rgba(69,220,138,.5)); }
+  .led-svg[data-tone="off"] .on { fill: #3b4239; }
+  .led-svg .off { fill: var(--led-off); }
+
+  /* 桌面四层活动卡片样例 */
+  .act-stack { display: grid; gap: 10px; margin-top: 14px; }
+  .card-4l {
+    background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md);
+    padding: 10px 12px; display: grid; gap: 6px;
+  }
+  .card-4l.sel { background: #f6f9fc; border-left: 3px solid var(--blue); }
+  .card-4l.aj { box-shadow: inset 0 0 0 2px var(--blue); }
+  .l1 { display: flex; align-items: center; gap: 8px; }
+  .chk { width: 15px; height: 15px; border-radius: var(--r-xs); border: 1.5px solid var(--line-2); display: inline-grid; place-items: center; flex: none; }
+  .card-4l.sel .chk { background: var(--blue); border-color: var(--blue); color: #fff; font-size: 11px; }
+  .act-name { font-size: 14px; font-weight: 600; color: var(--ink); }
+  .rw { margin-left: auto; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: var(--r-xs); background: var(--paper-2); font-size: 11px; }
+  .rw span { padding: 1px 7px; color: var(--ink-2); }
+  .rw span:first-child { color: var(--warn); font-weight: 600; }
+  .rw span + span { border-left: 1px solid var(--line); }
+  .l2 { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); flex-wrap: wrap; }
+  .type-dot { display: inline-flex; align-items: center; gap: 5px; }
+  .type-dot i { width: 7px; height: 7px; border-radius: 2px; background: var(--blue); }
+  .state-tag { margin-left: auto; padding: 1px 7px; border-radius: var(--r-xs); font-size: 11px; font-weight: 700; }
+  .state-next { background: var(--ink); color: #fff; }
+  .state-clash { border: 1px dashed var(--ink-3); color: var(--ink-2); background: transparent; }
+  .aj-tag { background: var(--blue-tint); color: var(--blue); padding: 1px 7px; border-radius: var(--r-xs); font-size: 11px; font-weight: 700; }
+  .l3 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 6px 8px; border-radius: var(--r-sm); background: var(--paper-2); font-size: 12px; color: var(--ink-2); }
+
+  /* 按钮与胶囊谱系 */
+  .ctrl-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px;
+    border-radius: 999px; font-size: 12px; font-weight: 700;
+  }
+  .pill i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .pill.ok { background: var(--ok-tint); color: var(--ok); box-shadow: inset 0 0 0 1px var(--line-ok); }
+  .pill.busy { background: var(--paper); color: var(--blue); box-shadow: inset 0 0 0 1px var(--line-2); }
+  .pill.stale { background: var(--warn-tint); color: var(--warn); box-shadow: inset 0 0 0 1px var(--line-warn); }
+  .pill.off { background: var(--bad-tint); color: var(--bad); box-shadow: inset 0 0 0 1px var(--line-bad); }
+
+  /* 右侧深色计划栏样本 */
+  .board-demo .b-title { margin: 10px 0 2px; font-family: var(--font-title); font-size: 22px; font-weight: 400; color: #fff; }
+  .board-demo .b-sub { margin: 0 0 12px; font-size: 12px; color: var(--on-board-2); }
+  .tk-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 9px 11px; border-radius: var(--r-md); background: var(--board-2); border: 1px solid var(--board-line);
+    font-size: 13px; margin-top: 8px;
+  }
+  .tk-row small { color: var(--amber); font-weight: 600; font-size: 12px; }
+  .board-demo .bb-primary { width: 100%; margin-top: 14px; }
+
+  /* 入场券标本 */
+  .ticket-sample { width: 100%; max-width: 440px; height: auto; display: block; filter: drop-shadow(0 18px 30px rgba(17,29,38,.16)); }
+
+  /* 5. Do / Don't */
+  .dd-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .dd-card { background: var(--paper); border-radius: var(--r-lg); padding: 20px; border: 1px solid var(--line); }
+  .dd-card h3 { margin: 0 0 12px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .dd-card.do h3 { color: var(--ok); }
+  .dd-card.dont h3 { color: var(--bad); }
+  .dd-card ul { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 13px; color: var(--ink-2); }
+  .dd-card li b { color: var(--ink); }
+
+  footer { border-top: 1px solid var(--line); padding: 24px 0 40px; font-size: 12px; color: var(--ink-3); }
+
+  @media (max-width: 960px) {
+    .hero-grid, .comp-grid, .dd-grid, .contrast-pair { grid-template-columns: minmax(0, 1fr); }
+    .shape-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .elev-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .l3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 640px) {
+    .top nav a, .brand-sub { display: none; }
+    .type-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+    .shape-grid, .elev-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="#">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 8H52A8 8 0 0 1 60 16V26A6 6 0 0 0 60 38V48A8 8 0 0 1 52 56H12A8 8 0 0 1 4 48V38A6 6 0 0 0 4 26V16A8 8 0 0 1 12 8Z" fill="#B98319"/><path d="M12 12H52A4 4 0 0 1 56 16V22.83A10 10 0 0 0 56 41.17V48A4 4 0 0 1 52 52H12A4 4 0 0 1 8 48V41.17A10 10 0 0 0 8 22.83V16A4 4 0 0 1 12 12Z" fill="#FFB020"/><path d="M20 32L28 40L44 24" fill="none" stroke="#121513" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="brand-name">Admit</span>
+      <span class="brand-sub">DESIGN.md 预览</span>
+    </a>
+    <nav aria-label="设计系统分区">
+      <a href="#brand">品牌与色板</a>
+      <a href="#type">字体与字号</a>
+      <a href="#shapes">圆角与阴影</a>
+      <a href="#components">点阵与组件</a>
+      <a href="#rules">Do &amp; Don't</a>
+      <button type="button" class="btn btn-solid" id="copy-prompt">复制 AI 风格指令</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="brand">
+    <div class="sec-head">
+      <h2>品牌标识与官方色板</h2>
+      <p>点击任意色块可复制 Hex · 数据源 <code>DESIGN.md</code></p>
+    </div>
+
+    <div class="hero-grid">
+      <div class="card">
+        <h1 class="hero-title">候车厅灰底、白色时刻表、<br>深黑点阵站牌与入场券琥珀</h1>
+        <p class="hero-lede">Admit 取自老式门票 <code>ADMIT ONE</code>：报上了，就是拿到了一张票。三端共用同一套语义色板，靠 1px 细边与三档轻投影分层，零彩色渐变、零多余动效。</p>
+        <div class="id-pills">
+          <span class="id-tag">窗体 / 顶栏 / 手机页：<b>Admit</b></span>
+          <span class="id-tag">开始菜单 / 安装向导 / 系统列表：<b>Admit 二课</b></span>
+          <span class="id-tag">发布者：<b>Env0i</b></span>
+        </div>
+        <div class="ratio-wrap">
+          <div class="ratio-label"><span>官方色板主次比例（浅灰底 #E8ECEF · 纯白表面 #FFFFFF · 深黑站牌 #121513 · 交互蓝 #1E5A8C · 琥珀 #FFB020）</span></div>
+          <div class="ratio-bar" aria-label="官方色板比例条">
+            <span style="width:62%;background:#e8ecef" title="#E8ECEF"></span>
+            <span style="width:18%;background:#ffffff;border-left:1px solid #d3dae0" title="#FFFFFF"></span>
+            <span style="width:13%;background:#121513" title="#121513"></span>
+            <span style="width:4%;background:#1e5a8c" title="#1E5A8C"></span>
+            <span style="width:3%;background:#ffb020" title="#FFB020"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="logo-trio">
+          <div class="logo-box">
+            <svg width="56" height="56" viewBox="0 0 256 256" aria-hidden="true"><path d="M40 52H216A24 24 0 0 1 240 76V102A26 26 0 0 0 240 154V180A24 24 0 0 1 216 204H40A24 24 0 0 1 16 180V154A26 26 0 0 0 16 102V76A24 24 0 0 1 40 52Z" fill="#FFB020"/><path d="M178 76V180" fill="none" stroke="#121513" stroke-opacity=".32" stroke-width="8" stroke-linecap="round" stroke-dasharray="0 17.33"/><path d="M60 127L88 155L136 103" fill="none" stroke="#121513" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>主标志 ≥40px</span>
+            <small>256×256 · 含 32% 撕线</small>
+          </div>
+          <div class="logo-box">
+            <svg width="24" height="24" viewBox="0 0 64 64" aria-hidden="true"><path d="M12 8H52A8 8 0 0 1 60 16V26A6 6 0 0 0 60 38V48A8 8 0 0 1 52 56H12A8 8 0 0 1 4 48V38A6 6 0 0 0 4 26V16A8 8 0 0 1 12 8Z" fill="#B98319"/><path d="M12 12H52A4 4 0 0 1 56 16V22.83A10 10 0 0 0 56 41.17V48A4 4 0 0 1 52 52H12A4 4 0 0 1 8 48V41.17A10 10 0 0 0 8 22.83V16A4 4 0 0 1 12 12Z" fill="#FFB020"/><path d="M20 32L28 40L44 24" fill="none" stroke="#121513" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>小尺寸版 ≤32px</span>
+            <small>64×64 · 去撕线 + #B98319</small>
+          </div>
+          <div class="logo-box dark">
+            <svg width="56" height="56" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#121513"/><g transform="translate(37.12 37.12) scale(0.71)"><path d="M40 52H216A24 24 0 0 1 240 76V102A26 26 0 0 0 240 154V180A24 24 0 0 1 216 204H40A24 24 0 0 1 16 180V154A26 26 0 0 0 16 102V76A24 24 0 0 1 40 52Z" fill="#FFB020"/><path d="M178 76V180" fill="none" stroke="#121513" stroke-opacity=".32" stroke-width="8" stroke-linecap="round" stroke-dasharray="0 17.33"/><path d="M60 127L88 155L136 103" fill="none" stroke="#121513" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
+            <span>深底图标版</span>
+            <small>rx 56 · 安全区留白</small>
+          </div>
+        </div>
+        <p style="margin:14px 0 0;font-size:12px;color:var(--ink-2)">四周留白至少为缺口宽度（票高 1/6）；最小 16px；禁止旋转拉伸、换色、去勾或放进高饱和琥珀底。</p>
+      </div>
+    </div>
+
+    <div class="swatch-groups" id="swatch-groups"></div>
+
+    <div class="contrast-pair">
+      <div class="cp-box cp-bad">
+        <div class="sample">禁止：浅灰底直接放 #FFB020 琥珀字</div>
+        <p>在 #E8ECEF / #FFFFFF 上对比度仅约 1.7:1，看不清；浅底暖色必须用 #FFF0D4 配 #8F5600。</p>
+      </div>
+      <div class="cp-box cp-good">
+        <div class="sample">推荐：深黑底 #121513 上放 #FFB020 琥珀字</div>
+        <p>点阵亮灯、.b-tag 标签、深色头左 3px 竖条；实心琥珀按钮配深墨字 #1D1505。</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="type">
+    <div class="sec-head">
+      <h2>字体栈与桌面七档字号阶梯</h2>
+      <p>得意黑仅用于品牌与大标题（单字重 400 不加粗）；所有时刻数字开 <code>tabular-nums</code></p>
+    </div>
+
+    <div class="type-list">
+      <div class="type-row"><span class="type-tag">48px / 1</span><span class="type-spec">600 · tabular-nums</span><span class="num" style="font-size:48px;line-height:1;font-weight:600">03 <span style="font-size:14px;color:var(--ink-2);font-weight:400">场已报名（结果大数字 .stats strong）</span></span></div>
+      <div class="type-row"><span class="type-tag">20px / 1.35</span><span class="type-spec">Smiley Sans · 400</span><span style="font-family:var(--font-title);font-size:20px;line-height:1.35">Admit · 报名计划标题（不得加粗）</span></div>
+      <div class="type-row"><span class="type-tag">18px / 1.1</span><span class="type-spec">600 · -0.025em</span><span class="num" style="font-size:18px;font-weight:600;letter-spacing:-.025em">14:00 · 时间轴开放时刻 / 深色弹窗标题</span></div>
+      <div class="type-row"><span class="type-tag">16px / 1.2</span><span class="type-spec">600 · .clock-time</span><span class="num" style="font-size:16px;font-weight:600;letter-spacing:.02em">13:55:00 · 北京时间校准读数 / 空态标题</span></div>
+      <div class="type-row"><span class="type-tag">14px / 1.4</span><span class="type-spec">600 · .name / .bb</span><span style="font-size:14px;font-weight:600">心理健康主题工作坊 · 活动标题 / 深色主按钮 / 条款正文</span></div>
+      <div class="type-row"><span class="type-tag">13px / 1.5</span><span class="type-spec">400 · body 基准</span><span style="font-size:13px">桌面工作台默认正文、横幅通知、计划栏副说明与二课类别名。</span></div>
+      <div class="type-row"><span class="type-tag">12px / 1.4</span><span class="type-spec">400 / 700 · .l2-.l4</span><span style="font-size:12px;color:var(--ink-2)">11-08 15:00–17:00 · 卡片二/三/四层明细与筛选胶囊</span></div>
+      <div class="type-row"><span class="type-tag">11px / 1.3</span><span class="type-spec">Consolas / 700</span><span style="font-size:11px;font-family:var(--font-log);color:var(--ink-2)">13:55:00 已复用本机登录态，学校接口校验通过 · 同抢 3 场 · 日志与键帽</span></div>
+    </div>
+  </section>
+
+  <section id="shapes">
+    <div class="sec-head">
+      <h2>圆角五档与三档轻投影</h2>
+      <p>静止容器不加外阴影，靠 1px 细边分层；外阴影只给悬停、浮层与模态</p>
+    </div>
+
+    <div class="shape-grid">
+      <div class="shape-box"><div class="shape-demo" style="border-radius:4px"></div><b>--r-xs · 4px</b><br><small>标签 / 键帽</small></div>
+      <div class="shape-box"><div class="shape-demo" style="border-radius:6px"></div><b>--r-sm · 6px</b><br><small>输入框 / 第三层</small></div>
+      <div class="shape-box"><div class="shape-demo" style="border-radius:8px"></div><b>--r-md · 8px</b><br><small>按钮 / 活动卡</small></div>
+      <div class="shape-box"><div class="shape-demo" style="border-radius:12px"></div><b>--r-lg · 12px</b><br><small>计划栏 / 浮层</small></div>
+      <div class="shape-box"><div class="shape-demo" style="border-radius:14px"></div><b>--r-xl · 14px</b><br><small>弹窗 / 落地页大卡</small></div>
+      <div class="shape-box"><div class="shape-demo" style="border-radius:999px"></div><b>999px 胶囊</b><br><small>状态 / 筛选胶囊</small></div>
+    </div>
+
+    <div class="elev-grid">
+      <div class="elev-card e0"><b>Level 0 · 1px 细边</b><small>border: 1px solid #dde3e8</small><p style="margin:6px 0 0;font-size:12px;color:var(--ink-2)">时刻表、计划栏、静止卡片，零外投影。</p></div>
+      <div class="elev-card e1"><b>--sh-1 · 悬停微浮</b><small>0 1px 2px rgba(17,29,38,.06)</small><p style="margin:6px 0 0;font-size:12px;color:var(--ink-2)">活动卡悬停态、激活分段钮。</p></div>
+      <div class="elev-card e2"><b>--sh-2 · 浮层菜单</b><small>0 12px 28px rgba(17,29,38,.18)</small><p style="margin:6px 0 0;font-size:12px;color:var(--ink-2)">顶栏详情卡、筛选菜单、冲突气泡。</p></div>
+      <div class="elev-card e3"><b>--sh-3 · 模态抽屉</b><small>0 24px 64px rgba(17,29,38,.24)</small><p style="margin:6px 0 0;font-size:12px;color:var(--ink-2)">对话框 .dlg、设置与我的二课抽屉。</p></div>
+    </div>
+  </section>
+
+  <section id="components">
+    <div class="sec-head">
+      <h2>点阵屏、活动卡与深色计划栏标本</h2>
+      <p>与 <code>local/ui/led.js</code> 同一套 5×7 点阵几何（点距 1 · 半径 0.36 · 灭灯点全画）</p>
+    </div>
+
+    <div class="comp-grid">
+      <div>
+        <div class="led-panel">
+          <div class="led-tabs" id="led-tabs">
+            <button type="button" class="led-tab on" data-tone="amber" data-val="00:04:59">amber · 倒数</button>
+            <button type="button" class="led-tab" data-tone="dim" data-val="00:05:00">dim · 暗态</button>
+            <button type="button" class="led-tab" data-tone="red" data-val="00:00:05">red · 急迫</button>
+            <button type="button" class="led-tab" data-tone="green" data-val="✓">green · 成功 ✓</button>
+            <button type="button" class="led-tab" data-tone="off" data-val="--:--">off · 未校准</button>
+          </div>
+          <svg class="led-svg" id="led-svg" data-tone="amber" aria-label="5×7 点阵屏预览"></svg>
+        </div>
+
+        <div class="act-stack">
+          <article class="card-4l sel">
+            <div class="l1"><span class="chk">✓</span><span class="act-name">心理健康主题工作坊</span><span class="rw num"><span>1 分</span><span>工资未公布</span></span></div>
+            <div class="l2"><span class="type-dot"><i></i>思想成长</span><span>预报名</span><span>报后可退</span><span>11-06 20:00 截止</span><span class="state-tag state-next num">4 分 59 秒</span></div>
+            <div class="l3"><span>举办 11-08 14:00</span><span>地点 大学生活动中心</span><span>签到 13:50</span><span>签退 无需签退</span></div>
+          </article>
+          <article class="card-4l aj">
+            <div class="l1"><span class="chk"></span><span class="act-name">宿舍文化节布置</span><span class="aj-tag">规则已选 · 16:20 进计划</span><span class="rw num"><span>0.5 分</span><span>工资 20</span></span></div>
+            <div class="l2"><span class="type-dot"><i></i>宿舍文化</span><span>预报名</span><span>报后不可退</span><span class="state-tag state-clash">撞时间</span></div>
+          </article>
+        </div>
+
+        <div class="ctrl-bar">
+          <button type="button" class="btn btn-solid">浅底主按钮</button>
+          <button type="button" class="btn btn-line">线框按钮</button>
+          <button type="button" class="btn btn-blue">选中确认</button>
+          <button type="button" class="btn btn-stop">停止计划</button>
+          <span class="pill ok"><i></i>已登录</span>
+          <span class="pill busy"><i></i>同步中</span>
+          <span class="pill stale"><i></i>待校准</span>
+          <span class="pill off"><i></i>已失效</span>
+        </div>
+      </div>
+
+      <div>
+        <div class="board-card board-demo">
+          <span class="b-tag"><i></i>等待开放</span>
+          <h3 class="b-title">已选 2 场</h3>
+          <p class="b-sub">下一批 14:00:00 开放 · 独立北京时间已校准</p>
+          <div class="tk-row"><span>心理健康主题工作坊</span><small class="num">14:00</small></div>
+          <div class="tk-row"><span>简历门诊：一对一改简历</span><small class="num">14:00</small></div>
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <span class="b-tag green"><i></i>已报名</span>
+            <span class="b-tag red"><i></i>需注意</span>
+          </div>
+          <button type="button" class="btn bb-primary">开始报名计划</button>
+          <button type="button" class="btn bb-ghost" style="width:100%;margin-top:8px">清空所选</button>
+        </div>
+
+        <div style="margin-top:16px">
+          <svg class="ticket-sample" viewBox="0 0 600 340" role="img" aria-label="入场券 SVG 标本">
+            <path d="M24 0H576A24 24 0 0 1 600 24V140A30 30 0 0 0 600 200V316A24 24 0 0 1 576 340H24A24 24 0 0 1 0 316V200A30 30 0 0 0 0 140V24A24 24 0 0 1 24 0Z" fill="#FFB020"/>
+            <path d="M424 30V310" fill="none" stroke="#121513" stroke-opacity=".3" stroke-width="6" stroke-linecap="round" stroke-dasharray="0 14"/>
+            <text x="44" y="62" fill="#121513" fill-opacity=".62" font-size="15" font-weight="600" letter-spacing="3.5">ADMIT ONE</text>
+            <text x="42" y="122" fill="#121513" font-family="Smiley Sans, Microsoft YaHei UI, sans-serif" font-size="44">心理健康工作坊</text>
+            <text x="44" y="186" fill="#121513" fill-opacity=".62" font-size="15">类型</text><text x="112" y="186" fill="#121513" font-size="19" font-weight="600">思想成长</text>
+            <text x="44" y="222" fill="#121513" fill-opacity=".62" font-size="15">开放</text><text x="112" y="222" fill="#121513" font-size="19" font-weight="600">12月3日 13:00:00</text>
+            <text x="44" y="258" fill="#121513" fill-opacity=".62" font-size="15">实践分</text><text x="112" y="258" fill="#121513" font-size="19" font-weight="600">0.5</text>
+            <path d="M318 226L350 258L404 196" fill="none" stroke="#121513" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+            <text x="512" y="84" text-anchor="middle" fill="#121513" fill-opacity=".7" font-size="14">已提交</text>
+            <rect x="448" y="102" width="128" height="72" rx="10" fill="#121513"/>
+            <g id="ticket-led" transform="translate(464 122)"></g>
+            <text x="512" y="214" text-anchor="middle" fill="#121513" fill-opacity=".7" font-size="14">第 1 场，共 3 场</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="rules">
+    <div class="sec-head">
+      <h2>AI 编码护栏（Do's &amp; Don'ts）</h2>
+      <p>每次只聚焦一个组件，严格按 Edge / WebView2 渲染验收</p>
+    </div>
+
+    <div class="dd-grid">
+      <div class="dd-card do">
+        <h3>● Do（必须遵守）</h3>
+        <ul>
+          <li><b>配色分工明确</b>：浅底主按钮用墨黑 <code>#1A1F24</code>，深底主按钮用琥珀 <code>#FFB020</code> 配 <code>#1D1505</code>，交互蓝 <code>#1E5A8C</code> 只给选中、链接与焦点。</li>
+          <li><b>点阵全画灭灯点</b>：5×7 网格熄灭点画 <code>#232823</code>，搭配 <code>tabular-nums</code> 确保倒计时跳秒不晃动。</li>
+          <li><b>口语与诚实边界</b>：第二人称短句，不用技术黑话；二课合格与否只认学校，时钟不可用显示「待校准」。</li>
+          <li><b>落地页改字必裁剪</b>：同步更新 <code>site/</code> 后重跑 <code>subset_fonts.py</code>（得意黑 ≤150 KB）与 <code>build_site.py</code>。</li>
+        </ul>
+      </div>
+      <div class="dd-card dont">
+        <h3>× Don't（严格禁止）</h3>
+        <ul>
+          <li><b>浅底禁琥珀字</b>：不在浅灰或白底直接放 <code>#FFB020</code> 文字（对比度约 1.7），不铺彩色渐变与霓虹发光。</li>
+          <li><b>不判伪失败、不加粗得意黑</b>：名额已满与待核对不用红色；得意黑只设 <code>font-weight: 400</code>。</li>
+          <li><b>绝不出现学校名或多余动效</b>：不写学校名称与「目标学校」；不用原生 <code>confirm/alert</code>、不做窗口内 Toast。</li>
+          <li><b>学校字段禁入 HTML</b>：活动简介与面向范围一律走 <code>textContent</code>；手机端不拿本机墙钟冒充北京时间。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">Admit Design System Preview · 离线静态预览 · 依据根目录 <code>DESIGN.md</code>（MIT License · Env0i）</div>
+</footer>
+
+<script>
+(() => {
+  const GROUPS = [
+    {
+      title: "1. 浅色候车厅、墨色与细边",
+      items: [
+        ["--hall", "#e8ecef", "窗口/页面底色"],
+        ["--paper", "#ffffff", "卡片与时刻表表面"],
+        ["--paper-2", "#f4f6f8", "分组条 / 第三层底"],
+        ["--ink", "#1a1f24", "主文字 / 浅底主钮"],
+        ["--ink-2", "#4e5964", "次级正文 / 副信息"],
+        ["--ink-3", "#616c76", "辅助标 / 已截止"],
+        ["--line", "#dde3e8", "桌面手机 1px 细边"],
+        ["--line-landing", "#d3dae0", "落地页 1px 细边"],
+        ["--line-2", "#c5cdd4", "强 1px 描边 / 竖线"]
+      ]
+    },
+    {
+      title: "2. 交互蓝（选中 / 链接 / 焦点）",
+      items: [
+        ["--blue", "#1e5a8c", "选中 / 链接 / 焦点"],
+        ["--blue-2", "#174a75", "按钮链接悬停加深"],
+        ["--blue-tint", "#e3edf6", "生效胶囊 / 规则标签"]
+      ]
+    },
+    {
+      title: "3. 深色站牌与 LED 点阵色系",
+      items: [
+        ["--board", "#121513", "计划栏 / 深色头"],
+        ["--board-2", "#1b201c", "深色二级票卡"],
+        ["--board-line", "#2c332e", "深色 1px 细边"],
+        ["--board-line-2", "#4b544d", "幽灵钮强描边"],
+        ["--on-board", "#ecefea", "深色主文字"],
+        ["--on-board-2", "#a7afa9", "深色次级文字"],
+        ["--on-board-3", "#7e8781", "弱化字 (手机#8b948e)"],
+        ["--amber", "#ffb020", "入场券 / 点阵 / 深底主钮"],
+        ["--amber-dim", "#b98319", "点阵暗态 / 小标外圈"],
+        ["--red", "#ff5b48", "提交急迫 / 深色失败"],
+        ["--green", "#45dc8a", "成功点阵 / 二课达标"],
+        ["--led-off", "#232823", "点阵灭灯圆点"]
+      ]
+    },
+    {
+      title: "4. 浅底语义色与 1px 语义描边",
+      items: [
+        ["--ok", "#146c43", "成功 / 已登录 / 推荐"],
+        ["--ok-tint", "#e1f3e9", "成功浅底"],
+        ["--line-ok", "#b9dbc8", "成功 1px 语义边"],
+        ["--bad", "#b63227", "失败 / 危险按钮"],
+        ["--bad-tint", "#fbe6e3", "失败浅底"],
+        ["--line-bad", "#ebb4ad", "失败 1px 语义边"],
+        ["--warn", "#8f5600", "警告 / 同抢 / 撞时间"],
+        ["--warn-tint", "#fff0d4", "警告浅底"],
+        ["--line-warn", "#e9c98a", "警告 1px 语义边"]
+      ]
+    }
+  ];
+
+  const host = document.getElementById("swatch-groups");
+  GROUPS.forEach((g) => {
+    const sec = document.createElement("div");
+    sec.className = "swatch-group";
+    const h = document.createElement("h3");
+    h.textContent = g.title;
+    sec.appendChild(h);
+    const grid = document.createElement("div");
+    grid.className = "swatch-grid";
+    g.items.forEach(([name, hex, role]) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "swatch";
+      btn.innerHTML = '<span class="swatch-chip"></span><span class="swatch-meta"><b></b><small></small></span>';
+      btn.querySelector(".swatch-chip").style.background = hex;
+      btn.querySelector("b").textContent = hex.toUpperCase() + " · " + name;
+      btn.querySelector("small").textContent = role;
+      btn.addEventListener("click", async () => {
+        await copyText(hex);
+        const sm = btn.querySelector("small");
+        const old = sm.textContent;
+        sm.textContent = "已复制 " + hex.toUpperCase();
+        setTimeout(() => { sm.textContent = old; }, 1200);
+      });
+      grid.appendChild(btn);
+    });
+    sec.appendChild(grid);
+    host.appendChild(sec);
+  });
+
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+    ta.remove();
+    return ok;
+  }
+
+  const G = {
+    "0": ["01110","10001","10011","10101","11001","10001","01110"],
+    "1": ["00100","01100","00100","00100","00100","00100","01110"],
+    "2": ["01110","10001","00001","00010","00100","01000","11111"],
+    "3": ["11111","00010","00100","00010","00001","10001","01110"],
+    "4": ["00010","00110","01010","10010","11111","00010","00010"],
+    "5": ["11111","10000","11110","00001","00001","10001","01110"],
+    "6": ["00110","01000","10000","11110","10001","10001","01110"],
+    "7": ["11111","00001","00010","00100","01000","01000","01000"],
+    "8": ["01110","10001","10001","01110","10001","10001","01110"],
+    "9": ["01110","10001","10001","01111","00001","00010","01100"],
+    ":": ["0","0","1","0","1","0","0"],
+    "-": ["00000","00000","00000","11111","00000","00000","00000"],
+    " ": ["00000","00000","00000","00000","00000","00000","00000"],
+    "✓": ["0000000","0000001","0000011","1000110","1101100","0111000","0010000"],
+    "✕": ["0000000","1000001","0100010","0010100","0001000","0010100","0100010"]
+  };
+  const NS = "http://www.w3.org/2000/svg";
+
+  function renderLed(svg, text, tone) {
+    svg.setAttribute("data-tone", tone);
+    svg.textContent = "";
+    let col = 0;
+    const chars = [...text];
+    chars.forEach((ch, idx) => {
+      const rows = G[ch] || G["-"];
+      const w = rows[0].length;
+      for (let y = 0; y < 7; y++) {
+        for (let x = 0; x < w; x++) {
+          const c = document.createElementNS(NS, "circle");
+          c.setAttribute("cx", (col + x + 0.5).toFixed(2));
+          c.setAttribute("cy", (y + 0.5).toFixed(2));
+          c.setAttribute("r", "0.36");
+          c.setAttribute("class", rows[y][x] === "1" ? "on" : "off");
+          svg.appendChild(c);
+        }
+      }
+      col += w + (idx < chars.length - 1 ? 1 : 0);
+    });
+    svg.setAttribute("viewBox", "0 0 " + Math.max(1, col) + " 7");
+  }
+
+  const ledSvg = document.getElementById("led-svg");
+  renderLed(ledSvg, "00:04:59", "amber");
+  document.getElementById("led-tabs").addEventListener("click", (e) => {
+    const btn = e.target.closest(".led-tab");
+    if (!btn) return;
+    document.querySelectorAll(".led-tab").forEach((b) => b.classList.toggle("on", b === btn));
+    renderLed(ledSvg, btn.dataset.val, btn.dataset.tone);
+  });
+
+  /* 入场券标本内的小点阵 00:00 */
+  const tLed = document.getElementById("ticket-led");
+  if (tLed) {
+    let col = 0;
+    [..."00:00"].forEach((ch, idx) => {
+      const rows = G[ch];
+      const w = rows[0].length;
+      for (let y = 0; y < 7; y++) {
+        for (let x = 0; x < w; x++) {
+          const c = document.createElementNS(NS, "circle");
+          c.setAttribute("cx", ((col + x) * 4.4 + 1.55).toFixed(2));
+          c.setAttribute("cy", (y * 4.4 + 1.55).toFixed(2));
+          c.setAttribute("r", "1.55");
+          c.setAttribute("fill", rows[y][x] === "1" ? "#ffb020" : "#2a302b");
+          tLed.appendChild(c);
+        }
+      }
+      col += w + (idx < 4 ? 1 : 0);
+    });
+  }
+
+  const AI_PROMPT = "参考仓库 DESIGN.md：以候车厅浅灰 #e8ecef 为底、纯白 #ffffff 时刻表与卡片承接活动列表、深黑点阵 #121513（叠 6×6 点阵）作为计划栏与站牌底色。浅底主按钮用墨黑 #1a1f24，交互蓝 #1e5a8c 只给选中、链接与焦点，入场券琥珀 #ffb020 只给入场券、点阵亮灯与深色底主动作，禁止把琥珀字直接放到浅灰/白底上。全站以 1px 细边与三档轻投影分层，零彩色渐变、零多余装饰动效；所有时刻与数字强制 tabular-nums，倒计时统一用 5×7 点阵屏；文案用第二人称口语中文短句，严禁出现学校名称与简称。";
+  const copyBtn = document.getElementById("copy-prompt");
+  copyBtn.addEventListener("click", async () => {
+    const ok = await copyText(AI_PROMPT);
+    copyBtn.textContent = ok ? "已复制 AI 风格指令" : "复制失败，请看 DESIGN.md";
+    setTimeout(() => { copyBtn.textContent = "复制 AI 风格指令"; }, 1600);
+  });
+})();
+</script>
+</body>
+</html>
