@@ -21,6 +21,30 @@ import threading
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 
+from domain.school import contract_health
+
+_CONTRACT_LOCK = threading.Lock()
+_CONTRACT_WARNINGS: list[str] = []
+
+
+def record_contract_warnings(warnings) -> None:
+    """线程安全地去重记录接口契约自检告警，不阻断主流程。"""
+    items = [str(w).strip() for w in (warnings or []) if str(w or "").strip()]
+    if not items:
+        return
+    with _CONTRACT_LOCK:
+        for item in items:
+            if item not in _CONTRACT_WARNINGS:
+                _CONTRACT_WARNINGS.append(item)
+
+
+def drain_contract_warnings() -> list[str]:
+    """取出并清空本次累积的接口契约告警列表。"""
+    with _CONTRACT_LOCK:
+        out = list(_CONTRACT_WARNINGS)
+        _CONTRACT_WARNINGS.clear()
+        return out
+
 
 def tri_state(value):
     """把接口里的签到/签退要求归一化；无法确认时保留 None，禁止猜成无需。"""
@@ -134,6 +158,7 @@ def parse_attendance_detail(raw, school_epoch):
     hdms（简介）、mxfw（面向范围文字）、hdmxfw（面向范围代码）。
     标记明确时优先；标记缺失但时间段存在才推导 true；两者都缺失 → None。
     """
+    record_contract_warnings(contract_health.check_get_info_payload(raw))
     data = detail_fields(raw)
     flag_in = tri_state(data.get("sfxyqd")) if "sfxyqd" in data else None
     flag_out = tri_state(data.get("sfxyqt")) if "sfxyqt" in data else None
@@ -319,9 +344,11 @@ def fetch_activities(post, page_size, school_epoch, budget=None):
             raise PermissionError(data.get("message") or "身份验证失败")
         if data.get("code") != 1:
             raise RuntimeError("接口异常：%s" % (data.get("message") or data.get("code")))
+        record_contract_warnings(contract_health.check_list_activity_envelope(data))
         block = data.get("data") or {}
         total = int(block.get("count") or 0)
         chunk = block.get("list") or []
+        record_contract_warnings(contract_health.check_list_activity_items(chunk))
         for raw in chunk:
             if not raw.get("hdmc"):
                 continue

@@ -431,7 +431,7 @@ def cmd_list(args):
         clock_unavailable=ClockUnavailable, log=log,
         stdout_to_stderr=_stdout_to_stderr, note=_stderr_note,
         perf_counter=_perf_counter, page_size=PAGE_SIZE, parse_ts=parse_ts,
-        keep_in_list=keep_in_list, sign_state=sign_state)
+        keep_in_list=keep_in_list, sign_state=sign_state, drain_contract_warnings=activity_queries.drain_contract_warnings)
 
 
 # ---------------------------------------------------------------- 取消报名（X2/X4）

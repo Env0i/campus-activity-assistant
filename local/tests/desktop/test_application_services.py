@@ -30,12 +30,11 @@ for _p in (str(LOCAL), str(TESTS)):
 
 from application.login import login_service  # noqa: E402
 from application.score import score_service  # noqa: E402
-from application.desktop import update_service  # noqa: E402
-from application.desktop import autostart_service  # noqa: E402
+from application.desktop import autostart_service, diagnostic_service, update_service  # noqa: E402
 from application.settings import feishu_settings  # noqa: E402
 from composition import startup_background  # noqa: E402
 from composition import wiring_login  # noqa: E402
-from domain.desktop import autostart_rules  # noqa: E402
+from domain.desktop import autostart_rules, diagnostic_sanitizer  # noqa: E402
 from domain.plan import plan_rules  # noqa: E402
 from domain.plan import unfinished_plan  # noqa: E402
 from fixtures.api_threads import stop_auto_relogin_on_cleanup  # noqa: E402
@@ -5167,6 +5166,64 @@ class StartupBackgroundTests(unittest.TestCase):
                                   "program_mode", return_value="installed"):
             self.assertIsNone(startup_background._hand_over_target(ns),
                               "正常启动（不隐藏）不做版本转交")
+
+
+class DiagnosticServiceTests(unittest.TestCase):
+    def test_sanitizer_masks_host_secrets_and_user_paths(self):
+        raw = ("host=campus.example.edu url=https://open.feishu.cn/open-apis/bot/v2/hook/sec-123 "
+               "Bearer abc.def token=tok999 C:\\Users\\Alice\\AppData\\Local\\Admit xh=20260001")
+        cleaned = diagnostic_sanitizer.sanitize_text(raw, school_host="campus.example.edu")
+        for secret in ("campus.example.edu", "sec-123", "abc.def", "tok999", "Alice", "20260001"):
+            self.assertNotIn(secret, cleaned)
+        self.assertIn("<SCHOOL_HOST>", cleaned)
+        self.assertIn("<USER>", cleaned)
+
+    def test_export_writes_sanitized_zip_and_skips_credential_contents(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data_dir = Path(tmp)
+            ui_file = data_dir / "ui.json"
+            ui_file.write_text(json.dumps({
+                "feishu_webhook": "https://open.feishu.cn/open-apis/bot/v2/hook/hook-xyz",
+                "student_no": "2026999999", "theme": "hall",
+            }), encoding="utf-8")
+            log_file = data_dir / "grab.log"
+            log_file.write_text("2026-12-03 GET https://school.test.edu/api?token=secret77\n",
+                                encoding="utf-8")
+            cred_file = data_dir / "session.json"
+            cred_file.write_text('{"token":"NEVER_EXPORT_SESSION_TOKEN"}', encoding="utf-8")
+            opened = []
+            svc = diagnostic_service.DiagnosticService(ports={
+                "data_dir": lambda: data_dir, "log_file": lambda: log_file,
+                "ui_state_file": lambda: ui_file,
+                "login_files": lambda: (("session.json", cred_file),),
+                "app_version": lambda: "1.4.1", "mode": lambda: "installed",
+                "site_configured": lambda: True, "school_host": lambda: "school.test.edu",
+                "clock_payload": lambda: {"state": "ready", "offset_ms": 12},
+                "contract_warnings": lambda: ["listActivity.bmzt 类型异常"],
+                "now_stamp": lambda: "20261203-165000", "open_dir": opened.append,
+            })
+            res = svc.export()
+            self.assertTrue(res["ok"], res)
+            self.assertTrue(opened)
+            with zipfile.ZipFile(res["path"], "r") as zf:
+                names = set(zf.namelist())
+                self.assertEqual(names, {"summary.json", "ui-sanitized.json", "grab-sanitized.log"})
+                blob = "".join(zf.read(n).decode("utf-8") for n in names)
+                for secret in ("NEVER_EXPORT_SESSION_TOKEN", "hook-xyz", "2026999999",
+                               "secret77", "school.test.edu"):
+                    self.assertNotIn(secret, blob)
+                summary = json.loads(zf.read("summary.json").decode("utf-8"))
+                self.assertTrue(summary["login_files"]["session.json"]["exists"])
+                self.assertEqual(summary["contract_warnings"], ["listActivity.bmzt 类型异常"])
+
+    def test_wiring_desktop_school_host_reads_site_target_base_url(self):
+        from composition import wiring_desktop
+
+        with mock.patch.object(wiring_desktop.site_target, "CONFIGURED", True), \
+                mock.patch.object(wiring_desktop.site_target, "BASE_URL", "https://portal.demo.edu:8443/app"):
+            self.assertEqual(wiring_desktop._school_host(), "portal.demo.edu")
+        with mock.patch.object(wiring_desktop.site_target, "CONFIGURED", False):
+            self.assertEqual(wiring_desktop._school_host(), "")
 
 
 if __name__ == "__main__":

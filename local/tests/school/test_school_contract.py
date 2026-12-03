@@ -15,8 +15,12 @@ from unittest import mock
 LOCAL = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(LOCAL))
 import grab  # noqa: E402
+from types import SimpleNamespace
+from domain.school import contract_health  # noqa: E402
 from domain.signup.signup_reply import classify_signup_reply  # noqa: E402
-from infrastructure.school import score_queries  # noqa: E402
+from infrastructure.school import activity_queries, score_queries  # noqa: E402
+from application.activity import activity_list_service  # noqa: E402
+from application.worker import worker_activity_list  # noqa: E402
 
 # 仓库相对路径：local/tests → local → 仓库根 → contracts/school-api
 CONTRACTS = LOCAL.parent / "contracts" / "school-api"
@@ -362,6 +366,60 @@ class ScoreQueriesContractTests(unittest.TestCase):
         self.assertIsNone(score_queries.fetch_report(_PostRecorder([failed]), "a", "b", XH))
         self.assertIsNone(score_queries.fetch_score_items(_PostRecorder([failed]), "a", "b"))
         self.assertIsNone(score_queries.fetch_my_activities(_PostRecorder([failed]), "a", "b"))
+
+
+class ContractHealthTests(unittest.TestCase):
+    def setUp(self):
+        activity_queries.drain_contract_warnings()
+
+    def tearDown(self):
+        activity_queries.drain_contract_warnings()
+
+    def test_real_contract_samples_produce_no_warnings(self):
+        raw = _load("list-activity.raw-item.json")
+        detail = _load("get-info.data.json")
+        self.assertEqual(contract_health.check_list_activity_envelope(
+            {"code": 1, "data": {"count": 1, "list": [raw]}}), [])
+        self.assertEqual(contract_health.check_list_activity_items([raw]), [])
+        self.assertEqual(contract_health.check_get_info_payload({"code": 1, "data": detail}), [])
+
+    def test_list_activity_and_detail_drift_emit_warnings_without_blocking(self):
+        bad_row = {"id": "a1", "hdmc": "讲座", "bmzt": "abc"}
+        reply = {"code": 1, "data": {"count": 1, "list": [bad_row]}}
+        rows = activity_queries.fetch_activities(lambda *_a, **_kw: reply, 20, lambda _t: None)
+        self.assertEqual(len(rows), 1)
+        bad_detail = {"code": 1, "data": {f"k{i}": i for i in range(12)}}
+        activity_queries.parse_attendance_detail(bad_detail, lambda _t: None)
+        warns = activity_queries.drain_contract_warnings()
+        self.assertTrue(any("listActivity 条目缺少字段" in w for w in warns), warns)
+        self.assertTrue(any("listActivity.bmzt" in w for w in warns), warns)
+        self.assertTrue(any("getInfo 详情缺少字段" in w for w in warns), warns)
+        # 极简单测假对象（<10 字段）不得误报
+        self.assertEqual(contract_health.check_get_info_payload({"zzrysjfs": 1.5}), [])
+
+    def test_worker_emits_and_service_deduplicates_contract_warnings(self):
+        notes, events = [], []
+        args = SimpleNamespace(all=True, json=True)
+        code = worker_activity_list.run_list(
+            args, check_token=lambda: (True, "ok"), fetch_activities=lambda: [],
+            enrich=lambda r: r, business_now=lambda: 1000.0,
+            clear_school_date=lambda: None, school_date_now=lambda: None,
+            clock_unavailable=RuntimeError, log=lambda _m: None,
+            stdout_to_stderr=mock.MagicMock(), note=notes.append,
+            perf_counter=lambda: 1.0, page_size=20, parse_ts=float,
+            keep_in_list=lambda *_a: True, sign_state=lambda *_a: "开放中",
+            drain_contract_warnings=lambda: ["listActivity 缺少字段：hdmc"])
+        self.assertEqual(code, 0)
+        self.assertIn("[contract] listActivity 缺少字段：hdmc", notes)
+
+        svc = activity_list_service.ActivityListService(
+            coordination=SimpleNamespace(closing=False, cancelling=False, listing=False),
+            lock=mock.MagicMock(), sync_window=lambda: 120.0,
+            ports={"emit": lambda k, p: events.append((k, p))})
+        stderr = "[contract] listActivity 缺少字段：hdmc\n[contract] listActivity 缺少字段：hdmc\n"
+        svc._record_contract_warnings({"stderr": stderr})
+        self.assertEqual(svc.contract_warnings, ["listActivity 缺少字段：hdmc"])
+        self.assertEqual(len([e for e in events if e[0] == "log"]), 1)
 
 
 if __name__ == "__main__":

@@ -18,6 +18,7 @@ class ActivityListService:
         self.last = {"request_id": "", "payload": None}
         self.pc_list_error = None
         self.pc_list_ok_at = ""
+        self.contract_warnings: list[str] = []
 
     def snapshot(self):
         with self._lock:
@@ -92,6 +93,21 @@ class ActivityListService:
             now = None
         return self._ports["merge_rules"](items, self.activities, now, self._sync_window())
 
+    def _record_contract_warnings(self, res) -> None:
+        fresh: list[str] = []
+        for line in (res.get("stderr") or "").splitlines():
+            if not line.startswith("[contract] "):
+                continue
+            msg = line[len("[contract] "):].strip()
+            if not msg:
+                continue
+            with self._lock:
+                if msg not in self.contract_warnings:
+                    self.contract_warnings.append(msg)
+                    fresh.append(msg)
+        for msg in fresh:
+            self._ports["emit"]("log", "[!] 学校接口结构提醒：" + msg)
+
     def do_list_inner(self):
         if self._ports["demo"]():
             items = self._ports["demo_items"]()
@@ -116,6 +132,7 @@ class ActivityListService:
             self._ports["emit"]("activities", {"ok": False, "text": "活动列表解析失败", "items": []})
             return
         self._ports["emit"]("log", _timing_text(res, elapsed, clock_wait_s))
+        self._record_contract_warnings(res)
         try:
             now = self._ports["clock_now"]()
         except Exception:

@@ -104,14 +104,12 @@ from application.worker import worker_service as _worker_service
 from application.desktop import desktop_lifecycle as _desktop_lifecycle
 from application.desktop import desktop_window as _desktop_window
 from application.desktop import clock_service as _clock_service
-from application.desktop import update_service as _update_service
-from application.desktop import autostart_service as _autostart_service
+from application.desktop import update_service as _update_service, autostart_service as _autostart_service, diagnostic_service as _diagnostic_service
 from application.settings import feishu_settings as _feishu_settings
 
 # 服务组装搬进 local/composition/：工厂从这里按名字取常量、函数与导入别名，
 # 测试按 app.X 打的补丁因此在调用时照常生效。反过来不行——composition 不 import app。
-from composition import wiring_components as _wiring_components
-from composition import wiring_desktop as _wiring_desktop
+from composition import wiring_components as _wiring_components, wiring_desktop as _wiring_desktop
 from composition import wiring_login as _wiring_login
 from composition import wiring_phone as _wiring_phone
 from composition import wiring_plan as _wiring_plan
@@ -695,7 +693,7 @@ LIST_CLOCK_POLL_S = 0.25
 class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
           _login_recovery.LoginFields, _activity_list_service.ActivityListFields,
           _plan_service.PlanFields, _clock_service.ClockFields,
-          _relogin_entry.ReloginEntryFields, _desktop_window.DesktopWindowFields, _autostart_service.AutostartFields):
+          _relogin_entry.ReloginEntryFields, _desktop_window.DesktopWindowFields, _autostart_service.AutostartFields, _diagnostic_service.DiagnosticFields):
     def _published_plan_state(self):
         return self._plan.published_status() if self._plan else ""
 
@@ -1032,10 +1030,10 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
         self._plan_manager = self._make_plan_manager()
         self._worker_service = self._make_worker_service()
         self._desktop_lifecycle = self._make_desktop_lifecycle()
-        # 独立北京时间（决策 012）：生产 main 注入 BusinessClock；
-        # 未注入时显式不可用，绝不回退本机时间。测试必须显式注入 Fake。
+        # 独立北京时间（决策 012）：生产 main 注入 BusinessClock，未注入时显式不可用，测试须注入 Fake。
         self._clock_service = self._make_clock_service(clock)
         self._desktop_window = self._make_desktop_window()  # 窗口由 main() 在 create_window 后赋入
+        self._diagnostics = _wiring_desktop.build_diagnostic_service(self, _APP)
         self._activities: dict[str, dict] = {}
         # EX05/BE2：电脑侧最近一次拉活动列表失败（安全原因短语 + 北京 HH:MM）。
         # 只进手机快照（_phone_raw_state），不写日志；成功刷新即清空（None）。

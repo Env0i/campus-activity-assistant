@@ -20,7 +20,7 @@ import { bindPlaceToggle } from "./features/plan/actions-draft.js";
 import { applyBand } from "./features/shell/view-band.js";
 import { wireWindowClose } from "./features/shell/actions-window-close.js";
 import { wireLogPanel } from "./features/shell/actions-log-panel.js";
-import { wireHelp } from "./features/shell/actions-help.js";
+import { wireHelp, wireDiagExport } from "./features/shell/actions-help.js";
 
 import { wireSettings } from "./features/shell/actions-settings.js";
 import { wireScore } from "./features/score/actions.js";
@@ -49,6 +49,7 @@ wireAutostart();
 wireTourExit();
 wireTour();
 wireHelp();
+wireDiagExport();
 $("#btn-update-check").addEventListener("click", checkUpdate);
 $("#btn-update-install").addEventListener("click", startDownload);
 $("#btn-update-confirm").addEventListener("click", confirmDownload);

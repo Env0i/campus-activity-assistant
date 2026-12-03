@@ -4919,10 +4919,10 @@ class SettingsEntryContractTests(unittest.TestCase):
             self.assertIn('id="set-%s"' % sec, drawer, "设置抽屉缺分组 #set-%s" % sec)
         prog = drawer[drawer.index('id="set-prog"'):]
         for needle in ("close-pref", "help-version", "btn-update-check", "update-status",
-                       "btn-help-latest", "btn-help-data", "btn-terms-withdraw", "help-status"):
+                       "btn-help-latest", "btn-export-diag", "btn-help-data", "btn-terms-withdraw", "help-status"):
             self.assertIn('id="%s"' % needle, prog, "「设置 → 程序」缺组件 #%s" % needle)
         # 「前往下载页」按 UP10 照原型改成底注句内链接钮「打开发布页」（原型 Main.dc.html:784）
-        for text in ("关闭窗口时", "版本与更新", "本机数据", "打开数据目录", "打开发布页", "撤回同意"):
+        for text in ("关闭窗口时", "版本与更新", "本机数据", "导出脱敏诊断包", "打开数据目录", "打开发布页", "撤回同意"):
             self.assertIn(text, prog, "「设置 → 程序」缺「%s」" % text)
         adv = drawer[drawer.index('id="set-adv"'):drawer.index('id="set-login"')]
         for needle in ("btn-phone-feature-install", "btn-ocr-download"):
@@ -4978,6 +4978,8 @@ class SettingsEntryContractTests(unittest.TestCase):
         replay_js = read("ui/features/shell/actions-help.js")
         body = replay_js[replay_js.index("function replayTourFrom("):replay_js.index("export function wireHelp")]
         self.assertIn("S.busy", body, "重播必须先确认非忙")
+        self.assertIn('api("export_diagnostics")', replay_js, "诊断包按钮必须走后端脱敏导出桥")
+        self.assertIn("wireDiagExport()", read("ui/main.js"), "入口必须在 main.js 接线")
         self.assertIn("dialog.close()", body, "重播前必须关掉当前弹窗，不叠模态")
         self.assertIn("opener.focus()", body, "重播前把焦点还给对应顶栏入口")
         self.assertIn("startTour(0)", body, "重播最终从第 1 步开始")

@@ -28,6 +28,34 @@ function replayTourFrom(dialogSelector, openerSelector) {
   return true;
 }
 
+async function exportDiagnostics() {
+  const btn = $("#btn-export-diag");
+  if (!btn || btn.disabled) return;
+  helpStatus("");
+  const origText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "导出中…";
+  try {
+    const res = await api("export_diagnostics");
+    if (!res || res.ok === false) {
+      helpStatus((res && res.text) || "导出脱敏诊断包失败，请重试。", "bad");
+      return;
+    }
+    const note = $("#diag-export-note");
+    if (note && res.path) note.textContent = "：已导出 " + res.path;
+  } catch (err) {
+    helpStatus("导出脱敏诊断包失败：" + msg(err), "bad");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = origText;
+  }
+}
+
+export function wireDiagExport() {
+  const btn = $("#btn-export-diag");
+  if (btn) btn.addEventListener("click", exportDiagnostics);
+}
+
 export function wireHelp() {
   $("#btn-help").addEventListener("click", showHelp);
   $("#btn-help-tour").addEventListener("click", () => replayTourFrom("#help", "#btn-help"));

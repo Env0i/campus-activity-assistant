@@ -10,6 +10,18 @@ application / infrastructure 都不许导入 composition。每个 build_xxx(api,
 """
 
 
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from urllib.parse import urlparse
+
+from application.desktop.diagnostic_service import DiagnosticService
+from composition.wiring_autostart import program_mode
+from infrastructure.school import site_target
+from infrastructure.stores import runtime_paths
+
+
 def build_desktop_lifecycle(api, ns):
     return ns._desktop_lifecycle.DesktopLifecycle(
         lock=api._lock, coordination=api._coord, plan_manager=api._plan_manager,
@@ -45,3 +57,43 @@ def build_update_service(api, ns):
         emit=lambda kind, payload: api._emit(kind, payload),
         is_closing=api._update_is_closing)
     return built
+
+
+def _school_host() -> str:
+    if not site_target.CONFIGURED:
+        return ""
+    parsed = urlparse(str(site_target.BASE_URL or ""))
+    return (parsed.hostname or "").strip()
+
+
+def _diag_stamp(api, ns) -> str:
+    try:
+        text = ns.school_time_text(now_fn=api._clock_now)
+        digits = "".join(ch for ch in text if ch.isdigit())
+        if len(digits) >= 14:
+            return "%s-%s" % (digits[:8], digits[8:14])
+    except Exception:
+        pass
+    return ""
+
+
+def build_diagnostic_service(api, ns) -> DiagnosticService:
+    """组装一键脱敏诊断包服务：绝不读取登录凭据与会话正文，只检查是否存在与大小。"""
+    return DiagnosticService(ports={
+        "data_dir": lambda: ns.ensure_data_dir(),
+        "log_file": lambda: Path(ns.LOG_FILE),
+        "ui_state_file": lambda: Path(ns.UI_STATE_FILE),
+        "login_files": lambda: (
+            ("session.json", Path(ns.SESSION_FILE)),
+            ("storage_state.json", Path(runtime_paths.STATE_FILE)),
+            ("relogin-credentials.dpapi.json", Path(ns.CREDENTIAL_FILE)),
+        ),
+        "app_version": lambda: str(getattr(ns, "APP_VERSION", "") or ""),
+        "mode": lambda: program_mode(ns),
+        "site_configured": lambda: bool(site_target.CONFIGURED),
+        "school_host": _school_host,
+        "clock_payload": lambda: api._clock_payload(),
+        "contract_warnings": lambda: list(getattr(api._activity_list, "contract_warnings", []) or []),
+        "now_stamp": lambda: _diag_stamp(api, ns),
+        "open_dir": lambda path: os.startfile(str(path)),
+    })

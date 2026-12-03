@@ -207,20 +207,58 @@ def _print_text_rows(rows, now, sign_state):
     print("\n提示：双击 2-抢活动.bat 可直接选择并到点抢；也可以双击 4-图形界面.bat 用鼠标点。")
 
 
+def _emit_contract_warnings(drain_fn, *, json_mode: bool, note, log) -> None:
+    if drain_fn is None:
+        return
+    try:
+        warnings = drain_fn() or []
+    except Exception:
+        return
+    for warn in warnings:
+        if json_mode:
+            note("[contract] %s" % warn)
+        else:
+            log("[!] 接口自检：%s" % warn)
+
+
+def _emit_list_result(rows, *, json_mode: bool, now, enrich, stdout_to_stderr,
+                      perf_counter, sign_state, emit_timing,
+                      drain_contract_warnings, note, log) -> int:
+    if not rows:
+        _emit_contract_warnings(drain_contract_warnings, json_mode=json_mode, note=note, log=log)
+        if json_mode:
+            print("[]")
+            emit_timing(0, 0.0)
+            return 0
+        print("[i] 近期没有可报名的活动（还没公布报名时间，或都已截止/已报名）。")
+        print("    想连历史活动一起看：python grab.py list --all")
+        return 0
+    if json_mode:
+        # 详情只补要显示的这些：--all 或三种时间都拿不到时 rows 就是全部活动，仍全补。
+        t0 = perf_counter()
+        with stdout_to_stderr(json_mode):
+            rows = enrich(rows)
+        details_s = perf_counter() - t0
+        _emit_contract_warnings(drain_contract_warnings, json_mode=json_mode, note=note, log=log)
+        print(json.dumps(_json_rows(rows, now, sign_state), ensure_ascii=False))
+        emit_timing(len(rows), details_s)
+        return 0
+    _emit_contract_warnings(drain_contract_warnings, json_mode=json_mode, note=note, log=log)
+    _print_text_rows(rows, now, sign_state)
+    return 0
+
+
 def run_list(args, *, check_token, fetch_activities, enrich, business_now,
              clear_school_date, school_date_now, clock_unavailable, log,
              stdout_to_stderr, note, perf_counter, page_size, parse_ts,
-             keep_in_list, sign_state):
+             keep_in_list, sign_state, drain_contract_warnings=None):
     """跑一条 list 命令，返回进程退出码（登录或拉取失败为 2，其余为 0）。
 
     args 只读 all 与 json 两项，其余边界全是调用时注入的当前函数。
     """
     json_mode = bool(getattr(args, "json", False))
-    # 计时起点放函数最前：[timing] 的 total_s 要覆盖登录探测到打印 JSON 全程
     t_start = perf_counter() if json_mode else 0.0
-
-    ok, msg, token_s = _probe_login(check_token, stdout_to_stderr, json_mode,
-                                    perf_counter)
+    ok, msg, token_s = _probe_login(check_token, stdout_to_stderr, json_mode, perf_counter)
     if not ok:
         print("[X] %s" % msg)
         print("    请先运行：python grab.py login（或点界面上的「登录」）")
@@ -234,36 +272,15 @@ def run_list(args, *, check_token, fetch_activities, enrich, business_now,
     except Exception as exc:
         print("[X] 拉取活动失败：%s" % exc)
         return 2
-
     now, filter_now, filter_time_source = _filter_time(
-        business_now, school_date_now, clock_unavailable, log,
-        stdout_to_stderr, json_mode)
-    rows = _select_rows(acts, args.all, filter_now,
-                        keep_in_list=keep_in_list, parse_ts=parse_ts)
+        business_now, school_date_now, clock_unavailable, log, stdout_to_stderr, json_mode)
+    rows = _select_rows(acts, args.all, filter_now, keep_in_list=keep_in_list, parse_ts=parse_ts)
 
     def emit_timing(details_n, details_s):
         _emit_timing(note, perf_counter, page_size, t_start, token_s, pages_s,
                      acts, details_n, details_s, filter_time_source)
 
-    if not rows:
-        if json_mode:
-            print("[]")
-            emit_timing(0, 0.0)
-            return 0
-        print("[i] 近期没有可报名的活动（还没公布报名时间，或都已截止/已报名）。")
-        print("    想连历史活动一起看：python grab.py list --all")
-        return 0
-
-    if json_mode:
-        # 详情只补要显示的这些：--all 或三种时间都拿不到时 rows 就是全部活动，
-        # 仍全补——分不出谁已截止，宁可慢也不按本机时钟猜。
-        t0 = perf_counter()
-        with stdout_to_stderr(json_mode):
-            rows = enrich(rows)
-        details_s = perf_counter() - t0
-        print(json.dumps(_json_rows(rows, now, sign_state), ensure_ascii=False))
-        emit_timing(len(rows), details_s)
-        return 0
-
-    _print_text_rows(rows, now, sign_state)
-    return 0
+    return _emit_list_result(
+        rows, json_mode=json_mode, now=now, enrich=enrich, stdout_to_stderr=stdout_to_stderr,
+        perf_counter=perf_counter, sign_state=sign_state, emit_timing=emit_timing,
+        drain_contract_warnings=drain_contract_warnings, note=note, log=log)
