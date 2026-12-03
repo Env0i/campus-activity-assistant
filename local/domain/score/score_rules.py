@@ -9,7 +9,9 @@
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 import math
+from typing import Any
 
 # 学校八类的固定顺序与名称：*Jg 与明细分组都按这一份，界面不再另维护一份清单。
 CATEGORIES = (
@@ -25,7 +27,7 @@ CATEGORIES = (
 CATEGORY_ORDER = {name: index for index, (_key, name) in enumerate(CATEGORIES)}
 
 
-def points(value):
+def points(value: object) -> float | None:
     """学校分数字符串转一位小数；空、布尔、读不出的都返回 None。"""
     if value is None or isinstance(value, bool):
         return None
@@ -39,13 +41,13 @@ def points(value):
     return round(number, 1) if math.isfinite(number) else None
 
 
-def term_text(year, term_name):
+def term_text(year: object, term_name: object) -> str:
     """(xn, xq) →「2026-2027 第一学期」；缺一个就只写有的那个，都空时为空串。"""
     parts = [str(item).strip() for item in (year, term_name) if str(item or "").strip()]
     return " ".join(parts)
 
 
-def pick_term(terms, wanted=""):
+def pick_term(terms: Iterable[object] | None, wanted: str = "") -> tuple[Any, Any] | None:
     """按 wanted → current → 第一个的顺序选学期，返回 (xn, xq)；列表为空返回 None。"""
     rows = [row for row in terms or []
             if isinstance(row, dict)
@@ -64,7 +66,7 @@ def pick_term(terms, wanted=""):
     return rows[0]["year"], rows[0]["term_name"]
 
 
-def normalize_report(raw):
+def normalize_report(raw: object) -> dict[str, object]:
     """学校成绩单 → 界面要的结构；空值按不合格（与学校页面口径一致）。"""
     data = raw if isinstance(raw, dict) else {}
     categories = []
@@ -84,7 +86,7 @@ def normalize_report(raw):
             "failed_names": failed}
 
 
-def normalize_items(raw):
+def normalize_items(raw: object) -> dict[str, object]:
     """加减分明细 → 按类型固定顺序、同类型按分值从高到低的分组。"""
     data = raw if isinstance(raw, dict) else {}
     bonus = data["bonus"] if "bonus" in data else data.get("bonusList")
@@ -92,9 +94,9 @@ def normalize_items(raw):
     return {"bonus": _item_rows(bonus), "minus": _item_rows(minus)}
 
 
-def _item_rows(rows):
+def _item_rows(rows: object) -> list[dict[str, Any]]:
     """一组的条目：事项名空着的不显示；分值读不出按 0 参与排序。"""
-    out = []
+    out: list[dict[str, Any]] = []
     for row in rows if isinstance(rows, list) else []:
         if not isinstance(row, dict):
             continue
@@ -108,14 +110,15 @@ def _item_rows(rows):
     return out
 
 
-def normalize_my_activities(rows, pending_ids=()):
+def normalize_my_activities(rows: object,
+                            pending_ids: Iterable[object] = ()) -> list[dict[str, Any]]:
     """我的活动 → 名称、类型、MM-DD 与分；待认定以 rdzt=0 的 id 集合为准。
 
     不看待认定记录的 sjdf 长什么样（契约里那条还是草案）：「0」是真实的 0.0 分，
     只有 id 出现在待认定列表里才写「还没认定」。按举办时间从近到远。
     """
     pending = {str(item) for item in pending_ids or () if item not in (None, "")}
-    out = []
+    out: list[dict[str, Any]] = []
     for row in rows if isinstance(rows, list) else []:
         if not isinstance(row, dict):
             continue
@@ -134,7 +137,7 @@ def normalize_my_activities(rows, pending_ids=()):
     return out
 
 
-def _month_day(text):
+def _month_day(text: object) -> str:
     """「2026-11-05 18:30:00」→「11-05」；认不出返回空串。"""
     parts = str(text or "").strip().split(" ")[0].split("-")
     if len(parts) >= 3 and parts[1] and parts[2]:
@@ -142,7 +145,7 @@ def _month_day(text):
     return ""
 
 
-def sum_points(items):
+def sum_points(items: Iterable[dict[str, Any]] | None) -> float:
     """一组明细的分值小计（一位小数）：没分值的条目跳过。"""
     total = sum(float(item.get("points") or 0.0) for item in items or [])
     return round(total, 1)

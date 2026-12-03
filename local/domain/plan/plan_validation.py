@@ -9,7 +9,9 @@
 """
 from __future__ import annotations
 
-from typing import Iterable
+from collections.abc import Callable, Iterable
+
+from domain.common.contracts import TaskSpecLike
 
 
 def signed_occupancy(rows: Iterable[dict], skip_ids: set[str]) -> list[dict]:
@@ -33,8 +35,11 @@ def signed_occupancy(rows: Iterable[dict], skip_ids: set[str]) -> list[dict]:
 
 
 def _validate_activity_item(index: int, activity: dict, seen: set[str],
-                            now_ts: float, parse_ts, classify_mode,
-                            make_spec, errors: list[dict]):
+                            now_ts: float,
+                            parse_ts: Callable[[str], float | None],
+                            classify_mode: Callable[[str, str, float], str],
+                            make_spec: Callable[..., TaskSpecLike],
+                            errors: list[dict]) -> TaskSpecLike | None:
     aid = str(activity.get("id") or "")
     name = str(activity.get("name") or "活动")
     if not aid:
@@ -64,7 +69,9 @@ def _validate_activity_item(index: int, activity: dict, seen: set[str],
     return make_spec(activity, "", bool(activity.get("headed")), now=now_ts)
 
 
-def _find_spec_overlaps(specs: list, parse_ts, overlap_fn) -> list[dict]:
+def _find_spec_overlaps(specs: list[TaskSpecLike],
+                        parse_ts: Callable[[str], float | None],
+                        overlap_fn: Callable[[float, float, float, float], bool]) -> list[dict]:
     conflicts: list[dict] = []
     for index, left in enumerate(specs):
         left_start = parse_ts(left.act_start)
@@ -86,8 +93,11 @@ def _find_spec_overlaps(specs: list, parse_ts, overlap_fn) -> list[dict]:
     return conflicts
 
 
-def _find_signed_conflicts(specs: list, signed_activities, parse_ts,
-                           overlap_fn) -> tuple[list[dict], list[dict]]:
+def _find_signed_conflicts(specs: list[TaskSpecLike],
+                           signed_activities: Iterable[dict] | None,
+                           parse_ts: Callable[[str], float | None],
+                           overlap_fn: Callable[[float, float, float, float], bool],
+                           ) -> tuple[list[dict], list[dict]]:
     selected_ids = {spec.activity_id for spec in specs}
     signed_overlaps: list[dict] = []
     signed_time_unknown: list[dict] = []
@@ -116,11 +126,15 @@ def _find_signed_conflicts(specs: list, signed_activities, parse_ts,
     return signed_overlaps, signed_time_unknown
 
 
-def validate_plan_rows(rows: list[dict], now_ts: float, signed_activities, *,
-                       parse_ts, classify_mode, overlap_fn, make_spec) -> dict:
+def validate_plan_rows(rows: list[dict], now_ts: float,
+                       signed_activities: Iterable[dict] | None, *,
+                       parse_ts: Callable[[str], float | None],
+                       classify_mode: Callable[[str, str, float], str],
+                       overlap_fn: Callable[[float, float, float, float], bool],
+                       make_spec: Callable[..., TaskSpecLike]) -> dict[str, object]:
     """按固定顺序执行单项校验、自冲突与已报名冲突校验。"""
     errors: list[dict] = []
-    specs: list = []
+    specs: list[TaskSpecLike] = []
     seen: set[str] = set()
     for index, activity in enumerate(rows):
         spec = _validate_activity_item(

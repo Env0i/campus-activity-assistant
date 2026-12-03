@@ -7,12 +7,15 @@
 """
 from __future__ import annotations
 
+from typing import Any
+
 # 读组件状态等组件事务锁连续等满 30 秒，界面才改说「另一个窗口正在安装或
 # 更新组件，已等 30 秒」并给「重试」；不到 30 秒就等，不打断
 COMPONENT_CHECK_TIMEOUT_S = 30
 
 
-def check_timed_out(wait_s) -> bool:
+def check_timed_out(wait_s: Any) -> bool:
+    """连续等锁达到 30 秒才算「检查超时」；等锁时长拿不到就按没超时。"""
     """连续等锁达到 30 秒才算「检查超时」；等锁时长拿不到就按没超时。"""
     try:
         waited = float(wait_s)

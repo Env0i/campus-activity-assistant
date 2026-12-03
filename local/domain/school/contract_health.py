@@ -13,7 +13,7 @@ DETAIL_CORE_FIELDS = ("qxbm", "sfkybm", "sfxyqd", "sfxyqt", "cyrysjfs")
 _REAL_DETAIL_MIN_KEYS = 10
 
 
-def _is_int_like(value) -> bool:
+def _is_int_like(value: object) -> bool:
     if isinstance(value, bool):
         return False
     if isinstance(value, int):
@@ -24,7 +24,7 @@ def _is_int_like(value) -> bool:
     return False
 
 
-def check_list_activity_envelope(data) -> list[str]:
+def check_list_activity_envelope(data: object) -> list[str]:
     """校验 listActivity 成功响应外壳：{code:1, data:{count, list}}。"""
     if not isinstance(data, dict):
         return ["listActivity 回包不是 JSON 对象"]
@@ -41,7 +41,7 @@ def check_list_activity_envelope(data) -> list[str]:
     return warnings
 
 
-def check_list_activity_items(raw_rows) -> list[str]:
+def check_list_activity_items(raw_rows: object) -> list[str]:
     """抽样校验 listActivity 原始条目核心字段与 bmzt 类型。"""
     if not isinstance(raw_rows, list) or not raw_rows:
         return []
@@ -63,7 +63,7 @@ def check_list_activity_items(raw_rows) -> list[str]:
     return warnings
 
 
-def check_get_info_payload(raw) -> list[str]:
+def check_get_info_payload(raw: object) -> list[str]:
     """校验 getInfo 详情响应外壳及真实载荷的核心签到/取消/学分字段。"""
     if not isinstance(raw, dict):
         return ["getInfo 回包不是 JSON 对象"]

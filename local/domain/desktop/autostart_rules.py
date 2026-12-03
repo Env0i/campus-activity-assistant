@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 import re
 from pathlib import Path
 
@@ -27,7 +28,7 @@ STATUSES = (STATUS_OFF, STATUS_OK, STATUS_REWRITE, STATUS_MOVED, STATUS_UNSUPPOR
 _QUOTED = re.compile(r'^"([^"]+)"')
 
 
-def entry_command(exe_path) -> str:
+def entry_command(exe_path: str | Path) -> str:
     """拼启动项：带引号的完整程序路径，后面接后台标记。
 
     路径一律加引号，程序目录里可能有空格；不加引号时 Windows 会把路径
@@ -47,7 +48,8 @@ def entry_target(entry: str) -> str:
     return text.split(" ")[0]
 
 
-def entry_status(*, entry: str, exe_path, mode: str, exists: bool) -> str:
+def entry_status(*, entry: str, exe_path: str | Path,
+                 mode: str, exists: bool) -> str:
     """判启动项状态，界面按它决定显示什么。
 
     - 源码态：启动项开关不提供服务，界面显示「源码运行时不支持」。
@@ -89,7 +91,7 @@ def should_hand_over(running_version: str, current_version: str) -> bool:
     return running != current
 
 
-def launch_mode(argv, terms_ok: bool) -> bool:
+def launch_mode(argv: Iterable[str] | None, terms_ok: bool) -> bool:
     """这次启动是不是「登录后自动在后台启动」。
 
     - 不带 --background：正常启动，显示窗口。
@@ -102,13 +104,13 @@ def launch_mode(argv, terms_ok: bool) -> bool:
     return any(str(arg).strip() == BACKGROUND_FLAG for arg in (argv or ()))
 
 
-def _same_path(left, right) -> bool:
+def _same_path(left: object, right: object) -> bool:
     a = str(left or "").strip().replace("/", "\\").rstrip("\\").casefold()
     b = str(Path(str(right or ""))).replace("/", "\\").rstrip("\\").casefold()
     return bool(a) and a == b
 
 
-def _same_name(left, right) -> bool:
+def _same_name(left: object, right: object) -> bool:
     a = Path(str(left or "").replace("\\", "/")).name.casefold()
     b = Path(str(right or "").replace("\\", "/")).name.casefold()
     return bool(a) and a == b

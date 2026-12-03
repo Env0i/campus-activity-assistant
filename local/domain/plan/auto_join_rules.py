@@ -8,7 +8,9 @@
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
 import math
+from typing import Any
 from datetime import datetime, timedelta, timezone
 
 _SCHOOL_TZ = timezone(timedelta(hours=8))
@@ -159,9 +161,11 @@ def _conflict_partner_name(checked: dict) -> str:
     return ""
 
 
-def _evaluate_one(item: dict, *, cfg: dict, in_plan_set: set[str], now: float,
-                  blocked_reason: str, occupied: list[dict], picked_today: int,
-                  picked_count: int, validate) -> tuple[str, str, str]:
+def _evaluate_one(item: dict[str, Any], *, cfg: dict[str, Any],
+                  in_plan_set: set[str], now: float, blocked_reason: str,
+                  occupied: list[dict[str, Any]], picked_today: int,
+                  picked_count: int,
+                  validate: Callable[..., dict[str, Any]]) -> tuple[str, str, str]:
     """返回 (动作, reason, detail)：动作 ∈ {later, seen_only, notify, pick}。"""
     aid = str(item.get("id") or "")
     start_ep = _school_epoch(item.get("sign_start"))
@@ -201,9 +205,13 @@ def _evaluate_one(item: dict, *, cfg: dict, in_plan_set: set[str], now: float,
     return "pick", "", ""
 
 
-def evaluate(items, *, settings, seen, declined, picked_ids, in_plan_ids,
-             occupied_rows, picked_today: int, now: float,
-             blocked_reason: str, validate) -> dict:
+def evaluate(items: Iterable[object] | None, *, settings: object,
+             seen: Iterable[object] | None, declined: Iterable[object] | None,
+             picked_ids: Iterable[object] | None,
+             in_plan_ids: Iterable[object] | None,
+             occupied_rows: Iterable[dict[str, Any]] | None, picked_today: int,
+             now: float, blocked_reason: str,
+             validate: Callable[..., dict[str, Any]]) -> dict[str, object]:
     """按开放先后逐场判断新活动：返回 seen_add / pick / notify / later。"""
     cfg = normalize_settings(settings)
     skip_ids = ({str(x) for x in (seen or ())}
@@ -222,9 +230,9 @@ def evaluate(items, *, settings, seen, declined, picked_ids, in_plan_ids,
     candidates.sort(key=lambda row: (row[0], row[1], row[2]))
 
     seen_add: list[str] = []
-    pick: list[dict] = []
-    notify: list[dict] = []
-    later: list[dict] = []
+    pick: list[dict[str, Any]] = []
+    notify: list[dict[str, object]] = []
+    later: list[dict[str, Any]] = []
     occupied = list(occupied_rows or ())
 
     for _, _, _, item in candidates:
@@ -245,8 +253,12 @@ def evaluate(items, *, settings, seen, declined, picked_ids, in_plan_ids,
     return {"seen_add": seen_add, "pick": pick, "notify": notify, "later": later}
 
 
-def recheck_picked(picked, items_by_id: dict, *, now: float, signed_ids,
-                   occupied_rows, validate, picked_rows=()) -> list[dict]:
+def recheck_picked(picked: Iterable[dict[str, Any]] | None,
+                   items_by_id: dict[str, Any] | None, *, now: float,
+                   signed_ids: Iterable[object] | None,
+                   occupied_rows: Iterable[dict[str, Any]] | None,
+                   validate: Callable[..., dict[str, Any]],
+                   picked_rows: Iterable[dict[str, Any]] | None = ()) -> list[dict[str, str]]:
     """核对已选场次是否仍有效：消失、已报、已截止或改期撞时间则撤掉。
 
     「后选中」以 picked 名单先后为准：一场只和非规则占用、排在它前面且本轮
@@ -261,8 +273,8 @@ def recheck_picked(picked, items_by_id: dict, *, now: float, signed_ids,
     others = [row for row in (occupied_rows or ())
               if isinstance(row, dict)
               and str(row.get("id") or row.get("activity_id") or "") not in picked_set]
-    kept: list[dict] = []
-    out: list[dict] = []
+    kept: list[dict[str, Any]] = []
+    out: list[dict[str, str]] = []
     for aid in picked_ids:
         item = items_map.get(aid)
         if not isinstance(item, dict):

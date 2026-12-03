@@ -74,11 +74,11 @@ STOP_REASON_LABELS = {
 }
 
 
-def _code_text(code) -> str:
+def _code_text(code: object) -> str:
     return str(code).strip() if code is not None else ""
 
 
-def classify_signup_reply(code, message) -> SignupReply:
+def classify_signup_reply(code: object, message: object) -> SignupReply:
     """按分类表给一笔回包定性；任何输入都不抛异常。"""
     text = str(message or "").strip()
     code_text = _code_text(code)
@@ -93,12 +93,12 @@ def classify_signup_reply(code, message) -> SignupReply:
     return SignupReply("unknown", UNKNOWN_LABEL, raw)
 
 
-def stop_reason_label(stop_reason) -> str:
+def stop_reason_label(stop_reason: object) -> str:
     """新增终态的短结论；旧终态（success、max_attempts 等）返回空串。"""
     return STOP_REASON_LABELS.get(str(stop_reason or ""), "")
 
 
-def classify_http_response(response) -> str:
+def classify_http_response(response: object) -> str:
     """把一次 signUp 响应归类为五档：404 / throttled / server_error / real / lost。"""
     if response is None:
         return "lost"
@@ -116,7 +116,7 @@ def classify_http_response(response) -> str:
     return "real"
 
 
-def decode_reply_body(raw) -> dict:
+def decode_reply_body(raw: object) -> dict[str, object]:
     """字节响应体 → dict。先严格 utf-8，失败再 gb18030；解不出返回 {}。"""
     if not raw:
         return {}
@@ -130,7 +130,7 @@ def decode_reply_body(raw) -> dict:
     return {}
 
 
-def recognizable_code(value) -> bool:
+def recognizable_code(value: object) -> bool:
     """direct 响应业务 code 可识别性（A2 裁决）：仅接受非 bool 的有限整数或十进制整数串。"""
     if isinstance(value, bool):
         return False
@@ -145,7 +145,7 @@ def recognizable_code(value) -> bool:
     return False
 
 
-def direct_headers(tok: str, referer: str, ua: str) -> dict:
+def direct_headers(tok: str, referer: str, ua: str) -> dict[str, str]:
     """直发 signUp 的请求头：只带这四项（决策 015）；正式提交与预检共用。"""
     return {"Accept": "application/json, text/plain, */*",
             "token": tok, "Referer": referer, "User-Agent": ua}

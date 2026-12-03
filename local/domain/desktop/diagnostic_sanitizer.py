@@ -52,7 +52,7 @@ def sanitize_text(text: str, *, school_host: str = "") -> str:
     return out
 
 
-def _mask_key_value(key: str, value, *, school_host: str) -> object:
+def _mask_key_value(key: str, value: object, *, school_host: str) -> object:
     lower = str(key or "").strip().lower()
     if lower in SENSITIVE_KEYS:
         if "webhook" in lower and isinstance(value, str) and value.strip():
@@ -61,7 +61,7 @@ def _mask_key_value(key: str, value, *, school_host: str) -> object:
     return sanitize_mapping(value, school_host=school_host)
 
 
-def sanitize_mapping(obj, *, school_host: str = ""):
+def sanitize_mapping(obj: object, *, school_host: str = "") -> object:
     """递归清洗字典/列表（如 ui.json），脱敏敏感键值与路径字符串。"""
     if isinstance(obj, dict):
         return {

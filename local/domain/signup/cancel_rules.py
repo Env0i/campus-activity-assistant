@@ -18,13 +18,23 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
+from typing import TypedDict
 
 WORKER_KINDS = ("cancelled", "refused", "unknown", "precheck_failed")
 MESSAGE_MAX = 80
 _REASON_RE = re.compile(r"[a-z_]{1,32}")
 
 
-def sanitize_message(value, limit: int = MESSAGE_MAX) -> str:
+class CancelResult(TypedDict, total=False):
+    """取消结果的统一形状：ok 由 kind 推出，reason/message 只在特定类别出现。"""
+
+    ok: bool
+    kind: str
+    reason: str
+    message: str
+
+
+def sanitize_message(value: object, limit: int = MESSAGE_MAX) -> str:
     """学校回包里的 message → 能直接给界面显示的一句话。
 
     去掉全部控制类字符（Unicode 类别 C*：换行、制表、零宽、方向控制符等），
@@ -35,11 +45,11 @@ def sanitize_message(value, limit: int = MESSAGE_MAX) -> str:
     return text.strip()[:limit]
 
 
-def unknown_result() -> dict:
+def unknown_result() -> CancelResult:
     return {"ok": False, "kind": "unknown"}
 
 
-def normalize_worker_result(stdout) -> dict:
+def normalize_worker_result(stdout: object) -> CancelResult:
     """worker stdout → 界面要的结果；读不出一律 unknown（结果未知，绝不猜成功）。
 
     只认最后一个非空行。ok 由 kind 推出，不信 worker 自报；precheck_failed 的 reason
@@ -55,7 +65,7 @@ def normalize_worker_result(stdout) -> dict:
     if not isinstance(data, dict) or data.get("kind") not in WORKER_KINDS:
         return unknown_result()
     kind = data["kind"]
-    out = {"ok": kind == "cancelled", "kind": kind}
+    out: CancelResult = {"ok": kind == "cancelled", "kind": kind}
     if kind == "precheck_failed":
         reason = data.get("reason")
         out["reason"] = (reason if isinstance(reason, str) and _REASON_RE.fullmatch(reason)

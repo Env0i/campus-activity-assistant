@@ -1,5 +1,7 @@
 # 开发期检查工具，不进安装包、不进绿色版，也不写进 local/requirements.txt。
 # 用 python -m pip install -r requirements-dev.txt 安装。
 ruff==0.17.5
+# mypy 只查 local/domain（配置见 pyproject.toml [tool.mypy]），锁版保证类型结论可复现。
+mypy==1.15.0
 fonttools==4.69.1
 brotli==1.2.1

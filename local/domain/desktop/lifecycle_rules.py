@@ -8,11 +8,12 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from typing import Any
 
 from domain.common.time_text import parse_local_time, latest_moment
 
 
-def compute_lifecycle(prev: dict, started_at: datetime) -> dict:
+def compute_lifecycle(prev: dict[str, object], started_at: datetime) -> dict[str, object]:
     """由上一运行周期的 ui.json 快照推导关闭时长与质量（纯函数，供契约测试）。
 
     周期以 run_open 标记区分（本周期启动写 true，正常关闭写 false）：
@@ -29,7 +30,7 @@ def compute_lifecycle(prev: dict, started_at: datetime) -> dict:
     beat = parse_local_time(prev.get("last_heartbeat_at"))
     started_prev = parse_local_time(prev.get("last_started_at"))
     run_open = prev.get("run_open")
-    result = {
+    result: dict[str, object] = {
         "last_closed_at": str(prev.get("last_closed_at") or ""),
         "last_heartbeat_at": str(prev.get("last_heartbeat_at") or ""),
         "closed_for_s": None,
@@ -71,7 +72,8 @@ def compute_lifecycle(prev: dict, started_at: datetime) -> dict:
     return result
 
 
-def compute_lifecycle_v2(prev_v2: "dict | None", started_epoch: float) -> "dict | None":
+def compute_lifecycle_v2(prev_v2: "dict[str, Any] | None",
+                         started_epoch: float) -> "dict[str, object] | None":
     """决策 012：以可信业务 epoch 记账的跨关闭时长（v2）。
 
     prev_v2 = {"run_open": bool, "started_epoch", "heartbeat_epoch", "closed_epoch",
@@ -88,9 +90,10 @@ def compute_lifecycle_v2(prev_v2: "dict | None", started_epoch: float) -> "dict 
     started_prev = prev_v2.get("started_epoch")
     beat = prev_v2.get("heartbeat_epoch")
     closed = prev_v2.get("closed_epoch")
-    result = {"closed_for_s": None, "close_quality": "unknown", "close_source": "v2"}
+    result: dict[str, object] = {"closed_for_s": None, "close_quality": "unknown",
+                                 "close_source": "v2"}
 
-    def finish(ref, quality):
+    def finish(ref: object, quality: str) -> None:
         if not isinstance(ref, (int, float)) or started_epoch - ref < 0:
             return
         result["closed_for_s"] = round(float(started_epoch) - float(ref), 1)

@@ -8,6 +8,8 @@
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
+from typing import Any
 import hashlib
 import json
 
@@ -27,8 +29,9 @@ LOGIN_ESTIMATE_H = 10.0
 AUTO_LOGIN_STATES = ("idle", "running", "handoff", "backoff", "blocked", "manual")
 
 
-def auto_login_state(*, expired, ready, block, relay, inflight, handoff, failures,
-                     retry_in_s):
+def auto_login_state(*, expired: bool, ready: object, block: str | None,
+                     relay: object, inflight: bool, handoff: bool,
+                     failures: int, retry_in_s: float) -> dict[str, object]:
     """根据登录事实归一化自动登录状态，不读取时钟或外部数据。"""
     relay = relay if isinstance(relay, dict) else {}
     ready_ok, ready_reason = ready if isinstance(ready, (tuple, list)) else (bool(ready), "")
@@ -56,7 +59,8 @@ def auto_login_state(*, expired, ready, block, relay, inflight, handoff, failure
     }
 
 
-def relogin_too_late(tasks, now, open_epoch) -> bool:
+def relogin_too_late(tasks: Iterable[object] | None, now: float,
+                     open_epoch: Callable[[dict[str, Any]], float | None]) -> bool:
     """计划里还有没有时间让用户重新登录（架构方案 4.3）。
 
     有场次在提交，或者还没提交的场次离开放不到 LATE_WINDOW_S 秒（含已经过了开放
@@ -76,7 +80,10 @@ def relogin_too_late(tasks, now, open_epoch) -> bool:
     return False
 
 
-def late_relogin_answer(*, has_plan, tasks, now, open_epoch, clock_unavailable=False):
+def late_relogin_answer(*, has_plan: bool, tasks: Iterable[object] | None,
+                        now: float,
+                        open_epoch: Callable[[dict[str, Any]], float | None],
+                        clock_unavailable: bool = False) -> dict[str, object] | None:
     """计划运行中还来不来得及重新登录（架构方案 4.3）；来得及返回 None。
 
     没有计划就是来得及；业务时钟读不出来（clock_unavailable）按来不及处理：
@@ -91,13 +98,15 @@ def late_relogin_answer(*, has_plan, tasks, now, open_epoch, clock_unavailable=F
     return _LATE_ANSWER
 
 
-_LATE_ANSWER = {"ok": False, "error": "plan_late",
+_LATE_ANSWER: dict[str, object] = {"ok": False, "error": "plan_late",
                 "text": "有场次正在提交，或者离开放不到 100 秒。这时只有电脑能自动登录。"}
 
 
-def auto_relogin_blocked(*, closing=False, advanced_busy=False, checking=False,
-                         listing=False, cancelling=False, login_wait_pending=False,
-                         proc_running=False, plan_procs_running=False) -> bool:
+def auto_relogin_blocked(*, closing: bool = False, advanced_busy: bool = False,
+                         checking: bool = False, listing: bool = False,
+                         cancelling: bool = False, login_wait_pending: bool = False,
+                         proc_running: bool = False,
+                         plan_procs_running: bool = False) -> bool:
     """自动登录这一拍该不该被挡下（G3 忙碌位 + 决策 015 的 login_wait 例外）。
 
     忙碌位一律挡；单 worker 或计划任务进程在跑时也挡——只有报名进程自己确认
@@ -110,7 +119,8 @@ def auto_relogin_blocked(*, closing=False, advanced_busy=False, checking=False,
     return bool(proc_running or plan_procs_running)
 
 
-def silent_relogin_state(*, ready, ready_reason, relay, auto_failures) -> tuple[bool, str]:
+def silent_relogin_state(*, ready: bool, ready_reason: object, relay: object,
+                         auto_failures: int | None) -> tuple[bool, str]:
     """check 载荷里的静默恢复态：能自己登录、还没失败过、也不是在等人输验证码。
 
     界面的失效提醒在第一次静默失败后就要回来（后台仍会退避重试）；转人工以后
@@ -127,7 +137,9 @@ def silent_relogin_state(*, ready, ready_reason, relay, auto_failures) -> tuple[
     return True, ""
 
 
-def manual_relogin_wanted(*, ocr_ready, relay, auto_failures, manual_after) -> bool:
+def manual_relogin_wanted(*, ocr_ready: bool, relay: object,
+                          auto_failures: int | None,
+                          manual_after: int) -> bool:
     """验证码该不该交给手机上的人来打。
 
     电脑装了识别就让它自己认：手机只看到「重试中」，两个人抢同一张图只会
@@ -146,14 +158,15 @@ def manual_relogin_wanted(*, ocr_ready, relay, auto_failures, manual_after) -> b
     return int(auto_failures or 0) >= int(manual_after)
 
 
-def relogin_manual_case(*, has_credentials, credentials_bad) -> str:
+def relogin_manual_case(*, has_credentials: bool,
+                        credentials_bad: bool) -> str:
     """用户是从哪一步开始重新登录的，只用于日志与文案，不参与判断。"""
     if has_credentials:
         return "bad" if credentials_bad else "captcha"
     return "login"
 
 
-def mask_account(name) -> str:
+def mask_account(name: object) -> str:
     """账号打码：前两位加后两位，中间四个星号；太短的只留第一位。"""
     text = str(name or "").strip()
     if not text:
@@ -181,7 +194,8 @@ def component_error(exc: Exception) -> str:
     return "spawn_failed"
 
 
-def session_estimated_expires_at(save_epoch, lifetime_h: float = LOGIN_ESTIMATE_H):
+def session_estimated_expires_at(save_epoch: object,
+                                 lifetime_h: float = LOGIN_ESTIMATE_H) -> float | None:
     """按登录锚点 + 预计寿命给出的预计失效时刻（epoch 秒）；锚点不可用返回 None。
 
     E1：这只是提醒，与学校真实校验无关——估算到点不代表会话失效。
@@ -197,7 +211,8 @@ def session_estimated_expires_at(save_epoch, lifetime_h: float = LOGIN_ESTIMATE_
     return value + float(lifetime_h) * 3600.0
 
 
-def session_estimate_from_anchor(timing, token: str, now):
+def session_estimate_from_anchor(timing: dict[str, Any] | None, token: str,
+                                 now: float | None) -> dict[str, object]:
     """从 v2 锚点估算剩余小时与预计失效时刻（E1，纯函数）。
 
     返回 {hours_left, estimated_expires_at, estimate_reason}：
@@ -223,7 +238,10 @@ def session_estimate_from_anchor(timing, token: str, now):
     }
 
 
-def build_session_state(token, saved_text, hours_left=None, now=None, timing=None) -> dict:
+def build_session_state(token: object, saved_text: object,
+                        hours_left: float | None = None,
+                        now: float | None = None,
+                        timing: dict[str, Any] | None = None) -> dict[str, object]:
     """登录三态快照（纯函数）：区分「从没登录过」和「登录过期」。
 
     「没有登录」= 缺 token；只有 token 还在但已过期才叫登录态失效。
@@ -235,9 +253,10 @@ def build_session_state(token, saved_text, hours_left=None, now=None, timing=Non
     session_expired 与估算彻底脱钩——估算到点也不算失效，是否失效只由
     学校真实校验（check 事件）决定。
     """
-    state = {"session_present": False, "session_expired": False, "hours_left": None,
-             "saved_at": None, "estimated_expires_at": None,
-             "estimate_reason": "no_anchor"}
+    state: dict[str, object] = {
+        "session_present": False, "session_expired": False, "hours_left": None,
+        "saved_at": None, "estimated_expires_at": None,
+        "estimate_reason": "no_anchor"}
     token = str(token or "").strip()
     saved_text = str(saved_text or "").strip()
     if not token:

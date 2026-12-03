@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from email.utils import parsedate_to_datetime
 import json
 import re
@@ -51,13 +52,13 @@ def parse_checkpoint_line(line: str) -> "tuple[str, float] | None":
     if kind not in {"worker_started", "page_opened", "watch_started"}:
         return None
     try:
-        at = float(data.get("at"))
+        at = float(data.get("at") or 0)
     except (TypeError, ValueError):
         return None
     return (kind, at) if at > 0 else None
 
 
-def parse_clock_line(out: str) -> "dict | None":
+def parse_clock_line(out: str) -> "dict[str, object] | None":
     """取输出里最后一条 [clock] 结构化粗校时结论；没有则 None。
 
     每轮 check 都要带结论（ok/warn/unknown），界面才能用新状态替换旧告警；
@@ -78,21 +79,21 @@ def parse_clock_line(out: str) -> "dict | None":
     return found
 
 
-def format_ts_text(ts, school_time_text_fn) -> str:
+def format_ts_text(ts: float | None, school_time_text_fn: Callable[[float], str]) -> str:
     """秒级时间戳 → 学校时区的完整时间文本；None 显示 '-'（结构化日志用）。"""
     if not ts:
         return "-"
     return school_time_text_fn(ts)
 
 
-def format_retry_event(**fields) -> str:
+def format_retry_event(**fields: object) -> str:
     """格式化进度型 [retry] 行；值里的空格换成不换行空格，避免解析切碎。"""
     body = " ".join("%s=%s" % (key, str(value).replace(" ", "\u00a0"))
                     for key, value in fields.items())
     return "[retry] " + body
 
 
-def parse_http_date_epoch(value) -> "tuple[str, float | None]":
+def parse_http_date_epoch(value: object) -> "tuple[str, float | None]":
     """解析学校回包的 HTTP Date 头，返回 (原文, epoch 秒或 None)；空值返回 ("", None)。"""
     text = str(value or "").strip()
     if not text:

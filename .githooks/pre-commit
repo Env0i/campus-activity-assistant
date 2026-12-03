@@ -16,6 +16,8 @@
 #      要把上面的模式写成反例。
 #   3. 静态检查：暂存的 .py 跑 ruff check（只查不改），.js / .mjs 逐个 node --check。
 #      工具不存在时提示并跳过，不拦提交。
+#   3.5 领域层类型：暂存改动涉及 local/domain/*.py 或 pyproject.toml 时跑 mypy
+#      （配置见 pyproject.toml [tool.mypy]）；没装 mypy 则提示放行，CI 兜底。
 #   4. 三道结构守卫（test_layer_boundaries / test_ui_layers / test_code_shape）：
 #      只改了文档或 .claude/ 时跳过，省 9 秒。
 #
@@ -163,6 +165,33 @@ if [ -n "$js_files" ]; then
         fi
     else
         echo "[pre-commit] 没装 node，跳过前端语法检查"
+    fi
+fi
+
+# 3.5 领域层类型检查（可选）：暂存改动涉及 local/domain 或 pyproject.toml 才跑；
+#     本机没装 mypy 时提示放行，CI 的 local-windows job 兜底。
+mypy_triggers=$(printf '%s\n' "$changed" | grep -E '^local/domain/.*\.py$|^pyproject\.toml$' || true)
+if [ -n "$mypy_triggers" ]; then
+    mypy_runner=""
+    for cand in "py -3.12" "python3" "python"; do
+        set -- $cand
+        if command -v "$1" >/dev/null 2>&1 && "$@" -m mypy --version >/dev/null 2>&1; then
+            mypy_runner="$cand"
+            break
+        fi
+    done
+    if [ -n "$mypy_runner" ]; then
+        echo "[pre-commit] mypy 检查领域层（$mypy_runner -m mypy local/domain）"
+        # shellcheck disable=SC2086
+        $mypy_runner -m mypy local/domain || {
+            echo ""
+            echo "提交被拒绝：mypy local/domain 没通过。"
+            echo "按 design/proposals/python-type-architecture.md 补类型，不要用批量 type: ignore 清零。"
+            echo ""
+            exit 1
+        }
+    else
+        echo "[pre-commit] 没装 mypy，跳过领域层类型检查（python -m pip install -r requirements-dev.txt）；CI 兜底"
     fi
 fi
 

@@ -1,0 +1,18 @@
+# mypy 配置：现阶段只查 local/domain（纯函数层），其余层随「拆 Api」分批接入。
+# python_version 钉在 3.10：README 的最低运行版本，3.11/3.12 专属语法一律禁用。
+# 这里不放 [project] 安装元数据——本仓库从不 pip install 自己（零构建链约束，见 AGENTS.md）；
+# ruff.toml 保持独立不动（test_code_shape.py 直接读取并逐项校验）。
+[tool.mypy]
+python_version = "3.10"
+files = ["local/domain"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+
+[[tool.mypy.overrides]]
+# domain 在运行期的包名是 domain.*（local/ 是 sys.path 根，无 __init__.py），
+# 而 `mypy local/domain` 在 explicit_package_bases 语义之外的默认解析也得到 domain.*；
+# 两种名字都列，确保严格检查对两种调用口径都真实生效（local.domain.* 为计划口径，保留）。
+module = ["local.domain.*", "domain.*"]
+disallow_untyped_defs = true
+check_untyped_defs = true

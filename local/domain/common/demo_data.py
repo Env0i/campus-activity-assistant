@@ -9,6 +9,8 @@
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+
 
 # lab 与 career 报名同时开放，但举办时段重叠；workshop 同批开放却不重叠。
 _DEMO_RAW = [
@@ -101,7 +103,8 @@ _DEMO_DETAILS = {
 }
 
 
-def demo_items(now: float, time_text_of) -> list[dict]:
+def demo_items(now: float,
+               time_text_of: Callable[[float], str]) -> list[dict[str, object]]:
     """time_text_of：epoch 秒 → 学校时间文本（app.py 注入 school_time_text）。"""
     out = []
     for i, (aid, name, kind, place, s_off, e_off, act_s_off, act_e_off, signed) in enumerate(_DEMO_RAW):
@@ -130,7 +133,7 @@ def demo_items(now: float, time_text_of) -> list[dict]:
     return out
 
 
-def demo_score() -> dict:
+def demo_score() -> dict[str, object]:
     """演示成绩：八类用学校的类型名，分数与决策 020 原型 Score 画板一致。
 
     形状与 grab.py score --json 的规范化结果完全相同（report/items/activities 都已

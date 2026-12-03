@@ -10,12 +10,14 @@
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
 import base64
 import binascii
 import ipaddress
 import json
 import math
 import re
+from typing import Any, NoReturn
 
 # 受限 HTTP 服务的固定端口（测试可用 0 换临时端口，生产恒 8765）
 HTTP_PORT = 8765
@@ -58,7 +60,7 @@ _CODE_RE = re.compile(r"^[0-9A-Za-z]{4}$")
 
 
 # ---- 绑定与来源校验 -------------------------------------------------------
-def is_allowed_bind(host) -> bool:
+def is_allowed_bind(host: object) -> bool:
     """只许 loopback（127/8、localhost）或显式 Tailscale CGNAT（100.64/10）IPv4。
 
     拒绝 0.0.0.0、公网、普通局域网（10/8、172.16/12、192.168/16）与 IPv6：
@@ -78,12 +80,13 @@ def is_allowed_bind(host) -> bool:
     return addr.is_loopback or addr in ipaddress.ip_network("100.64.0.0/10")
 
 
-def literal_origin(host, port: int = HTTP_PORT) -> str:
+def literal_origin(host: object, port: int = HTTP_PORT) -> str:
     """服务当前字面 origin：只有这一个值能通过 Host/Origin 校验。"""
     return "http://%s:%d" % (str(host).strip(), int(port))
 
 
-def host_matches(host_header, host, port: int = HTTP_PORT) -> bool:
+def host_matches(host_header: object, host: object,
+                 port: int = HTTP_PORT) -> bool:
     """Host 必须是「字面地址:端口」或裸字面地址（部分客户端省略默认端口）。"""
     raw = str(host_header or "").strip().lower()
     want = str(host or "").strip().lower()
@@ -92,13 +95,15 @@ def host_matches(host_header, host, port: int = HTTP_PORT) -> bool:
     return raw == "%s:%d" % (want, int(port)) or raw == want
 
 
-def origin_matches(origin_header, host, port: int = HTTP_PORT) -> bool:
+def origin_matches(origin_header: object, host: object,
+                   port: int = HTTP_PORT) -> bool:
     """Origin 必须与服务当前字面 origin 逐字相等：拒绝 CORS 与无 Origin。"""
     raw = str(origin_header or "").strip()
     return bool(raw) and raw == literal_origin(host, port)
 
 
-def hosts_allowed(host_header, hosts, port: int = HTTP_PORT) -> bool:
+def hosts_allowed(host_header: object, hosts: Iterable[object] | None,
+                  port: int = HTTP_PORT) -> bool:
     """Host 命中白名单里任一「字面地址:端口」即可。
 
     白名单只装我们自己写死的字面量（MagicDNS 名 + 绑定地址），不采信请求里的值，
@@ -109,14 +114,15 @@ def hosts_allowed(host_header, hosts, port: int = HTTP_PORT) -> bool:
                for host in hosts or () if str(host or "").strip())
 
 
-def origins_allowed(origin_header, hosts, port: int = HTTP_PORT) -> bool:
+def origins_allowed(origin_header: object, hosts: Iterable[object] | None,
+                    port: int = HTTP_PORT) -> bool:
     """Origin 命中白名单里任一「字面地址:端口」即可（规则同 hosts_allowed）。"""
     return any(origin_matches(origin_header, host, port)
                for host in hosts or () if str(host or "").strip())
 
 
 # ---- 请求体与动作白名单 ---------------------------------------------------
-def parse_json_body(raw: bytes):
+def parse_json_body(raw: bytes | bytearray | None) -> tuple[dict[str, Any] | None, str]:
     """请求体 → (对象, 错误码)。上限 64KiB、严格 UTF-8、必须 JSON 对象、拒 NaN。"""
     if raw is None:
         return None, "empty_body"
@@ -137,12 +143,12 @@ def parse_json_body(raw: bytes):
     return data, ""
 
 
-def _reject_constant(name):
+def _reject_constant(name: str) -> NoReturn:
     # NaN / Infinity 不是合法业务数值：拒绝而不是悄悄变成 None
     raise ValueError("constant %s" % name)
 
 
-def _finite_number(value):
+def _finite_number(value: Any) -> bool:
     try:
         number = float(value)
     except (TypeError, ValueError):
@@ -174,7 +180,7 @@ ACTION_PARAMS = {
 RETRY_POLICY_KEYS = {"retry_for_s", "max_attempts"}
 
 
-def normalize_action(action, args):
+def normalize_action(action: object, args: object) -> tuple[dict[str, Any] | None, str]:
     """动作白名单校验：返回 (规范化参数, 错误码)。未知动作/多键/坏类型都拒。"""
     name = str(action or "")
     if name not in ACTION_PARAMS:
@@ -187,7 +193,7 @@ def normalize_action(action, args):
     unknown = set(args.keys()) - allowed
     if unknown:
         return None, "args_not_allowed"
-    clean = {}
+    clean: dict[str, Any] = {}
     for key, value in args.items():
         if key in ("request_id", "plan_id", "task_id", "challenge_id", "flow_id", "activity_id"):
             if not isinstance(value, str) or not _ID_RE.fullmatch(value):
@@ -253,21 +259,21 @@ def normalize_action(action, args):
 
 
 # ---- 状态与事件投影 -------------------------------------------------------
-def _is_sensitive_key(key) -> bool:
+def _is_sensitive_key(key: object) -> bool:
     name = str(key or "").lower()
     if name in SENSITIVE_EXACT:
         return True
     return any(part in name for part in SENSITIVE_SUBSTRINGS)
 
 
-def clip_text(value, limit: int = TEXT_LIMIT):
+def clip_text(value: object, limit: int = TEXT_LIMIT) -> object:
     """文本限长：日志/事件里的长串不会把手机页面和缓冲撑爆。"""
     if not isinstance(value, str):
         return value
     return value if len(value) <= limit else value[:limit] + "…"
 
 
-def project_text(value):
+def project_text(value: object) -> object:
     """叶子值投影：验证码图整段放行或整体不放行；普通文本仍 200 字符限长。
 
     data:image/png;base64, 图的门禁与 worker 的 extract_captcha_image 同
@@ -289,7 +295,7 @@ def project_text(value):
     return clip_text(value)
 
 
-def strip_sensitive(value):
+def strip_sensitive(value: object) -> object:
     """递归剔除敏感键并投影文本/验证码图；结构保持可 JSON 序列化。"""
     if isinstance(value, dict):
         out = {}
@@ -303,7 +309,7 @@ def strip_sensitive(value):
     return project_text(value)
 
 
-def project_state(raw) -> dict:
+def project_state(raw: object) -> object:
     """手机可读的本机权威状态：剔除 help/update/凭据/路径，不透传 bootstrap。"""
     return strip_sensitive(raw if isinstance(raw, dict) else {})
 
@@ -324,15 +330,15 @@ URL_MASK = "（网址已隐藏）"
 PATH_MASK = "（路径已隐藏）"
 
 
-def _mask_keep_tail(mask):
-    def repl(match):
+def _mask_keep_tail(mask: str) -> Callable[[re.Match[str]], str]:
+    def repl(match: re.Match[str]) -> str:
         text = match.group(0)
         tail = text[len(text.rstrip(_TAIL_PUNCT)):]
         return mask + tail
     return repl
 
 
-def redact_log_text(value):
+def redact_log_text(value: object) -> object:
     """运行记录文字脱敏：http(s) 网址与 Windows 绝对路径（含 UNC）整段隐去。
 
     纯函数：非字符串原样返回，data: 图片不动。网址只认 ASCII 字符，遇空白、
@@ -346,7 +352,7 @@ def redact_log_text(value):
     return _WIN_PATH_RE.sub(_mask_keep_tail(PATH_MASK), text)
 
 
-def _redact_log_payload(payload):
+def _redact_log_payload(payload: object) -> object:
     if isinstance(payload, str):
         return redact_log_text(payload)
     if isinstance(payload, dict):
@@ -355,7 +361,7 @@ def _redact_log_payload(payload):
     return payload
 
 
-def project_event(kind, payload) -> dict:
+def project_event(kind: object, payload: object) -> dict[str, object]:
     """事件投影：同样剔除敏感字段并截断文本，供有界缓冲回放。
 
     只有运行记录（kind == "log"）的文字额外隐去网址与本机路径：手机经隧道
@@ -367,13 +373,13 @@ def project_event(kind, payload) -> dict:
 
 
 # ---- 配对 / 会话纯判定 ----------------------------------------------------
-def valid_pair_code(code) -> bool:
+def valid_pair_code(code: object) -> bool:
     """配对码形状：恰好 PAIR_CODE_LEN 位数字（生成端用密码学随机）。"""
     text = str(code or "")
     return bool(re.fullmatch(r"\d{%d}" % PAIR_CODE_LEN, text))
 
 
-def pair_code_fresh(created_at, now) -> bool:
+def pair_code_fresh(created_at: Any, now: Any) -> bool:
     """配对码在 5 分钟内才算新鲜；缺时间戳/超时都按过期处理。"""
     try:
         made = float(created_at)
@@ -383,37 +389,40 @@ def pair_code_fresh(created_at, now) -> bool:
     return 0 <= moment - made <= PAIR_TTL_S
 
 
-def session_alive(session, now) -> bool:
+def session_alive(session: object, now: Any) -> bool:
     """会话在 8 小时内才算有效；校验不刷新寿命（created_at 只写一次）。"""
     if not isinstance(session, dict):
         return False
+    made_raw = session.get("created_at")
+    if made_raw is None:
+        return False
     try:
-        made = float(session.get("created_at"))
+        made = float(made_raw)
         moment = float(now)
     except (TypeError, ValueError):
         return False
     return 0 <= moment - made <= SESSION_TTL_S
 
 
-def lock_active(locked_until, now) -> bool:
+def lock_active(locked_until: Any, now: Any) -> bool:
     try:
         return float(now) < float(locked_until)
     except (TypeError, ValueError):
         return False
 
 
-def cookie_header_value(token) -> str:
+def cookie_header_value(token: str) -> str:
     """会话 cookie 文本：HttpOnly + SameSite=Strict + Path=/，HTTP 上不加 Secure。"""
     return "%s=%s; HttpOnly; SameSite=Strict; Path=/" % (COOKIE_NAME, token)
 
 
-def csrf_cookie_header_value(token) -> str:
+def csrf_cookie_header_value(token: str) -> str:
     """可读 CSRF 标记保留一年供首屏发现设备信任；它本身不授予会话权限。"""
     return "%s=%s; SameSite=Strict; Path=/; Max-Age=%d" % (
         CSRF_COOKIE_NAME, token, DEVICE_TTL_S)
 
 
-def device_cookie_header_value(token) -> str:
+def device_cookie_header_value(token: str) -> str:
     """设备信任 cookie：HttpOnly 且一年有效；只证明「这台手机配对过」。"""
     return "%s=%s; HttpOnly; SameSite=Strict; Path=/; Max-Age=%d" % (
         DEVICE_COOKIE_NAME, token, DEVICE_TTL_S)
@@ -424,8 +433,8 @@ def device_cookie_header_value(token) -> str:
 PHONE_IDLE_DISCONNECT_S = 120
 
 
-def phone_link_state(running, has_contacted, last_contact_ago_s,
-                     clock_ok=True) -> str:
+def phone_link_state(running: bool, has_contacted: bool,
+                     last_contact_ago_s: Any, clock_ok: bool = True) -> str:
     """桌面面板的连接状态投影：off / waiting / connected / disconnected / unknown。
 
     没在跑为 off；时钟不可用为 unknown；本次开启后还没有过来访为 waiting；
@@ -446,7 +455,8 @@ def phone_link_state(running, has_contacted, last_contact_ago_s,
 
 
 # ---- 事件回放（重连对账）--------------------------------------------------
-def select_events(events, cursor):
+def select_events(events: list[dict[str, Any]],
+                  cursor: Any) -> tuple[list[dict[str, Any]], bool]:
     """按序号回放：cursor 太旧或超前返回 (全量, True)；否则返回 (增量, False)。
 
     事件缓冲只有 400 条，断线太久时旧事件已被挤掉——这时必须整体重置，

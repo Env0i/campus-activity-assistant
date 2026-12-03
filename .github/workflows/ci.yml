@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # 本机版：装依赖 → 语法检查 → 代码形状 → ruff → 本机版全量 → Node 离线测试，一步失败整个 job 失败
+  # 本机版：装依赖 → 语法检查 → 代码形状 → ruff → mypy（领域层）→ 本机版全量 → Node 离线测试，一步失败整个 job 失败
   local-windows:
     runs-on: windows-latest
     timeout-minutes: 30
@@ -42,6 +42,7 @@ jobs:
       - run: ls local/ui/*.js local/ui/*/*.js local/ui/*/*/*.js | xargs -n 1 node --check
       - run: python tools/code_shape/check.py
       - run: ruff check local server tools
+      - run: python -m mypy local/domain
       - run: python -m unittest discover -s local/tests -p "test_*.py" -v
       - run: python -m pytest tools/release/tests -q
       - run: node server/bot/test_bot_runtime.js

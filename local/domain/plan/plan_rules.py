@@ -10,6 +10,9 @@
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
+from typing import Any
+
 from domain.signup.retry_rules import retry_payload, with_attempts
 from domain.common.time_text import task_deadline
 from domain.worker.worker_lines import worker_message
@@ -18,7 +21,9 @@ from domain.worker.worker_lines import worker_message
 SIGNED_SYNC_WINDOW_S = 120.0
 
 
-def normalize_plan_items(items, activities: dict, accepted_at: float):
+def normalize_plan_items(items: object, activities: dict[str, Any],
+                         accepted_at: float,
+                         ) -> tuple[list[dict[str, Any]] | None, dict[str, object] | None]:
     """前端只提交「选了哪一场」：资格与时间一律以进程内缓存为准。
 
     返回 (归一化列表, None) 或 (None, 错误载荷)。陈旧前端快照绝不能覆盖
@@ -26,8 +31,8 @@ def normalize_plan_items(items, activities: dict, accepted_at: float):
     """
     if not isinstance(items, list) or not items:
         return None, {"ok": False, "text": "先至少选择一场活动"}
-    normalized = []
-    seen_ids: set = set()
+    normalized: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
     for index, item in enumerate(items):
         if not isinstance(item, dict):
             return None, {"ok": False,
@@ -62,7 +67,8 @@ def normalize_plan_items(items, activities: dict, accepted_at: float):
     return normalized, None
 
 
-def closed_items_error(normalized, accepted_at: float, classify_mode):
+def closed_items_error(normalized: list[dict[str, Any]], accepted_at: float,
+                       classify_mode: Callable[[str, str, float], str]) -> dict[str, object] | None:
     """报名截止是硬门禁（前端复选/校验之外的后端最终防线）。
 
     classify_mode：模式分类纯函数（app.py 注入 signup_plan.classify_signup_mode）。
@@ -97,8 +103,9 @@ _NON_CONFLICT_TEXT = {
 }
 
 
-def check_conflicts(normalized, accepted_at: float, signed_baseline: list,
-                    validate_fn) -> dict:
+def check_conflicts(normalized: list[dict[str, Any]], accepted_at: float,
+                    signed_baseline: list[dict[str, Any]],
+                    validate_fn: Callable[..., dict[str, Any]]) -> dict[str, object]:
     """已报名活动占用的举办时段也是冲突基线（act_start/act_end 比较）。
 
     validate_fn：冲突校验纯函数（app.py 注入 signup_plan.validate_plan）。
@@ -114,23 +121,23 @@ def check_conflicts(normalized, accepted_at: float, signed_baseline: list,
     errors = checked["errors"]
     has_overlap = any(isinstance(e, dict) and e.get("kind") == "activity_overlap"
                       for e in errors)
-    first = errors[0] if errors else None
-    text = (_NON_CONFLICT_TEXT.get(first.get("kind"), "")
-            if isinstance(first, dict) else "")
+    first = errors[0] if errors and isinstance(errors[0], dict) else None
+    text = _NON_CONFLICT_TEXT.get(str(first.get("kind") or ""), "") if first else ""
     if has_overlap or not text:
         text = "计划里有不能同时报名的活动"
     return {"ok": False, "text": text,
             "conflicts": checked["conflicts"], "errors": errors}
 
 
-def merge_list_activities(items, prev: dict, now: "float | None",
-                          window_s: float = SIGNED_SYNC_WINDOW_S) -> list[dict]:
+def merge_list_activities(items: Iterable[dict[str, Any]] | None,
+                          prev: dict[str, Any] | None, now: "float | None",
+                          window_s: float = SIGNED_SYNC_WINDOW_S) -> list[dict[str, Any]]:
     """列表刷新结果与本地已确认成功合并，返回可下发界面的新列表。
 
     学校说已报名 → 权威；本地已确认成功但学校还没同步 → 窗口内保留
     signed=true 并标 sync_pending，让界面继续把这场留在「已报名」而不可再选。
     """
-    merged: list[dict] = []
+    merged: list[dict[str, Any]] = []
     for raw in items or []:
         item = dict(raw)
         aid = str(item.get("id") or "")
@@ -155,7 +162,8 @@ def merge_list_activities(items, prev: dict, now: "float | None",
     return merged
 
 
-def task_stop_reason_binding(spec, supervised_fired: bool, epoch_of) -> str:
+def task_stop_reason_binding(spec: Any, supervised_fired: bool,
+                             epoch_of: Callable[[str], float | None]) -> str:
     """父层收走且无终态行时的停止原因：只看「截止还是窗口」绑住这一场。
 
     epoch_of：学校时间文本 → epoch 秒（由 composition root 注入）。
@@ -166,9 +174,9 @@ def task_stop_reason_binding(spec, supervised_fired: bool, epoch_of) -> str:
             else "retry_duration")
 
 
-def classify_task_stop(spec, code, tail: list, canceled: bool,
-                       supervised_fired: bool, stop: dict, attempts_seen: int,
-                       epoch_of) -> dict:
+def classify_task_stop(spec: Any, code: object, tail: list[str], canceled: bool,
+                       supervised_fired: bool, stop: dict[str, Any], attempts_seen: int,
+                       epoch_of: Callable[[str], float | None]) -> dict[str, object]:
     """任务终态分类（纯函数）：已获得的证据优先于本地怎么结束的（FR03）。
 
     停止只终止本地执行：撤不回已发出的请求，也推翻不了已收到的学校答复。
@@ -231,7 +239,7 @@ def classify_task_stop(spec, code, tail: list, canceled: bool,
                             stop_reason=stop_reason)}
 
 
-def _conflict_touches(conflict, activity_ids: set) -> bool:
+def _conflict_touches(conflict: object, activity_ids: set[str]) -> bool:
     """这条冲突的左侧或右侧是不是要追加的活动。"""
     if not isinstance(conflict, dict):
         return False
@@ -242,7 +250,7 @@ def _conflict_touches(conflict, activity_ids: set) -> bool:
     return False
 
 
-def _append_error(error, new_ids: set):
+def _append_error(error: object, new_ids: set[str]) -> dict[str, Any] | None:
     """只留下与新活动有关的错误；原有场次自身的问题不算追加失败。"""
     if not isinstance(error, dict):
         return None
@@ -265,7 +273,10 @@ def _append_error(error, new_ids: set):
     return error if str(error.get("activity_id") or "") in new_ids else None
 
 
-def append_check(new_rows, plan_rows, signed_rows, now: float, validate) -> dict:
+def append_check(new_rows: Iterable[dict[str, Any]] | None,
+                 plan_rows: Iterable[dict[str, Any]] | None,
+                 signed_rows: Iterable[dict[str, Any]] | None, now: float,
+                 validate: Callable[..., dict[str, Any]]) -> dict[str, object]:
     """运行中追加的冲突校验：只报告与要追加的活动有关的重复、冲突与错误。
 
     new_rows 是 normalize 之后的新活动；plan_rows 是计划里还没终态、或已成功／

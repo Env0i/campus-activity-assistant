@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from typing import Any
 
 # 计划任务的终态：到了这几个状态就不会再有动作，不必提醒。
 TERMINAL_TASK_STATES = frozenset({"success", "already_signed", "failed", "canceled"})
@@ -22,7 +23,7 @@ MAX_ROWS = 20
 CLEAN_CLOSE = "clean"
 
 
-def open_text(epoch) -> str:
+def open_text(epoch: float | int | str) -> str:
     """把开放时刻写成横幅里的「MM-DD HH:MM」。"""
     try:
         moment = dt.datetime.fromtimestamp(float(epoch), SCHOOL_TZ)
@@ -31,7 +32,7 @@ def open_text(epoch) -> str:
     return moment.strftime("%m-%d %H:%M")
 
 
-def rows_to_record(plan_snapshot: dict) -> list[dict]:
+def rows_to_record(plan_snapshot: dict[str, Any] | None) -> list[dict[str, str | int]]:
     """从计划快照里挑出「还没到开放时间、也还没到终态」的场次。
 
     计划快照就是界面收到的那份（`{"plan_id", "status", "tasks": [...]}`），
@@ -39,7 +40,7 @@ def rows_to_record(plan_snapshot: dict) -> list[dict]:
     没法判断重启后会不会错过，就不记。
     """
     tasks = (plan_snapshot or {}).get("tasks") or []
-    rows = []
+    rows: list[dict[str, str | int]] = []
     for task in tasks:
         if not isinstance(task, dict):
             continue
@@ -58,7 +59,8 @@ def rows_to_record(plan_snapshot: dict) -> list[dict]:
     return rows[:MAX_ROWS]
 
 
-def reminder_rows(record, close_quality: str, now_epoch) -> list[dict]:
+def reminder_rows(record: object, close_quality: str,
+                  now_epoch: float | int | str | None) -> list[dict[str, str | int]]:
     """重启后还值得提醒的场次：只留开放时间还在前面的。
 
     上次关得干净（用户在界面上正常关窗、计划也结束了）就不提醒——那条
@@ -72,7 +74,7 @@ def reminder_rows(record, close_quality: str, now_epoch) -> list[dict]:
         now = float(now_epoch or 0)
     except (TypeError, ValueError):
         now = 0.0
-    rows = []
+    rows: list[dict[str, str | int]] = []
     for row in record.get("rows") or []:
         if not isinstance(row, dict):
             continue
@@ -85,7 +87,7 @@ def reminder_rows(record, close_quality: str, now_epoch) -> list[dict]:
     return rows[:MAX_ROWS]
 
 
-def notice_text(rows) -> str:
+def notice_text(rows: list[dict[str, object]] | None) -> str:
     """横幅与通知共用的提醒文字：先说要紧的，再说清楚没做什么。"""
     count = len(rows or [])
     if count <= 0:
@@ -93,7 +95,7 @@ def notice_text(rows) -> str:
     return f"上次的报名计划没跑完。电脑重启前还有 {count} 场没到开放时间，没有替你接着报。"
 
 
-def school_epoch(text):
+def school_epoch(text: object) -> float | None:
     """把学校时间文字换成 epoch 秒；认不出来就返回 None。
 
     学校给的是「2026-11-08 14:00:00」这种不带时区的本地时间，按东八区解释；
@@ -113,7 +115,7 @@ def school_epoch(text):
     return None
 
 
-def _as_float(value):
+def _as_float(value: Any) -> float | None:
     try:
         return float(value)
     except (TypeError, ValueError):

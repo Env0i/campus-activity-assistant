@@ -33,14 +33,14 @@ _UNSAFE = re.compile(r"[\s=\"']")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
-def is_forbidden_key(name) -> bool:
+def is_forbidden_key(name: object) -> bool:
     lowered = str(name or "").lower()
     return any(part in lowered for part in FORBIDDEN_KEY_PARTS)
 
 
-def scrub_fields(fields) -> dict:
+def scrub_fields(fields: dict[str, object] | None) -> dict[str, object]:
     """丢掉黑名单键名和保留名，其余原样返回（顺序保持）。"""
-    clean = {}
+    clean: dict[str, object] = {}
     for name, value in (fields or {}).items():
         if is_forbidden_key(name) or str(name).lower() in _RESERVED:
             continue
@@ -48,7 +48,7 @@ def scrub_fields(fields) -> dict:
     return clean
 
 
-def _value_text(value) -> str:
+def _value_text(value: object) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, float):
@@ -62,13 +62,15 @@ def _value_text(value) -> str:
     return text
 
 
-def _token(text, fallback) -> str:
+def _token(text: object, fallback: str) -> str:
     """固定字段只留字母数字下划线连字符，免得一个坏值把整行格式带歪。"""
     cleaned = re.sub(r"[^0-9A-Za-z_\-]", "_", str(text or ""))
     return cleaned or fallback
 
 
-def format_event_line(event, source, *, level="INFO", activity_id="", fields=None) -> str:
+def format_event_line(event: object, source: object, *,
+                      level: str = "INFO", activity_id: object = "",
+                      fields: dict[str, object] | None = None) -> str:
     """拼一行事件日志；字段先过黑名单，值里的空白和引号会被转义。"""
     level_text = str(level or "INFO").upper()
     if level_text not in LEVELS:

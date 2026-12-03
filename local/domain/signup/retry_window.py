@@ -18,6 +18,7 @@ CLI 对未定义输入的口径一致），只有 -1 改变含义。
 from __future__ import annotations
 
 import math
+from typing import Any
 
 # 「直到报名截止」缺 sign_end 时的兜底窗口：绝不无限运行
 DEFAULT_RETRY_SECONDS = 120.0
@@ -32,7 +33,7 @@ SUBMIT_BACKOFF_MAX_S = 8.0
 SUBMIT_BACKOFF_FACTOR = 1.5
 
 
-def _as_finite(value):
+def _as_finite(value: Any) -> float | None:
     """把入参收敛成有限 float；None/非法/NaN/Inf 都返回 None（不猜）。"""
     try:
         number = float(value)
@@ -41,13 +42,13 @@ def _as_finite(value):
     return number if math.isfinite(number) else None
 
 
-def _as_end(value):
+def _as_end(value: Any) -> float | None:
     """sign_end 收敛：非正/非法视同「学校没给截止」（与旧真值判断同口径）。"""
     number = _as_finite(value)
     return number if (number is not None and number > 0) else None
 
 
-def resolve_window(anchor, retry_for_s, sign_end):
+def resolve_window(anchor: Any, retry_for_s: Any, sign_end: Any) -> tuple[float, str]:
     """返回 (初始绝对截止, 约束来源)。约束来源：duration / sign_end / fallback。
 
     anchor 是本场重试起算点（epoch 秒，调用方冻结）；sign_end 是学校报名
@@ -59,7 +60,7 @@ def resolve_window(anchor, retry_for_s, sign_end):
     end = _as_end(sign_end)
     value = _as_finite(retry_for_s)
 
-    def _cut(deadline, binding):
+    def _cut(deadline: float, binding: str) -> tuple[float, str]:
         # sign_end 是绝对硬上限：任何模式的截止都不许越过它
         if end is not None and end < deadline:
             return end, "sign_end"
@@ -77,12 +78,12 @@ def resolve_window(anchor, retry_for_s, sign_end):
     return base + DEFAULT_RETRY_SECONDS, "fallback"
 
 
-def initial_deadline(anchor, retry_for_s, sign_end):
+def initial_deadline(anchor: Any, retry_for_s: Any, sign_end: Any) -> float:
     """本场初始绝对截止（只取截止值；细节见 resolve_window）。"""
     return resolve_window(anchor, retry_for_s, sign_end)[0]
 
 
-def extension_cap(anchor, sign_end):
+def extension_cap(anchor: Any, sign_end: Any) -> float | None:
     """自动延长模式的候选截止上限：起点 + 25 分钟，sign_end 仍硬截。"""
     base = _as_finite(anchor)
     if base is None:
@@ -94,7 +95,7 @@ def extension_cap(anchor, sign_end):
     return cap
 
 
-def extension_delta(current, candidate, cap, enabled):
+def extension_delta(current: Any, candidate: Any, cap: Any, enabled: bool) -> float:
     """合法扩窗增量（业务秒）：只接受有限、严格增长且不越 cap 的候选，否则 0。
 
     刻意不看「此刻」——父监督按 new_hard_stop = hard_stop + 增量 平移单调
@@ -113,12 +114,13 @@ def extension_delta(current, candidate, cap, enabled):
     return cand - cur
 
 
-def retry_anchor(at_ts, now):
+def retry_anchor(at_ts: Any, now: float) -> float:
     """重试窗口起算点；未来场次归一到原定 sign_start，已开放场次固定为当前时刻。"""
     return at_ts if at_ts and at_ts > now else now
 
 
-def compute_retry_window(at_ts, sign_end_ts, retry_for_s, now):
+def compute_retry_window(at_ts: Any, sign_end_ts: Any, retry_for_s: Any,
+                         now: float) -> tuple[float, float, str]:
     """计算重试起算点与有效截止（纯函数，跨层单测共用同一口径）。"""
     retry_start = retry_anchor(at_ts, now)
     deadline, binding = resolve_window(retry_start, retry_for_s, sign_end_ts)
@@ -141,7 +143,7 @@ def next_submit_gap(current: float) -> float:
     return min(SUBMIT_BACKOFF_MAX_S, value * SUBMIT_BACKOFF_FACTOR)
 
 
-def known_policy_start(args):
+def known_policy_start(args: object) -> float | None:
     """GUI 传入的冻结起点；没有则 None（CLI 需要先查目标）。"""
     raw = getattr(args, "retry_start", 0) or 0
     try:
