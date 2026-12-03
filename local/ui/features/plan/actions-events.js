@@ -1,3 +1,10 @@
+import { refresh } from "../list/actions-refresh.js";
+import { noteSignedTasks, scheduleSignedRefresh } from "./actions-confirmed.js";
+import { notePlanGeneration } from "./actions-sync.js";
+import { addLogFresh } from "../shell/view-log.js";
+import { isEligibleForPlan } from "../list/state-filters.js";
+import { S, findItem } from "../shell/state-store.js";
+import { addLog } from "../shell/view-log.js";
 import { setResult } from "../shell/view-result.js";
 import { cleanReason, grabHint } from "../shell/actions-tick.js";
 import { setBusy } from "../shell/actions-render.js";

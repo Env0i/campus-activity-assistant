@@ -1,3 +1,10 @@
+import { $ } from "../../shared/dom.js";
+import { bnowS } from "../clock/state.js";
+import { selectedItems, validateSelection } from "../list/state-filters.js";
+import { activityTimeText, modeOf, stateOf } from "../list/state-labels.js";
+import { taskClass, taskMissedBySleep } from "./state-task.js";
+import { S } from "../shell/state-store.js";
+import { esc, shortTime } from "../shell/state-time.js";
 /* 计划栏的视图层：大屏标题、运行提示、结果页与任务卡的 DOM 呈现。 */
 
 import { termsLocked } from "../terms/state.js";

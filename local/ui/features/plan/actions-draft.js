@@ -1,3 +1,4 @@
+import { $ } from "../../shared/dom.js";
 /* 计划栏草稿段的编排：地点展开的点击绑定。 */
 
 /* 大屏地点展开/收起：按钮原生处理 Enter/Space，这里只翻转 aria-expanded。

@@ -1,3 +1,4 @@
+import { S } from "../shell/state-store.js";
 /* 条款状态的纯投影：只读 S，不写 S、不碰 DOM、不发桥接请求（门禁编排见 controllers/terms.js）。
  * 属于状态层；自 local/ui/state/terms.js 原样迁来（ESM 地基批，2026-11-14），
  * 两个函数体与各自的注释逐字未改；普通脚本经 legacy-globals.js 挂回的 window 名字使用它们。 */

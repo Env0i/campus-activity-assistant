@@ -1,3 +1,6 @@
+import { $ } from "../../shared/dom.js";
+import { _monoMs } from "../clock/state.js";
+import { S } from "../shell/state-store.js";
 import { termsLocked } from "../terms/state.js";
 
 /* 列表加载与刷新视图辅助：时间轴骨架、已有列表顶部细进度条、原地刷新失败提示与顶栏 1.5s 已更新勾号。 */

@@ -1,3 +1,5 @@
+import { $ } from "../../shared/dom.js";
+import { S } from "../shell/state-store.js";
 /* 筛选胶囊条（原型 FilterBar 画板）呈现：四个胶囊的当前值与生效态、单选菜单勾选态、
  * 「全部清除」显隐、排序按钮文字，以及其中最复杂的一段——活动类型多选菜单。
  * 函数名沿用历史挂回名 paintTypeFilters（legacy-globals.js 挂回，controllers/refresh.js

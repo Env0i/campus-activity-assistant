@@ -1,3 +1,5 @@
+import { $ } from "../../shared/dom.js";
+import { S } from "./state-store.js";
 import { savePrefs } from "./actions-prefs.js";
 
 /* 运行记录面板：开合状态与偏好保存共用同一入口。 */

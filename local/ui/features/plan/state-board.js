@@ -1,3 +1,9 @@
+import { bnLeftSec, bnowS } from "../clock/state.js";
+import { isEligibleForPlan, nextOpen, selectedItems, signedClash } from "../list/state-filters.js";
+import { modeOf, stateOf } from "../list/state-labels.js";
+import { taskMissedBySleep } from "./state-task.js";
+import { S, findItem } from "../shell/state-store.js";
+import { durText, hmsDay, toTs } from "../shell/state-time.js";
 /* 计划栏的状态层投影：标题、标签、结论与可重选场次（不碰 DOM）。 */
 
 import { PLAN_TERMINAL, TASK_TERMINAL, resultPageOpen } from "./state.js";

@@ -1,3 +1,4 @@
+import { S } from "../shell/state-store.js";
 /* 重新登录对话框里的纯推导：这个文件只按状态算出「该显示哪种情况、哪种方式、哪句话」，不碰 DOM、不发请求。 */
 
 export const RELOGIN_PRIVACY_NOTE = "登录时，工具会替你勾选学校登录页上的《隐私协议》。";

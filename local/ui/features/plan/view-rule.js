@@ -1,3 +1,7 @@
+import { $ } from "../../shared/dom.js";
+import { isEligibleForPlan, signStartPending, signedClash } from "../list/state-filters.js";
+import { S } from "../shell/state-store.js";
+import { esc, toTs } from "../shell/state-time.js";
 /* 规则已选与计划在跑时「加进计划」的视图拼装（纯 DOM 字符串，不发请求）。 */
 import { RUNNING_STATUSES } from "./state-task.js";
 import { clashWithPicked, pickedById } from "./state-auto-join.js";

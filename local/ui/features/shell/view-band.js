@@ -1,3 +1,5 @@
+import { $ } from "../../shared/dom.js";
+import { S } from "./state-store.js";
 /* 窗口宽高分档与计划栏开合的视图。 */
 
 import { paintDock } from "../plan/view-dock.js";

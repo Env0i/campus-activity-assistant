@@ -1,3 +1,5 @@
+import { TASK_RUNTIME_FIELDS } from "../clock/state.js";
+import { S } from "../shell/state-store.js";
 /* 计划栏的状态层：事件归属、代次合并与计划结论统计（不碰 DOM、不发请求）。 */
 
 export function mergeTask(prev, incoming) {

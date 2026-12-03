@@ -1,3 +1,8 @@
+import { bnowS } from "../clock/state.js";
+import { modeOf, modeText } from "../list/state-labels.js";
+import { missedBySleep } from "../list/state-missed.js";
+import { RETRY_WINDOW_S, S, findItem } from "../shell/state-store.js";
+import { hmsDay, toTs } from "../shell/state-time.js";
 /* 任务展示纯模型：状态归类、阶段/文案/细节投影（无 DOM）。 */
 export const RUNNING_STATUSES = ["queued", "waiting", "submitting"];
 
@@ -244,3 +249,44 @@ export function effectiveRetryDeadline(task, fallbackNow) {
   if (signEnd !== null) deadline = Math.min(deadline, signEnd);
   return deadline;
 }
+
+/* 任务状态的中文标签与颜色类：taskDisplayLabel 与任务卡共用一份。 */
+function taskLabel(state) {
+  return { queued: "排队", waiting: "等待开放", submitting: "提交中", success: "报名成功", already_signed: "已报名", failed: "报名未成功", canceled: "已取消",
+    /* 原型任务卡动词表含 missed（LS22 / PB15）；后端没有这个状态，由 taskMissedBySleep 推导 */
+    missed: "错过了" }[state] || "处理中";
+}
+
+function taskClass(state, task) {
+  if (state === "success" || state === "already_signed") return "is-ok";
+  /* 错过了是确定没提交的红标（原型 map.missed = bad）；failed 里推导出的错过了也走这里，盖过 auth_unavailable 的中性色 */
+  if (state === "missed") return "is-bad";
+  if (state === "failed") {
+    if (typeof taskMissedBySleep === "function" && taskMissedBySleep(task)) return "is-bad";
+    /* 未知结论用中性色：不能给用户一个「确定失败」的红标 */
+    const stop = String(task && task.stop_reason || "");
+    if (typeof verifiedSigned === "function" && verifiedSigned(task)) return "is-ok";
+    if (stop === "unconfirmed" || stop === "auth_unavailable") return "is-warn";
+    if (stop === "full") return "is-neutral";
+    return "is-bad";
+  }
+  if (state === "canceled") return "is-warn";
+  if (state === "submitting" || state === "waiting" || state === "queued") return "is-busy";
+  return "";
+}
+
+/* LS22 / PB15 结果页与任务卡的「错过了」：一场任务结束了、没成功、睡眠窗口盖住了它的开放时刻。
+ * 判据复用 missedBySleep（行级、横幅、结果页只有这一条，不另写一套）；只在这几处收窄：
+ *  - 只认 failed：取消是用户的动作（含停止计划后没提交的），不翻成「错过了」；
+ *  - attempts > 0 的说明已经提交过，不是没提交。
+ * 所以一场任务不会同时落进「错过了」和别的计数（resultCounts 里它在 failed 之前被拦下）。 */
+function taskMissedBySleep(task) {
+  if (!task || String(task.status || "") !== "failed") return false;
+  if (Number(task.attempts) > 0) return false;
+  if (typeof verifiedSigned === "function" && verifiedSigned(task)) return false;
+  const id = String(task.activity_id);
+  const item = findItem(id) || { id: id, name: task.name, sign_start: task.sign_start, signed: false };
+  return missedBySleep(item);
+}
+
+export { taskLabel, taskClass, taskMissedBySleep };

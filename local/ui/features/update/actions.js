@@ -1,3 +1,5 @@
+import { api } from "../shell/actions-bridge.js";
+import { S, msg } from "../shell/state-store.js";
 import { paintUpdate, revealUpdateStatus } from "./view.js";
 
 /* 更新通道用例：检查/下载/取消/启动与在途收口（DOM 呈现见 features/update/view.js）。 */

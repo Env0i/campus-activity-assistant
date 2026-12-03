@@ -1,10 +1,13 @@
+import { bnLeftSec, bnowS } from "../clock/state.js";
+import { actSpanAbs, endsAtMidnight, spanDays } from "../plan/state-conflict.js";
+import { durText, hm, toTs, validActivityTime, whenText } from "../shell/state-time.js";
 /* 展示文案纯规则：模式/状态/剩余时间/活动时间文本。 */
 /* ---------------------------------------------------------------- 状态与文案 */
 /* 双模式口径（与后端 signup_plan.classify_signup_mode 一致）：
  * sign_end 已过 → closed；sign_start 在未来 → pre_register；其余 → instant_signup。
  * 前端只做展示与即时门禁，后端 start_plan 仍是最终权威；
  * 活动举办时间不参与模式判断——它只用于冲突检查。 */
-function modeOf(item) {
+export function modeOf(item) {
   if (!item) return "unknown";
   const now = bnowS();
   if (now == null) return "unknown";   // 未校准：模式未知（后端仍是最终权威）
@@ -15,11 +18,11 @@ function modeOf(item) {
   return "instant_signup";
 }
 
-function modeText(mode) {
+export function modeText(mode) {
   return { pre_register: "预报名", instant_signup: "立即报名", closed: "已截止" }[mode] || "";
 }
 
-function stateOf(item) {
+export function stateOf(item) {
   if (!item) return "unknown";
   if (item.signed) return "signed";
   const state = String(item.state || "");
@@ -44,31 +47,7 @@ function stateOf(item) {
   return left > 0 ? "waiting" : "open";
 }
 
-function taskLabel(state) {
-  return { queued: "排队", waiting: "等待开放", submitting: "提交中", success: "报名成功", already_signed: "已报名", failed: "报名未成功", canceled: "已取消",
-    /* 原型任务卡动词表含 missed（LS22 / PB15）；后端没有这个状态，由 taskMissedBySleep 推导 */
-    missed: "错过了" }[state] || "处理中";
-}
-
-function taskClass(state, task) {
-  if (state === "success" || state === "already_signed") return "is-ok";
-  /* 错过了是确定没提交的红标（原型 map.missed = bad）；failed 里推导出的错过了也走这里，盖过 auth_unavailable 的中性色 */
-  if (state === "missed") return "is-bad";
-  if (state === "failed") {
-    if (typeof taskMissedBySleep === "function" && taskMissedBySleep(task)) return "is-bad";
-    /* 未知结论用中性色：不能给用户一个「确定失败」的红标 */
-    const stop = String(task && task.stop_reason || "");
-    if (typeof verifiedSigned === "function" && verifiedSigned(task)) return "is-ok";
-    if (stop === "unconfirmed" || stop === "auth_unavailable") return "is-warn";
-    if (stop === "full") return "is-neutral";
-    return "is-bad";
-  }
-  if (state === "canceled") return "is-warn";
-  if (state === "submitting" || state === "waiting" || state === "queued") return "is-busy";
-  return "";
-}
-
-function leftOf(item) {
+export function leftOf(item) {
   if (!item) return null;
   const stamp = toTs(item.sign_start);
   const left = bnLeftSec(stamp);
@@ -78,25 +57,19 @@ function leftOf(item) {
 
 /* 展示模型：区分「学校没公布开放时间」与「本机暂时没有可信现在」。
  * 只有前者才说「待公布」；后者保留已知绝对时间并标「待校准」。 */
-function signStartKnown(item) {
+export function signStartKnown(item) {
   return toTs(item && item.sign_start) !== null;
 }
 
-function leftTextOf(item) {
+export function leftTextOf(item) {
   const left = leftOf(item);
   if (left === null) return signStartKnown(item) ? "待校准" : "待公布";
   return left <= 0 ? "已开放" : durText(left);
 }
 
-function validActivityTime(item) {
-  const start = toTs(item && item.act_start);
-  const end = toTs(item && item.act_end);
-  return start !== null && end !== null && end > start;
-}
-
 /* 同一天沿用原写法；跨天如实展开成绝对日期并写明跨几天（20261107-conflict-cancel，
  * 原型 Main.dc.html actText / spanAbs）。结束恰为 00:00 时只跨一天的写成「24:00」。 */
-function activityTimeText(item) {
+export function activityTimeText(item) {
   if (!validActivityTime(item)) return "活动时间待确认";
   if (spanDays(item) > 1) return "活动 " + actSpanAbs(item);
   const start = toTs(item.act_start);

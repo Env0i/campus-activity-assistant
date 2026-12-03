@@ -1,115 +1,36 @@
-"use strict";
-
-/* Admit：界面逻辑。
- * 只按 local/app.py 的真实契约说话：
- *   调用  window.pywebview.api.bootstrap / check / list_activities / login / start_plan /
- *         cancel_task / stop_plan / open_data / save_prefs / front_ready
- *   事件  window.onBackend.log / check / activities / done / plan / task / plan_done
- * 多活动计划由 signup_plan.py 协调；视觉语言参照 design/prototype（候车厅 + 时刻表 + LED 大屏），
- * 但状态机以多活动业务为准，不回退单活动模型。 */
-
-async function boot() {
-  const bridgeReady = await waitForBridge();
-  const bootStarted = _monoMs();
-  const bootSync = planSyncContext();   /* 回包可能晚于最早的计划事件：先记归属上下文 */
-  const info = bridgeReady ? await api("bootstrap").catch(() => null) : null;
-  fillHelp((info && info.help) || DEFAULT_HELP);
-  /* 当前版本唯一显示位，来自后端；打开帮助不代表已查询GitHub。 */
-  $("#help-version").textContent = info && info.version ? String(info.version) : "—";
-  restoreUpdate(info && info.update_check);
-  if (info) {
-    /* demo 标记由后端 bootstrap 带来：演示模式绕过「登录校验 valid」的开始门禁 */
-    S.demo = !!info.demo;
-    S.feishuWebhook = String(info.feishu_webhook || "");   /* 设置里回显已保存的飞书提醒地址 */
-    /* 生命周期快照（上次关闭时长/质量、登录估算）：只进时钟浮层当提示，
-     * 不参与登录四态判定，也不影响开始门禁 */
-    S.lifecycle = info.lifecycle || null;
-    /* MG01/MG02：本次进程真发生过旧数据迁移才有 bootstrap.migration；
-     * 运行记录照原型 Main:1182/1183，null 不写（N 用后端真实的 moved） */
-    S.migration = info.migration || null;
-    if (S.migration) {
-      /* 按实际结果分四种：全成功 / 只登录失败 / 登录和其他都失败 / 只其他失败 */
-      const mg = S.migration;
-      addLog(mg.login_failed && mg.other_failed
-        ? "[!] 旧版本的数据没能搬过来，旧文件还在原来的位置"
-        : mg.login_failed
-          ? "[!] 旧版本的登录信息没能搬过来，其他数据已搬好"
-          : mg.other_failed
-            ? "[!] 旧版本的设置或运行记录没能搬过来，登录信息已搬好"
-            : "已把 " + (Number(mg.moved) || 0) + " 个旧数据文件搬到新的数据目录");
-    }
-    /* 三种重试模式的权威选项：桌面/手机共用 bootstrap 口径，覆盖 store.js 的离线兜底 */
-    if (info.retry_options && info.retry_options.choices) S.retryOptions = info.retry_options;
-    /* 高级功能快照（含保存的账号、验证码识别）：开始前提醒据此判断「自动登录开没开」 */
-    S.advanced = info.advanced_features || null;
-    applyPrefs(info.prefs || {});
-    /* 条款快照（bootstrap.terms）：未同意时拦下后面的首轮自动加载；
-     * 首次（且本版本从未拒绝过）弹一次条款，之后只留横幅入口不强弹 */
-    ingestTerms(info.terms);
-    /* 独立北京时间：bootstrap 权威快照建立锚点（决策 012），
-     * 桥接往返计入误差；随后由后台轮询接管后续快照 */
-    ingestBusinessClock(info.business_clock, { authoritative: true, rttMs: _monoMs() - bootStarted });
-    S.businessClock.attempted = true;
-    setLogin(info.login && info.login.hours_left, null,
-             loginPresent(info.login, !!info.demo), info.login);
-    ingestBootstrapPlan(info, planSyncContextCurrent(bootSync));
-    /* 首次使用：五步引导代替一次性静态弹窗——但条款决定更早：未同意/未知
-     * 时欢迎与引导都延后到同意后只继续一次；「暂不使用」过（declined）本
-     * 会话不再自动开引导；绝不写 tour_version（看过与否只由引导自己落盘）。 */
-    const tourWillAuto = tourShouldAutoStart();
-    const firstRun = !S.prefs.welcome_seen;
-    if (firstRun) savePrefs({ welcome_seen: true });
-    if (termsLocked()) {
-      S.terms.deferredIntro = {
-        tour: !S.terms.declined && tourWillAuto,
-        welcome: firstRun && !tourWillAuto,
-      };
-    } else {
-      if (firstRun && !tourWillAuto) showHelp();
-      if (tourWillAuto) requestAutoTour();
-    }
-  } else {
-    /* 拿不到 bootstrap：条款状态未知（fail closed），学校动作交给后端门禁 + 前端横幅 */
-    markTermsUnknown();
-    setLogin(null, null);
-    S.listState = "idle";
-    render();
-  }
-  if (hasBridge()) {
-    api("front_ready").catch(() => {});
-    startClockPolling();
-    pollClockNow();
-    refresh(true);
-    startAutoRefresh();   /* 活动列表每 10 分钟后台自动刷新（条件见 controllers/refresh.js） */
-  }
-  /* 桥接是否等到：main.js 据此决定要不要读那几处启动状态（见那里的注释） */
-  return bridgeReady;
-}
-
-window.onBackend = {
-  log: (line) => addLog(line),
-  /* 点右上角 X：后端取消了关闭，改为让用户选「最小化 / 退出」 */
-  window_close_ask: (payload) => openWindowCloseDialog(payload),
-  check: (payload) => handleCheck(payload),
-  activities: (payload) => applyActivities(payload, false),
-  done: (payload) => handleDone(payload),
-  business_clock: (payload) => {
-    /* 事件只作「重取通知」：先落地推送内容，再向本机取一次带往返测量的权威快照 */
-    ingestBusinessClock(payload);
-    pollClockNow();
-  },
-  plan: (payload) => handlePlan(payload),
-  task: (payload) => handleTask(payload),
-  plan_done: (payload) => handlePlanDone(payload),
-  /* GL01 防止开两份：第二份启动时后端切回这个窗口并推此事件，payload { at: 业务时钟秒 | null } */
-  second_open: (payload) => receiveSecondOpen(payload),
-  update: (payload) => receiveUpdate(payload),
-  /* 重新登录这一场的进度（电脑和手机共用的中继流程）：对话框开着时接管画面 */
-  phone_relogin: (payload) => receiveReloginState(payload),
-  login_auto: (payload) => receiveAutoState(payload),
-  auto_join: (payload) => receiveAutoJoin(payload),
-};
-
+import { verifyTask } from "../plan/actions.js";
+import { autoRefreshTick } from "../list/actions-auto-refresh.js";
+import { clearFilters, refresh } from "../list/actions-refresh.js";
+import { ingestBootstrapPlan, planSyncContext, planSyncContextCurrent } from "../plan/actions-sync.js";
+import { resyncClock } from "../clock/actions.js";
+import { clockPopOpenNow } from "../clock/state.js";
+import { toggleClockPop } from "../clock/view-pop.js";
+import { clearSelection, handleAutoJoinBannerClick, tipGoSigned, toggleSelection } from "../list/actions-selection.js";
+import { nextOpen } from "../list/state-filters.js";
+import { loginEntry } from "../login/actions-relogin.js";
+import { cancelTask, closeStopAsk, stopAskKey, stopAskOpen } from "../plan/actions-run.js";
+import { startPlan } from "../plan/actions-start.js";
+import { placeTip, tipClose, tipLater, tipOpen, tipSoon, tipStay } from "../plan/view-conflict-tip.js";
+import { paintChecks } from "../plan/view-draft.js";
+import { api, hasBridge } from "./actions-bridge.js";
+import { showHelp } from "./actions-help.js";
+import { savePrefs } from "./actions-prefs.js";
+import { closeSettings, openSettings, openSettingsSection } from "./actions-settings.js";
+import { tick } from "./actions-tick.js";
+import { tourSkip } from "./actions-tour-exit.js";
+import { tourTrapTab } from "./actions-tour.js";
+import { RELEASES_LATEST_URL, S, msg } from "./state-store.js";
+import { applyBand, setPlanOpen } from "./view-band.js";
+import { paintBanners } from "./view-banners.js";
+import { helpStatus } from "./view-help.js";
+import { addLog, copyLog } from "./view-log.js";
+import { setResult } from "./view-result.js";
+import { settingsOpen } from "./view-settings.js";
+import { closeStatusCards, openStatusCard, statusCardOpen, wireStatusCards } from "./view-status-cards.js";
+import { tourVisible } from "./view-tour.js";
+import { acceptTerms, declineTerms, ensureLicenseText, openTerms, openTermsReader, recheckTerms, restoreTermsFocus, resumeTermsTour } from "../terms/actions.js";
+import { applyTermsFooter, closeTermsIntroBox, closeTermsUpdateBox, reopenTermsBox, switchTermsDoc, termsCloseIntent } from "../terms/view.js";
+import { $ } from "../../shared/dom.js";
 /* 「不可加入」气泡：只有指针停在标签上（或聚焦标签）才开；扫过整行不弹，
  * 否则冲突行多时会一个接一个地冒。移开稍等收起；鼠标进了气泡就不收 */
 $("#rows").addEventListener("mouseover", (event) => {
@@ -307,7 +228,7 @@ $("#board").addEventListener("click", (event) => {
 $("#btn-log-folder").addEventListener("click", () => api("open_data")
   .then((res) => addLog("数据目录：" + ((res && res.path) || "已打开")))
   .catch((err) => addLog("[X] 打不开数据目录：" + msg(err))));
-$("#btn-log-copy").addEventListener("click", copyLog);
+$("#btn-log-copy").addEventListener("click", () => copyLog());
 /* 计划栏的快捷「登录」已删：没登录时由「还差一步：还没有登录」的「去登录」打开登录对话框 */
 $("#btn-board-pick").addEventListener("click", () => {
   const id = nextOpen().bestId;
@@ -507,3 +428,5 @@ document.addEventListener("visibilitychange", () => {
 });
 
 setInterval(() => tick(), 1000);
+
+export const wired = true;

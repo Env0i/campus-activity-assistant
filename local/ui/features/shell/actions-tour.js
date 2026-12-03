@@ -1,3 +1,5 @@
+import { $ } from "../../shared/dom.js";
+import { S, TOUR_STEPS, TOUR_VERSION } from "./state-store.js";
 import { termsLocked } from "../terms/state.js";
 import { paintTour } from "./view-tour.js";
 import { tourClose } from "./actions-tour-exit.js";

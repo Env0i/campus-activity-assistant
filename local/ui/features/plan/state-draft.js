@@ -1,14 +1,18 @@
+import { bnowS, clockReading, clockUiState, clockUncertaintyText } from "../clock/state.js";
+import { selectedItems } from "../list/state-filters.js";
+import { S } from "../shell/state-store.js";
+import { hmsDay, toTs } from "../shell/state-time.js";
 /* 计划栏草稿段的纯推导：自动登录前提与开始前提醒。 */
 
 import { maskAccount } from "../login/state-recovery.js";
-import { termsLocked } from "../terms/state.js";
 import { PhonePanel } from "../phone-access/state.js";
+import { termsLocked } from "../terms/state.js";
 
 /* 电脑自动登录要用到的三件事：保存了账号、装了验证码识别、保存的密码没被学校拒绝过。
  * 读 advanced_features_state.credential（bootstrap 与手机面板刷新都带）；读不到就当没开。
  * mask 是打码账号，只在后端给了 username 时才有（打码规则与手机页同一个函数）。 */
 export function autoLoginCredential() {
-  const phone = window.PhonePanel && window.PhonePanel.state && window.PhonePanel.state.advanced;
+  const phone = PhonePanel && PhonePanel.state && PhonePanel.state.advanced;
   const adv = phone || S.advanced || {};
   const cred = adv.credential || {};
   const mask = cred.username && typeof maskAccount === "function" ? maskAccount(cred.username) : "";

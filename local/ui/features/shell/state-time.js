@@ -1,13 +1,15 @@
+import { businessNowMs } from "../clock/state.js";
+import { WEEK } from "./state-store.js";
 /* 学校时间（UTC+8）文本与换算纯函数。 */
-const SCHOOL_TZ = "Asia/Shanghai";
-const SCHOOL_OFFSET_S = 8 * 3600;
-const SCHOOL_FMT = new Intl.DateTimeFormat("zh-CN", {
+export const SCHOOL_TZ = "Asia/Shanghai";
+export const SCHOOL_OFFSET_S = 8 * 3600;
+export const SCHOOL_FMT = new Intl.DateTimeFormat("zh-CN", {
   timeZone: SCHOOL_TZ, year: "numeric", month: "2-digit", day: "2-digit",
   hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
 });
 
 /* 学校时区的年月日时分秒（整数字段，避免 toLocaleString 的本地化文本） */
-function schoolParts(ms) {
+export function schoolParts(ms) {
   const out = {};
   SCHOOL_FMT.formatToParts(new Date(ms)).forEach((part) => {
     if (part.type !== "literal") out[part.type] = part.value;
@@ -19,7 +21,7 @@ function schoolParts(ms) {
 /* 学校时间文本 → epoch 秒；非法返回 null，绝不滚成另一个日期（R14）。
  * new Date(y, m, d, ...) 会把 2026-02-30 悄悄变成 3 月 2 日——那等于替用户
  * 编了一个不存在的报名时间。这里用 Date.UTC 算，再逐字段回验。 */
-function toTs(value) {
+export function toTs(value) {
   if (!value) return null;
   const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/);
   if (!match) return null;
@@ -33,7 +35,7 @@ function toTs(value) {
   return utc / 1000 - SCHOOL_OFFSET_S;
 }
 
-function fmt(seconds) {
+export function fmtDur(seconds) {
   let value = Math.max(0, Math.floor(seconds));
   const days = Math.floor(value / 86400);
   const hours = Math.floor((value % 86400) / 3600);
@@ -45,7 +47,7 @@ function fmt(seconds) {
 }
 
 /* 行内距开放：7 分 16 秒 / 2 时 53 分 / 1 天 3 时 */
-function durText(seconds) {
+export function durText(seconds) {
   const value = Math.max(0, Math.floor(seconds));
   const days = Math.floor(value / 86400);
   const hours = Math.floor((value % 86400) / 3600);
@@ -57,7 +59,7 @@ function durText(seconds) {
   return secs + " 秒";
 }
 
-function shortTime(value) {
+export function shortTime(value) {
   const match = String(value || "").match(/^\d{4}-(\d{2})-(\d{2}) (\d{2}):(\d{2})/);
   return match ? match[1] + "-" + match[2] + " " + match[3] + ":" + match[4] : "";
 }
@@ -65,7 +67,7 @@ function shortTime(value) {
 /* 同意时间的展示口径：当年内「月-日 时:分」省略年份，跨年保留完整年份；
  * 读不到可信「现在」或原文不合法时保守用原文（不编造日期）。
  * businessNowMs 为空 = 时钟不可用，年份基准不可信，一律完整年份。 */
-function consentTimeText(value) {
+export function consentTimeText(value) {
   const match = String(value || "").match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/);
   if (!match) return String(value || "");
   const bnMs = businessNowMs();
@@ -75,19 +77,19 @@ function consentTimeText(value) {
     : match[2] + "-" + match[3] + " " + match[4] + ":" + match[5];
 }
 
-function hm(ms) {
+export function hm(ms) {
   const p = schoolParts(ms);
   const pad = (n) => String(n).padStart(2, "0");
   return pad(p.h) + ":" + pad(p.mi);
 }
 
 /* 学校口径的「当天零点」：只用来算跨天差，不做本地时区换算 */
-function startOfDay(ms) {
+export function startOfDay(ms) {
   const p = schoolParts(ms);
   return Date.UTC(p.y, p.mo - 1, p.d);
 }
 
-function relDayText(ms) {
+export function relDayText(ms) {
   const bnMs = businessNowMs();
   const diff = bnMs == null ? NaN : Math.round((startOfDay(ms) - startOfDay(bnMs)) / 86400000);
   if (diff === 0) return "今天";
@@ -100,7 +102,7 @@ function relDayText(ms) {
 }
 
 /* 时刻表分组标题（决策 014 第 4 条）：今天 / 明天 / 后天 / N 天后；行内日期仍用 relDayText */
-function dayLabel(ms) {
+export function dayLabel(ms) {
   const bnMs = businessNowMs();
   const diff = bnMs == null ? NaN : Math.round((startOfDay(ms) - startOfDay(bnMs)) / 86400000);
   if (diff > 2) return diff + " 天后";
@@ -108,7 +110,7 @@ function dayLabel(ms) {
 }
 
 /* 完整时刻：今天只写时分，别的天带日期星期（一律学校时区） */
-function whenText(ms) {
+export function whenText(ms) {
   const bnMs = businessNowMs();
   const diff = bnMs == null ? NaN : Math.round((startOfDay(ms) - startOfDay(bnMs)) / 86400000);
   const p = schoolParts(ms);
@@ -120,12 +122,19 @@ function whenText(ms) {
   return p.mo + "月" + p.d + "日 " + time;
 }
 
-function esc(value) {
+export function esc(value) {
   return String(value == null ? "" : value).replace(/[&<>\"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[character]));
 }
 
-function cssEscape(value) {
+export function cssEscape(value) {
   return String(value).replace(/(["\\])/g, "\\$1");
+}
+
+/* 活动起止时间是否合法：两端都读得出且结束晚于开始。 */
+export function validActivityTime(item) {
+  const start = toTs(item && item.act_start);
+  const end = toTs(item && item.act_end);
+  return start !== null && end !== null && end > start;
 }
 
 /* ---------------------------------------------------------------- 五步可重播引导 */
@@ -135,7 +144,7 @@ function cssEscape(value) {
 
 /* 原型 hms()：HH:MM:SS，跨天时前面加「明天 / 后天 / N 天后」（学校时区）。
  * 读不到可信的现在时只给时刻，不猜是哪一天。 */
-function hmsDay(ts) {
+export function hmsDay(ts) {
   if (ts === null || ts === undefined || !Number.isFinite(Number(ts))) return "—";
   const clock = fmtClock(ts);
   const bnMs = businessNowMs();
@@ -146,7 +155,7 @@ function hmsDay(ts) {
 }
 
 /* 秒级时间戳 → 学校时区 HH:MM:SS（LED 标注与点阵同款数字口径） */
-function fmtClock(ts) {
+export function fmtClock(ts) {
   if (ts === null || ts === undefined) return "—";
   const p = schoolParts(ts * 1000);
   const pad = (n) => String(n).padStart(2, "0");

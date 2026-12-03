@@ -1,3 +1,6 @@
+import { $ } from "../../shared/dom.js";
+import { S } from "../shell/state-store.js";
+import { esc } from "../shell/state-time.js";
 /* 我的二课视图层：抽屉里的成绩条、八类表格、加减分明细与活动得分。
  * 只读 S.score、写 DOM；点击与输入的行为在 actions.js 绑定。分数、学校要求与
  * 我的目标都只在这里变成文字和条，不写回任何存储（决策 020）。 */

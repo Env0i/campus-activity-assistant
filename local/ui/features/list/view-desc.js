@@ -1,3 +1,5 @@
+import { $ } from "../../shared/dom.js";
+import { S, findItem } from "../shell/state-store.js";
 /* 活动简介浮层渲染（学校返回的简介与面向范围严格只用文本节点/textContent，绝不进 innerHTML）。 */
 import { descModalModel } from "./state-desc.js";
 

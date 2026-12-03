@@ -1,3 +1,4 @@
+import { S } from "./state-store.js";
 import { paintList, paintRail } from "../list/view-list.js";
 import { paintTip } from "../plan/view-conflict-tip.js";
 import { paintLogin } from "../login/view.js";
@@ -10,6 +11,7 @@ import { paintRoute, paintLed } from "../plan/view-led.js";
 import { paintBanners } from "./view-banners.js";
 import { updateControls } from "../plan/view-controls.js";
 import { paintTypeFilters } from "../list/view-types.js";
+import { runRenderTickPort } from "../../shared/ports.js";
 
 export function render() {
   paintList();
@@ -25,7 +27,7 @@ export function render() {
   paintBanners();
   updateControls();
   paintTip();
-  window.tick();
+  runRenderTickPort();
   paintLed();
   /* 引导还开着时，列表重画可能挪动高亮目标：重新定位现有高亮，不重开、不假点击 */
   if (S.tour.open && !S.tour.paused) paintTour();

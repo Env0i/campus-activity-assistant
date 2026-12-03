@@ -1,3 +1,8 @@
+import { $ } from "../../shared/dom.js";
+import { clockUiState } from "../clock/state.js";
+import { sleepMissedNames } from "../list/state-missed.js";
+import { S } from "./state-store.js";
+import { esc } from "./state-time.js";
 /* 顶部横幅的视图。 */
 
 import { loginBannerHtml } from "../login/view.js";

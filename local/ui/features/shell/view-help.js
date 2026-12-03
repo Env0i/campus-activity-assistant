@@ -1,3 +1,6 @@
+import { $ } from "../../shared/dom.js";
+import { DEFAULT_HELP, S } from "./state-store.js";
+import { esc } from "./state-time.js";
 /* 帮助弹窗与重看引导入口。 */
 export function fillHelp(help) {
   const data = help || DEFAULT_HELP;

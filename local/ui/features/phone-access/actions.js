@@ -1,3 +1,6 @@
+import { refresh } from "../list/actions-refresh.js";
+import { $ } from "../../shared/dom.js";
+import { api } from "../shell/actions-bridge.js";
 /* 手机面板的编排层：手机访问的动作方法包（取快照与轮询、倒计时、启用、开启与
  * 关闭及确认、再配对、复制、换通道、重新检测）；发桥接请求、用定时器与剪贴板的
  * 方法都放在这一层。 */

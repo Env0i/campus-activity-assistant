@@ -1246,7 +1246,7 @@ class RetryLabelTests(unittest.TestCase):
 
     def test_labels_have_the_prototype_spaces_everywhere(self):
         html = read("index.html")
-        store = read("state/store.js")
+        store = read("features/shell/state-store.js")
         for source in (html, store):
             self.assertIn("自动延长（最多 25 分钟）", source)
             self.assertNotIn("最多25分钟", source)
@@ -3045,6 +3045,7 @@ const vm = require("vm");
 const touches = [];
 const sandbox = {
   _monoMs: () => 1000,
+  navigator: { onLine: true },
   document: {
     querySelector: (sel) => { touches.push(sel); return null; },
     querySelectorAll: (sel) => { touches.push(sel); return []; },

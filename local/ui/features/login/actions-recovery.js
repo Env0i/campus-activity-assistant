@@ -1,3 +1,5 @@
+import { $ } from "../../shared/dom.js";
+import { api } from "../shell/actions-bridge.js";
 /* 登录恢复的编排层：保存的账号与登录恢复的动作方法包（去保存、保存、展开与
  * 收起表单、清除的询问取消确认与执行）；发桥接请求的方法都放在这一层。 */
 

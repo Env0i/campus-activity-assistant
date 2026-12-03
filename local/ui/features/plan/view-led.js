@@ -1,3 +1,9 @@
+import { $ } from "../../shared/dom.js";
+import { bnLeftSec, bnowS } from "../clock/state.js";
+import { groupSelected, nextOpen, selectedItems } from "../list/state-filters.js";
+import { leftOf, signStartKnown } from "../list/state-labels.js";
+import { S } from "../shell/state-store.js";
+import { esc, fmtDur, hmsDay, toTs } from "../shell/state-time.js";
 /* 路线与点阵倒计时的视图。 */
 
 import { termsLocked } from "../terms/state.js";
@@ -67,7 +73,7 @@ export function paintCountdown() {
         ? "正在提交 " + view.count + " 场 · 等待结果"
         : (function () { const l = bnLeftSec(view.retryUntil);
             return l == null ? "待校准 · 正在提交 " + view.count + " 场"
-                             : fmt(Math.max(0, l)) + " · 正在提交 " + view.count + " 场"; })();
+                             : fmtDur(Math.max(0, l)) + " · 正在提交 " + view.count + " 场"; })();
       return;
     }
     if (view.phase === "arming") {
@@ -88,7 +94,7 @@ export function paintCountdown() {
         return;
       }
       countDown.classList.toggle("is-hot", left > 0 && left <= 10);
-      countDown.textContent = (left <= 0 ? "现在开放 · " : fmt(left) + " · ") + "同时开放 " + view.count + " 场";
+      countDown.textContent = (left <= 0 ? "现在开放 · " : fmtDur(left) + " · ") + "同时开放 " + view.count + " 场";
       return;
     }
     countDown.classList.remove("is-hot");
@@ -111,7 +117,7 @@ export function paintCountdown() {
   }
   /* 最后 10 秒转红：文字与颜色同时表达 */
   countDown.classList.toggle("is-hot", left > 0 && left <= 10 && !S.busy);
-  countDown.textContent = (left <= 0 ? "现在开放 · " : fmt(left) + " · ") + "同时提交 " + first.items.length + " 场";
+  countDown.textContent = (left <= 0 ? "现在开放 · " : fmtDur(left) + " · ") + "同时提交 " + first.items.length + " 场";
 }
 
 /* LED 下方那行小字：跟点阵同一个状态源，说明屏上数字是什么 */

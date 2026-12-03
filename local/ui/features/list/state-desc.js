@@ -1,3 +1,6 @@
+import { businessNowMs } from "../clock/state.js";
+import { signStartKnown, stateOf } from "./state-labels.js";
+import { dayLabel, toTs } from "../shell/state-time.js";
 /* 活动简介与面向范围纯模型（无 DOM、不发请求）。 */
 import { cardDateTime, compactActText } from "./state-timeline.js";
 import { activityTypeOf } from "./state-types.js";

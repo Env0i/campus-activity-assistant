@@ -1,3 +1,6 @@
+import { $ } from "../../shared/dom.js";
+import { S } from "./state-store.js";
+import { esc, schoolParts, shortTime } from "./state-time.js";
 /* 「登录 Windows 后自动启动」设置行与「上次计划没跑完」横幅的呈现层。
  * 状态句、按钮可用性与横幅文案由 state-autostart.js 算好；这里只写 DOM。 */
 import { autostartRowView, unfinishedPlanView } from "./state-autostart.js";

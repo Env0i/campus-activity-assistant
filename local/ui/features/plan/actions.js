@@ -1,3 +1,7 @@
+import { refresh } from "../list/actions-refresh.js";
+import { noteSignedTasks, scheduleSignedRefresh } from "./actions-confirmed.js";
+import { S } from "../shell/state-store.js";
+import { setHandlePlanPort } from "../../shared/ports.js";
 import { setBusy } from "../shell/actions-render.js";
 import { render } from "../shell/actions-render.js";
 /* 计划栏的编排层：写完状态统一重画、发起刷新。 */
@@ -5,6 +9,9 @@ import { render } from "../shell/actions-render.js";
 import { PLAN_TERMINAL, admitPlanEvent, closeResultPage, mergeTask, planEventOwns } from "./state.js";
 import { noteStartedFromPhone, noteStartedFromRule } from "./actions-run.js";
 import { presentPlanDone, showTaskResult } from "./actions-events.js";
+/* 刷新回的 bootstrap 计划要复用 handlePlan，但刷新模块又被计划的事件处理引用；
+ * 走端口注册，运行时才调用，避免模块环。 */
+setHandlePlanPort(handlePlan);
 
 /* 同计划状态推进：已定终态不回退，运行态照常更新（P1） */
 export function advancePlanStatus(incoming) {

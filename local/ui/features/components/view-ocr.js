@@ -1,3 +1,4 @@
+import { $ } from "../../shared/dom.js";
 /* 验证码识别一节的视图层：这一行特有的说明句、装好未启用的那句、启用按钮与展开区里的
  * 导入兜底；标题行、进度条、红条、位置这些共有的部分交给 features/components/view-row.js。
  * 只读写 DOM 和面板字段，不发桥接请求。 */
@@ -6,6 +7,7 @@ import { OcrPanel, ocrFeature, ocrPhase } from "./state-ocr.js";
 import { componentState } from "./state-machine.js";
 import { downloadFailText } from "./state.js";
 import { retryWaitBase } from "../phone-access/state.js";
+import { PhonePanel } from "../phone-access/state.js";
 import { rowOpen } from "./state-row.js";
 import { paintComponentRow } from "./view-row.js";
 
@@ -104,10 +106,10 @@ export function paintOcrDownload() {
   const download = feature.download || {};
   const dlState = String(download.state || "");
   const phase = ocrPhase(feature);
-  const installing = !!(window.PhonePanel && window.PhonePanel.installing
-    && window.PhonePanel.installing.relogin_ocr);
+  const installing = !!(PhonePanel && PhonePanel.installing
+    && PhonePanel.installing.relogin_ocr);
   const failed = dlState === "failed";
-  const busy = !!OcrPanel.busy || !!(window.PhonePanel && window.PhonePanel.busy);
+  const busy = !!OcrPanel.busy || !!(PhonePanel && PhonePanel.busy);
   const version = String(feature.package_version || "");
   const facts = componentState(feature, {
     busy: busy, installing: installing, location: OcrPanel.location,

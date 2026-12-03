@@ -1,3 +1,7 @@
+import { api, hasBridge } from "../shell/actions-bridge.js";
+import { runAutoJoinReloadPort, runTermsConsentRefreshPort } from "../../shared/ports.js";
+import { S, msg } from "../shell/state-store.js";
+import { addLog } from "../shell/view-log.js";
 import { applyTermsFooter, closeHelpIfOpen, closeTermsDialog, closeTermsIntroBox, closeTermsUpdateBox, focusHelpButton, paintLicenseDoc, paintTerms, paintTermsIntro, paintTermsNewMarks, paintTermsToc, paintTermsUpdateBox, paintTermsViewOnlyStatus, resetTermsAgree, resetTermsReaderView, restoreTermsFocusTo, setRecheckBusy, showTermsDialog, showTermsIntroBox, showTermsUpdateBox, termsActiveSurface, termsAgreeMissing, termsBoxAvailable, termsDialogAvailable, termsDialogIsOpen, termsDocVersion, termsStatus } from "./view.js";
 import { paintBanners } from "../shell/view-banners.js";
 import { paintLogin } from "../login/view.js";
@@ -374,8 +378,8 @@ function termsSaveTimeout(seq) {
  * list），不写任何东西——按本机事实收口未确认态。 */
 function postTermsConsentRefresh() {
   if (!hasBridge()) return;
-  refresh(true, S.items.length ? { background: true } : undefined);
-  if (typeof window.receiveAutoJoin === "function") void window.receiveAutoJoin({ reload: true });
+  runTermsConsentRefreshPort();
+  runAutoJoinReloadPort();
 }
 
 function recheckTerms() {

@@ -1,3 +1,5 @@
+import { $ } from "../../shared/dom.js";
+import { S, TOUR_VERSION } from "./state-store.js";
 import { savePrefsNow } from "./actions-prefs.js";
 
 export function tourClose(finished) {

@@ -1,5 +1,9 @@
+import { $ } from "../../shared/dom.js";
+import { businessNowMs, clockParts } from "../clock/state.js";
+import { S } from "./state-store.js";
+import { toTs } from "./state-time.js";
 /* 运行日志渲染与复制。 */
-function copyLog() {
+export function copyLog() {
   /* 日志正文是逐行小条：复制时按行拼回带换行的纯文本 */
   const lines = Array.from($("#log").children).map((row) => row.textContent);
   const text = lines.join("\n");
@@ -19,7 +23,7 @@ function copyLog() {
 /* 决策 013：条款门禁只拦「学校网络动作」——登录、真实校验、活动列表、报名
  * 计划。帮助、设置、条款本身与离线演示（demo，不碰学校系统）不受限。 */
 
-function addLog(line) {
+export function addLog(line) {
   const box = $("#log");
   const text = String(line == null ? "" : line);
   /* 同一句话（含 worker 已打印的成功结论）只留一条：coordinator 的重复终态
@@ -57,3 +61,15 @@ function addLog(line) {
 /* 每轮 check 的唯一时钟入口：结构化载荷整份替换旧状态（R08）。
  * 没有结构化结论（旧载荷/本轮没采样）就明确落 unknown——不能凭失败文本
  * 推断「本机慢 N 秒」，也不能把上一轮的 warn 无限保留。 */
+
+/* addLog 会把最近 40 条里相同的句子整句吞掉，连续两次刷新都失败时第二次就看不到新的一行。
+ * 失败类的记录要让用户看得见「又发生了一次」，所以只在紧挨着的上一行就是同一句时才不重复写。 */
+export function addLogFresh(line) {
+  const text = String(line == null ? "" : line);
+  const recent = S.recentLogs;
+  if (recent.length && recent[recent.length - 1] === text) return;
+  const at = recent.indexOf(text);
+  if (at >= 0) recent.splice(at, 1);
+  addLog(text);
+}
+

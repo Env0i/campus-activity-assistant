@@ -1,3 +1,6 @@
+import { bnowS } from "../clock/state.js";
+import { S } from "../shell/state-store.js";
+import { SCHOOL_OFFSET_S, hm, schoolParts, toTs, validActivityTime } from "../shell/state-time.js";
 import { pad2 } from "../../shared/state-format.js";
 import { termsLocked } from "../terms/state.js";
 

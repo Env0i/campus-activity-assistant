@@ -1,3 +1,10 @@
+import { PhonePanel } from "../phone-access/state.js";
+import { refresh } from "../list/actions-refresh.js";
+import { closeStatusCards } from "./view-status-cards.js";
+import { $ } from "../../shared/dom.js";
+import { api, hasBridge } from "./actions-bridge.js";
+import { S, msg } from "./state-store.js";
+import { addLog } from "./view-log.js";
 import { helpStatus } from "./view-help.js";
 import { paintUpdate } from "../update/view.js";
 import { paintClosePref, paintTermsRow, settingsOpen, termsWithdrawAskOpen } from "./view-settings.js";
@@ -54,9 +61,9 @@ export function openSettings(section) {
   drawer.hidden = false;
   S.settingsOpen = true;
   $("#btn-settings").setAttribute("aria-expanded", "true");
-  if (!wasOpen && window.PhonePanel && typeof window.PhonePanel.refresh === "function") {
+  if (!wasOpen && PhonePanel && typeof PhonePanel.refresh === "function") {
     /* 打开时重取一次手机访问与高级功能快照：组件、通道、账号状态都以后端为准 */
-    try { window.PhonePanel.refresh(); } catch (error) { /* 面板刷新失败不影响抽屉本身 */ }
+    try { PhonePanel.refresh(); } catch (error) { /* 面板刷新失败不影响抽屉本身 */ }
   }
   refreshSettings();
   paintFeishuRow(true);   /* 打开时对齐已保存的地址；之后的输入不被重画覆盖 */
@@ -166,7 +173,7 @@ async function enableOcr() {
   } else {
     OcrPanel.error = String((result && result.text) || "没有启用，请重试。");
   }
-  if (window.PhonePanel && typeof window.PhonePanel.refresh === "function") await window.PhonePanel.refresh();
+  if (PhonePanel && typeof PhonePanel.refresh === "function") await PhonePanel.refresh();
   else paintOcrDownload();
 }
 
@@ -275,13 +282,13 @@ function wireOcrControls() {
   if (ocrDownload) {
     /* 点击时检查手机面板是否可用；导入入口使用同样的判定。 */
     ocrDownload.addEventListener("click", () => {
-      if (window.PhonePanel) void window.PhonePanel.downloadComponent("relogin_ocr");
+      if (PhonePanel) void PhonePanel.downloadComponent("relogin_ocr");
     });
   }
   const ocrCancel = $("#btn-ocr-cancel");
   if (ocrCancel) {
     ocrCancel.addEventListener("click", () => {
-      if (window.PhonePanel) void window.PhonePanel.cancelComponent("relogin_ocr");
+      if (PhonePanel) void PhonePanel.cancelComponent("relogin_ocr");
     });
   }
   const ocrEnable = $("#btn-ocr-enable");
@@ -289,7 +296,7 @@ function wireOcrControls() {
   /* OC12：导入入口只剩下载失败后的句内链接，点了打开导入弹窗 */
   const ocrImport = $("#btn-ocr-import");
   if (ocrImport) ocrImport.addEventListener("click", () => {
-    if (window.PhonePanel) window.PhonePanel.openComponents("relogin_ocr");
+    if (PhonePanel) PhonePanel.openComponents("relogin_ocr");
   });
   const ocrOpenLoc = $("#btn-ocr-open-loc");
   if (ocrOpenLoc) ocrOpenLoc.addEventListener("click", () => void openOcrDir());
@@ -304,7 +311,7 @@ function wireChecklistAndProgram() {
         return;
       }
       setRowOpen("ocr", true);
-      if (window.PhonePanel && typeof window.PhonePanel.paint === "function") window.PhonePanel.paint();
+      if (PhonePanel && typeof PhonePanel.paint === "function") PhonePanel.paint();
       else paintOcrDownload();
       const ocrSec = $("#set-ocr");
       if (ocrSec && ocrSec.scrollIntoView) ocrSec.scrollIntoView({ block: "start" });
@@ -329,7 +336,7 @@ function wireChecklistAndProgram() {
   }
   [
     ["#btn-dismiss-ocr-note", () => { OcrPanel.note = ""; paintOcrDownload(); }],
-    ["#btn-dismiss-credential-note", () => { if (window.PhonePanel) { window.PhonePanel.credNote = ""; window.PhonePanel.paint(); } }],
+    ["#btn-dismiss-credential-note", () => { PhonePanel.credNote = ""; PhonePanel.paint(); }],
     ["#btn-dismiss-feishu-note", () => { S.feishuNote = null; paintFeishuRow(false); }],
     ["#btn-dismiss-help-status", () => helpStatus("")],
   ].forEach((pair) => {

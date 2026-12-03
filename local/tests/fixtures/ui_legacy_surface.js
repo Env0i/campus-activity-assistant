@@ -1,3 +1,16 @@
+import { applyPrefs, clearFilters, handleCheck, applyActivities, refresh } from "./features/list/actions-refresh.js";
+import { startAutoRefresh, autoRefreshTick } from "./features/list/actions-auto-refresh.js";
+import { ingestBootstrapPlan, planSyncContext, planSyncContextCurrent, notePlanGeneration } from "./features/plan/actions-sync.js";
+import { noteSignedTasks, scheduleSignedRefresh } from "./features/plan/actions-confirmed.js";
+import { wireStatusCards, paintStatusCards, openStatusCard, closeStatusCards, statusCardOpen, paintPhoneBadge } from "./features/shell/view-status-cards.js";
+import { $ } from "./shared/dom.js";
+import { api, hasBridge, waitForBridge } from "./features/shell/actions-bridge.js";
+import { DEFAULT_HELP, RELEASES_LATEST_URL, S, findItem, msg } from "./features/shell/state-store.js";
+import { _monoMs, bnowS, businessNowMs, clockPopOpenNow } from "./features/clock/state.js";
+import { esc, hm, toTs } from "./features/shell/state-time.js";
+import { normalize } from "./features/list/state-filters.js";
+import { addLog, copyLog } from "./features/shell/view-log.js";
+import { nextOpen } from "./features/list/state-filters.js";
 import { setResult } from "./features/shell/view-result.js";
 import { tourVisible } from "./features/shell/view-tour.js";
 import { tourShouldAutoStart, requestAutoTour, tourTrapTab } from "./features/shell/actions-tour.js";
@@ -7,7 +20,6 @@ import { ingestBusinessClock, resyncClock, pollClockNow, startClockPolling } fro
 import { paintClockStatus } from "./features/clock/view.js";
 import { clearSelection, handleAutoJoinBannerClick, tipGoSigned, toggleSelection } from "./features/list/actions-selection.js";
 import { loginPresent } from "./features/list/state-rounds.js";
-import { matchesTypeFilter } from "./features/list/state-types.js";
 /* 过渡期清单（ESM 地基批）：把模块里的名字挂回 window，给还没迁的普通脚本用。
  * 模块里的名字不进全局作用域，普通脚本只能经 window 拿到；清单里的每个名字必须真的
  * 有普通脚本在用（tools/code_shape/ui_modules.mjs 守着，没人用就红），一旦没有就要从
@@ -21,7 +33,6 @@ import { paintLogin } from "./features/login/view.js";
 import { receiveAutoState, setLogin } from "./features/login/actions.js";
 import { loginEntry, receiveReloginState } from "./features/login/actions-relogin.js";
 import { handlePlan, handleTask, verifyTask } from "./features/plan/actions.js";
-import { verifiedSigned } from "./features/plan/state-task.js";
 import { startPlan } from "./features/plan/actions-start.js";
 import { cancelTask, closeStopAsk, stopAskKey, stopAskOpen } from "./features/plan/actions-run.js";
 import { handlePlanDone } from "./features/plan/actions-events.js";
@@ -40,7 +51,6 @@ import { placeTip, tipClose, tipLater, tipOpen, tipSoon, tipStay } from "./featu
 import { cleanReason, receiveSecondOpen, tick } from "./features/shell/actions-tick.js";
 import { acceptTerms, declineTerms, ensureLicenseText, ingestTerms, markTermsUnknown, noteTermsRequired, openTerms, openTermsReader, recheckTerms, restoreTermsFocus, resumeTermsTour } from "./features/terms/actions.js";
 import { savePrefs } from "./features/shell/actions-prefs.js";
-import { actSpanAbs, endsAtMidnight, spanDays } from "./features/plan/state-conflict.js";
 import { bumpRoundGeneration, cacheRoundPayload, firstNotice, markRoundApplied, newRoundId, takeRoundPayload } from "./features/list/state-rounds.js";
 import { maybeStartTour } from "./features/shell/actions-tour.js";
 import { normalizeTypeFilter } from "./features/list/state-types.js";
@@ -63,7 +73,6 @@ import { tourSkip } from "./features/shell/actions-tour-exit.js";
 function attachPlanGlobals() {
   window.handlePlan = handlePlan;
   window.handleTask = handleTask;
-  window.verifiedSigned = verifiedSigned;
   window.verifyTask = verifyTask;
   window.startPlan = startPlan;
   window.cancelTask = cancelTask;
@@ -128,9 +137,6 @@ function attachListTermsGlobals() {
   window.restoreTermsFocus = restoreTermsFocus;
   window.resumeTermsTour = resumeTermsTour;
   window.savePrefs = savePrefs;
-  window.actSpanAbs = actSpanAbs;
-  window.endsAtMidnight = endsAtMidnight;
-  window.spanDays = spanDays;
 }
 
 /* controllers/refresh.js 还没迁：它调用的模块名逐个挂回。 */
@@ -165,7 +171,51 @@ function attachRoundAndViewGlobals() {
   window.loginPresent = loginPresent;
 }
 
+/* C3a 迁出的状态与日志：普通脚本里 controllers/refresh.js、views/status-cards.js、
+ * app.js 还按全局名用。 */
+function attachStateLogGlobals() {
+  window.S = S;
+  window.DEFAULT_HELP = DEFAULT_HELP;
+  window.RELEASES_LATEST_URL = RELEASES_LATEST_URL;
+  window.findItem = findItem;
+  window.msg = msg;
+  window._monoMs = _monoMs;
+  window.bnowS = bnowS;
+  window.businessNowMs = businessNowMs;
+  window.clockPopOpenNow = clockPopOpenNow;
+  window.esc = esc;
+  window.hm = hm;
+  window.toTs = toTs;
+  window.normalize = normalize;
+  window.nextOpen = nextOpen;
+  window.addLog = addLog;
+  window.copyLog = copyLog;
+  window.api = api;
+  window.hasBridge = hasBridge;
+  window.waitForBridge = waitForBridge;
+}
+
 export function installLegacyGlobals() {
+  window.$ = $;
+  window.applyPrefs = applyPrefs;
+  window.clearFilters = clearFilters;
+  window.handleCheck = handleCheck;
+  window.applyActivities = applyActivities;
+  window.refresh = refresh;
+  window.startAutoRefresh = startAutoRefresh;
+  window.autoRefreshTick = autoRefreshTick;
+  window.ingestBootstrapPlan = ingestBootstrapPlan;
+  window.planSyncContext = planSyncContext;
+  window.planSyncContextCurrent = planSyncContextCurrent;
+  window.notePlanGeneration = notePlanGeneration;
+  window.noteSignedTasks = noteSignedTasks;
+  window.scheduleSignedRefresh = scheduleSignedRefresh;
+  window.wireStatusCards = wireStatusCards;
+  window.paintStatusCards = paintStatusCards;
+  window.openStatusCard = openStatusCard;
+  window.closeStatusCards = closeStatusCards;
+  window.statusCardOpen = statusCardOpen;
+  window.paintPhoneBadge = paintPhoneBadge;
   window.restoreUpdate = restoreUpdate;
   window.receiveUpdate = receiveUpdate;
   window.resyncClock = resyncClock;
@@ -175,7 +225,6 @@ export function installLegacyGlobals() {
   window.clearSelection = clearSelection;
   window.tipGoSigned = tipGoSigned;
   window.toggleSelection = toggleSelection;
-  window.matchesTypeFilter = matchesTypeFilter;
   window.termsLocked = termsLocked;
   /* app.js 的 check 事件要顺手刷新这张卡片（重新登录成功会走 check）。跨文件只能靠
    * 一个显式挂载点：顶层 const 不会自动变成 window 属性。 */
@@ -198,4 +247,5 @@ export function installLegacyGlobals() {
   attachRoundAndViewGlobals();
   attachListTermsGlobals();
   attachRefreshGlobals();
+  attachStateLogGlobals();
 }

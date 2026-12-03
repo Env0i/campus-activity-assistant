@@ -1,3 +1,9 @@
+import { ingestBootstrapPlan } from "./actions-sync.js";
+import { addLogFresh } from "../shell/view-log.js";
+import { $ } from "../../shared/dom.js";
+import { api } from "../shell/actions-bridge.js";
+import { S, msg } from "../shell/state-store.js";
+import { addLog } from "../shell/view-log.js";
 import { setResult } from "../shell/view-result.js";
 import { render } from "../shell/actions-render.js";
 import { clearSelection } from "../list/actions-selection.js";

@@ -1,3 +1,7 @@
+import { noteRoundError, refresh } from "../list/actions-refresh.js";
+import { api } from "../shell/actions-bridge.js";
+import { S, msg } from "../shell/state-store.js";
+import { addLog } from "../shell/view-log.js";
 import { setResult } from "../shell/view-result.js";
 import { cleanReason, doCheck, grabHint, stripLabel } from "../shell/actions-tick.js";
 import { openTerms } from "../terms/actions.js";

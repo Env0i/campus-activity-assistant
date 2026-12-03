@@ -754,19 +754,7 @@
     </div>
   </dialog>
   <script src="led.js"></script>
-  <!-- 分层脚本加载序保持原 app.js 的顶层初始化依赖（const 初始化跨文件引用）；
-       模块归属按职责：state=状态与纯规则 / controllers=用例 / views=DOM 呈现 / app=入口 -->
-  <script src="state/store.js"></script>
-  <script src="controllers/bridge.js"></script>
-  <script src="controllers/refresh.js"></script>
-  <script src="state/clock.js"></script>
-  <script src="views/status-cards.js"></script>
-  <script src="views/log.js"></script>
-  <script src="state/filters.js"></script>
-  <script src="state/labels.js"></script>
-  <script src="state/time.js"></script>
-  <script src="app.js"></script>
-  <script src="boot-guard.js"></script>
+  <!-- 模块入口：所有界面脚本都经 main.js 的 import 图加载。 -->
   <script type="module" src="main.js"></script>
 </body>
 </html>

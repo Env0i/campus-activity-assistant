@@ -1,3 +1,7 @@
+import { refresh } from "./actions-refresh.js";
+import { $ } from "../../shared/dom.js";
+import { S, findItem } from "../shell/state-store.js";
+import { cssEscape } from "../shell/state-time.js";
 /* 活动简介浮层交互与焦点管理。 */
 import { paintDescIfOpen } from "./view-desc.js";
 

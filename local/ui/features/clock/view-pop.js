@@ -1,3 +1,8 @@
+import { $ } from "../../shared/dom.js";
+import { paintCardCaret, paintStatusCardHint } from "../shell/view-status-common.js";
+import { CLOCK_COPY, CLOCK_SYNC_FAILURE, _monoMs, businessNowMs, clockFailureReasonText, clockFailureSourceText, clockLastSyncText, clockParts, clockPopOpenNow, clockReading, clockRetryDueText, clockUiState, clockUncertaintyText } from "./state.js";
+import { S, numOrNull } from "../shell/state-store.js";
+import { durText, esc } from "../shell/state-time.js";
 /* 学校粗测偏差与时钟详情浮层。 */
 function applyClock(payload) {
   const data = payload && typeof payload === "object" ? payload : null;

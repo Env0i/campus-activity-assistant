@@ -1,3 +1,5 @@
+import { paintStatusCards } from "../shell/view-status-cards.js";
+import { $ } from "../../shared/dom.js";
 /* 手机面板的视图层：取元素与写文案的小工具，加手机访问一组的三段绘制；
  * 不发桥接请求，不调编排层的方法。 */
 

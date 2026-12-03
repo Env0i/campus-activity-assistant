@@ -1,3 +1,5 @@
+import { $ } from "../../shared/dom.js";
+import { S } from "../shell/state-store.js";
 import { render } from "../shell/actions-render.js";
 import { savePrefs } from "../shell/actions-prefs.js";
 import { toggleTypeValue } from "./state-types.js";

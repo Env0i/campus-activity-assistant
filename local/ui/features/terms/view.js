@@ -1,5 +1,7 @@
+import { $ } from "../../shared/dom.js";
+import { FIRST_USE_POINTS, S, TERMS_CHANGES, TERMS_NEW_SECTIONS } from "../shell/state-store.js";
+import { consentTimeText, esc } from "../shell/state-time.js";
 import { paintTermsRow } from "../shell/view-settings.js";
-
 /* 条款弹窗呈现：版本/状态/底部操作区/全文切换/焦点恢复（只读 S.terms，不发桥接）。 */
 
 function paintTerms() {

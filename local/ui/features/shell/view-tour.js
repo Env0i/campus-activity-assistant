@@ -1,3 +1,5 @@
+import { $ } from "../../shared/dom.js";
+import { S, TOUR_STEPS } from "./state-store.js";
 export function tourVisible() {
   const box = $("#tour");
   return !!(S.tour.open && !S.tour.paused && box && !box.hidden);

@@ -1,3 +1,7 @@
+import { api } from "./actions-bridge.js";
+import { S, msg } from "./state-store.js";
+import { esc } from "./state-time.js";
+import { addLog } from "./view-log.js";
 /* 关窗三选：右上角 X 只是「请求关闭」，真正关不关由这里决定。
  *
  * 后端在 closing 事件里取消关闭并推 window_close_ask 过来；界面上给四个出口：

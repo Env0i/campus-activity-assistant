@@ -165,13 +165,13 @@ def _module_sandbox_src(rel: str) -> str:
 
 
 def read(rel: str) -> str:
+    if rel in ("ui/app.js", "ui/controllers/refresh.js", "ui/views/status-cards.js"):
+        # 结构重构后这些脚本按层拆成多个模块：契约断言读「前端脚本联合源码」，
+        # 加载序取自 index.html（led.js 是独立字库渲染器，不含业务契约文本）。
+        return read_ui_scripts()
     path = LOCAL / rel
     self_msg = "契约文件缺失：%s" % path
     assert path.exists(), self_msg
-    if rel == "ui/app.js":
-        # 结构重构后界面脚本按层拆成多文件：契约断言读「前端脚本联合源码」，
-        # 加载序取自 index.html（led.js 是独立字库渲染器，不含业务契约文本）。
-        return read_ui_scripts()
     return path.read_text(encoding="utf-8")
 
 
@@ -689,7 +689,7 @@ sandbox.window.onBackend = {
   done: (payload) => { maybeThrow("done"); calls.push(["done", payload]); },
 };
 vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync(path.join(uiDir, "boot-guard.js"), "utf8"),
+vm.runInContext(fs.readFileSync(path.join(uiDir, "features/shell/boot-guard.js"), "utf8").replace(/^export /gm, ""),
                 sandbox, { filename: "boot-guard.js" });
 const result = vm.runInContext(
   "(async () => {\n" + fs.readFileSync(snippetFile, "utf8") + "\n})()",
@@ -772,6 +772,8 @@ SMOKE_HARNESS = (
     '  vm.runInThisContext(fs.readFileSync(path.join(uiDir, rel), "utf8"), { filename: rel });\n'
     '}\n'
     'import(pathToFileURL(path.join(uiDir, "main.js")).href).then(async () => {\n'
+    '  const legacy = await import(pathToFileURL(path.join(uiDir, "legacy-globals.js")).href);\n'
+    '  legacy.installLegacyGlobals();\n'
     '  if (afterFile) {\n'
     '    await vm.runInThisContext("(async () => {\\n" + fs.readFileSync(afterFile, "utf8") + "\\n})()",\n'
     '      { filename: "after-snippet.js" });\n'
@@ -825,6 +827,10 @@ def run_native_smoke(names: list, after: str | None = None, size: tuple | None =
     with tempfile.TemporaryDirectory() as name:
         dest = Path(name) / "ui"
         _copy_ui_tree(dest)
+        # 原生冒烟把过渡挂回表放回 ui 根：产品入口不再挂回 window，
+        # 但片段断言仍按原全局名调用业务函数；这份夹具只在测试副本里出现。
+        import shutil as _shutil
+        _shutil.copy2(Path(__file__).parent / "ui_legacy_surface.js", dest / "legacy-globals.js")
         harness = Path(name) / "smoke-harness.js"
         part = Path(name) / "list.json"
         namesfile = Path(name) / "names.json"

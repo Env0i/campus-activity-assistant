@@ -1,3 +1,5 @@
+import { S } from "../shell/state-store.js";
+import { PhonePanel } from "../phone-access/state.js";
 /* 验证码识别一节的状态层：识别面板的字段、快照取行与状态机推导；不碰 DOM，不发桥接请求。 */
 
 import { componentState } from "./state-machine.js";
@@ -5,8 +7,8 @@ import { componentState } from "./state-machine.js";
 
 
 export function ocrFeature() {
-  if (window.PhonePanel && typeof window.PhonePanel.feature === "function") {
-    const row = window.PhonePanel.feature("relogin_ocr");
+  if (PhonePanel && typeof PhonePanel.feature === "function") {
+    const row = PhonePanel.feature("relogin_ocr");
     if (row && Object.keys(row).length) return row;
   }
   const adv = (typeof S !== "undefined" && S.advanced) || {};

@@ -1,3 +1,4 @@
+import { S } from "../shell/state-store.js";
 import { runtimeErrorCopy } from "../shell/state-runtime.js";
 
 function failHint(text) {

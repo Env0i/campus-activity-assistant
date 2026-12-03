@@ -1,3 +1,6 @@
+import { $ } from "../../shared/dom.js";
+import { selectedItems } from "../list/state-filters.js";
+import { S } from "../shell/state-store.js";
 /* 中窄档底部计划条的视图。 */
 
 import { resultMode, resultView, selectionSummary } from "./state-board.js";

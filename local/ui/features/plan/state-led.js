@@ -1,3 +1,7 @@
+import { $ } from "../../shared/dom.js";
+import { businessNowMs } from "../clock/state.js";
+import { S } from "../shell/state-store.js";
+import { fmtClock, startOfDay, whenText } from "../shell/state-time.js";
 /* 路线与 LED 的纯推导：站点、时刻、点阵格式。 */
 
 import { RUNNING_STATUSES, effectiveRetryDeadline, executionView, taskDisplayItem } from "./state-task.js";

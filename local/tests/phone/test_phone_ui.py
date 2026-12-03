@@ -121,6 +121,7 @@ const sandbox = {
   clearTimeout: (id) => { timers.delete(id); },
   setInterval: () => 0, clearInterval: () => {},
   crypto: { getRandomValues: (buf) => { for (let i = 0; i < buf.length; i++) buf[i] = (i * 37 + 11) % 256; return buf; } },
+  navigator: { onLine: true },
   fetch: (...args) => sandbox.__fetch(...args),
   confirm: () => true,
   out, __els: els,
@@ -277,10 +278,11 @@ def run_phone_js(snippet: str, files=None):
             harness_source = harness_source.replace(
                 LOAD_PHONE_SCRIPTS_LINE,
                 'sandbox.document.readyState = "loading";\n'
-                'sandbox.api = (...args) => sandbox.__api(...args);\n'
                 'sandbox.helpStatus = (text, tone) => out.push({text, tone});\n'
-                'sandbox.__api = async () => ({ok:true});\n'
-                + "\n".join(_load_line(file, seen) for file in files))
+                + "\n".join(_load_line(file, seen) for file in files) + "\n"
+                'sandbox.api = (...args) => sandbox.__api(...args);\n'
+                'sandbox.$ = (sel) => el2(String(sel).charAt(0) === "#" ? sel : "#" + String(sel));\n'
+                'sandbox.__api = async () => ({ok:true});')
         harness.write_text(harness_source, encoding="utf-8")
         part.write_text(snippet, encoding="utf-8")
         res = subprocess.run([node, str(harness), str(ui_dir), str(part)],
@@ -1675,7 +1677,7 @@ st.paired_count = 1;
 PhonePanel.paint(); out.push(read());
 st.paired_count = 0; st.live_session = true;
 PhonePanel.paint(); out.push(read());
-""", files=["views/status-cards.js", PANEL_ENTRY])
+""", files=["features/shell/view-status-cards.js", PANEL_ENTRY])
         waiting, paired, restored = values
         self.assertEqual(waiting, {"chip": "等手机连接", "ok": False, "pair": True, "add": False,
                                    "badge": "等手机连接"},

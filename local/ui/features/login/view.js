@@ -1,3 +1,7 @@
+import { lastCheckText } from "./state.js";
+import { runPaintStatusCardsPort } from "../../shared/ports.js";
+import { $ } from "../../shared/dom.js";
+import { S } from "../shell/state-store.js";
 /* 顶栏登录胶囊与详情卡的呈现。 */
 
 import { loginEstimateShort } from "./state.js";
@@ -187,5 +191,5 @@ export function paintLogin() {
   const solid = state === "none" || state === "bad";
   loginBtn.classList.toggle("btn-solid", solid);
   loginBtn.classList.toggle("btn-line", !solid);
-  if (typeof paintStatusCards === "function") paintStatusCards();
+  runPaintStatusCardsPort();
 }

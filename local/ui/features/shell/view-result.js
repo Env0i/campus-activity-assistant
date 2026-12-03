@@ -1,3 +1,6 @@
+import { $ } from "../../shared/dom.js";
+import { S } from "./state-store.js";
+import { esc } from "./state-time.js";
 /* 结果条与操作按钮。 */
 let resultTimer = null;
 

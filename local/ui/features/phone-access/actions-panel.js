@@ -1,3 +1,4 @@
+import { $ } from "../../shared/dom.js";
 /* 手机面板的编排层·装配：面板的 wire 方法在这里，各方法包用一句 Object.assign
  * 一次装回 PhonePanel，最后导出启动函数给 main.js 调——普通脚本阶段模块还没执行，
  * 接线必须等模块就绪以后做。 */

@@ -1,7 +1,6 @@
 /* 状态仓库：常量、引导文案、全局状态 S（唯一状态持有者）。 */
-const $ = (selector) => document.querySelector(selector);
 
-const DEFAULT_HELP = {
+export const DEFAULT_HELP = {
   title: "使用帮助",
   subtitle: "三步完成一次报名",
   /* 文案逐字照抄原型 Main.dc.html:745（1:1 基准）。原型帮助里没有适用范围说明，
@@ -14,20 +13,20 @@ const DEFAULT_HELP = {
 };
 
 /* 与 grab.py / app.py 对齐的常量 */
-const RETRY_WINDOW_S = 120;  // grab.py --window：开放后最多再试 120 秒
-const SLEEP_GAP_MS = 120e3;  // 两次心跳间隔超过 2 分钟：多半是电脑睡过去了
-const WEEK = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+export const RETRY_WINDOW_S = 120;  // grab.py --window：开放后最多再试 120 秒
+export const SLEEP_GAP_MS = 120e3;  // 两次心跳间隔超过 2 分钟：多半是电脑睡过去了
+export const WEEK = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 
 /* 引导内容版本：与软件版本（VERSION 文件）独立，内容有实质变化时 +1，
  * 完成或跳过过旧版的用户会在新版再自动弹一次；同版绝不重复自动弹。
  * 3：新工作台（决策 009 修订）由六步改为五步，启动时机改为登录成功且列表加载后。 */
-const TOUR_VERSION = 3;
+export const TOUR_VERSION = 3;
 /* GitHub 最新版本页：只有用户点按钮时才由后端用系统浏览器打开，启动时不联网检查 */
-const RELEASES_LATEST_URL = "https://github.com/Env0i/campus-activity-assistant/releases/latest";
+export const RELEASES_LATEST_URL = "https://github.com/Env0i/campus-activity-assistant/releases/latest";
 /* 五步主线（设计文档第 7 节）：时刻表 → 动手勾选 → 核对计划 → 开始以后 → 顶部状态。
  * target 对应 index.html 的 data-tour-target；「row」由 views/tour.js 现找一行可勾选的活动。
  * 只有勾选那一步可以真的点一行（interactive），其余步骤背景不可点；引导从不代替用户点任何东西。 */
-const TOUR_STEPS = [
+export const TOUR_STEPS = [
   { target: "list", title: "这是活动时刻表",
     text: "活动按开放时间排好。“预报名”等开放后自动提交，“立即报名”点开始后马上提交。上面可以搜索和筛选。" },
   { target: "row", interactive: true, title: "勾选想报的活动",
@@ -45,7 +44,7 @@ const TOUR_STEPS = [
  * 正文真源是 index.html 内嵌全文）。
  * 第六条是入口行：link 标记让 views/terms.js 渲染「现在就看」链接钮（Main:806），
  * 点它先收起首次说明框再开全文阅读器；末句照原型指路设置入口。 */
-const FIRST_USE_POINTS = [
+export const FIRST_USE_POINTS = [
   { title: "非官方工具",
     text: "只适用于一所目标学校，与学校、学校系统运营方及飞书均无隶属、合作或授权关系，不承诺报名成功。" },
   { title: "工具会直接调用学校接口",
@@ -63,7 +62,7 @@ const FIRST_USE_POINTS = [
 /* 升版改动摘要（TM09，设计文档 9.4，按 r8 正文第 8 节变更记录归纳成 7 条）。
  * 正文文字不改（全文与 docs 逐字一致的契约），「本版新增」用节标题上的 data-new 标出。
  * 条款更新框（#dlg-terms-update）的变更清单也用这一份数据（原型 Main:880 的 tu-list 版式）。 */
-const TERMS_CHANGES = [
+export const TERMS_CHANGES = [
   "新增「按规则自动加入」（默认关闭）：选中符合条件的新活动，开放前 10 分钟放进计划并到点提交，每选中一场都先通知你，开放前可撤掉",
   "自动加入会报你没逐场看过的活动，报上以后能否取消由学校决定",
   "本机会记下见过、选中、撤掉的活动编号和每天选中的场数，只存在这台电脑",
@@ -72,12 +71,12 @@ const TERMS_CHANGES = [
   "新增登录 Windows 后自动在后台启动（默认关）：开着时会在电脑启动项里写一项，重启前没跑完的计划只提醒不接着报",
   "工具改名为 Admit（原名校园活动预报名工具）：开始菜单与「应用和功能」里写「Admit 二课」，数据目录与安装位置不变",
 ];
-const TERMS_NEW_SECTIONS = {
+export const TERMS_NEW_SECTIONS = {
   agreement: ["5.", "8."],
   privacy: ["1.", "2."],
 };
 
-const S = {
+export const S = {
   items: [],
   byId: new Map(),
   rowEls: new Map(),
@@ -226,11 +225,14 @@ const S = {
   },
 };
 
+/* 活动按 id 取行：纯读 S.byId，不碰 DOM。 */
+export function findItem(id) { return S.byId.get(String(id)) || null; }
+
 /* 轮次 ID：同一轮的所有事件共享，旧轮迟到消息不得改写新轮 */
 
 /* ---------------------------------------------------------------- 小工具 */
 /* 从 controllers/tick.js 搬来：不碰 S、不碰 DOM 的小工具。 */
 
-function numOrNull(value) { return typeof value === "number" && isFinite(value) ? value : null; }
+export function numOrNull(value) { return typeof value === "number" && isFinite(value) ? value : null; }
 
-function msg(error) { return String((error && error.message) || error || "未知错误"); }
+export function msg(error) { return String((error && error.message) || error || "未知错误"); }

@@ -1,3 +1,6 @@
+import { businessNowMs } from "../clock/state.js";
+import { S } from "../shell/state-store.js";
+import { schoolParts, startOfDay, whenText } from "../shell/state-time.js";
 /* 登录三态的还原与剩余时间估算：纯推导，不碰 DOM、不发请求。 */
 
 /* 登录三态还原与剩余估算（只展示，不参与放行）。 */
@@ -68,4 +71,11 @@ export function loginEstimateText() {
       : "已过预计时间，以学校校验为准";
   }
   return loginEstimateShort() + "（按登录后 10 小时估，以学校为准）";
+}
+
+/* 上次校验时刻：bootstrap.login / check 事件里的 last_check_at（北京时间文本）。
+ * 登录胶囊与登录详情卡共用。 */
+export function lastCheckText() {
+  const at = String(S.login.lastCheckAt || "");
+  return at ? at.slice(-8, -3) || at : "";
 }

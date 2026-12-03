@@ -35,12 +35,6 @@
       "local/infrastructure/login/login_relay.py": {
         "value": 717
       },
-      "local/ui/app.js": {
-        "value": 509
-      },
-      "local/ui/controllers/refresh.js": {
-        "value": 595
-      },
       "local/infrastructure/update/update_check.py": {
         "value": 548
       },
@@ -114,7 +108,7 @@
       "local/ui/m/ui/ui-sync.js::ingest": {
         "value": 100
       },
-      "local/ui/controllers/refresh.js::refresh": {
+      "local/ui/features/list/actions-refresh.js::refresh": {
         "value": 67
       },
       "local/app.py::Api.bootstrap": {
@@ -150,7 +144,7 @@
       "local/infrastructure/signup/signup_signing.py::_encrypt_block_cng": {
         "value": 100
       },
-      "local/ui/app.js::boot": {
+      "local/ui/features/shell/actions-boot.js::boot": {
         "value": 77
       },
       "local/ui/features/terms/actions.js::acceptTerms.#anon1": {

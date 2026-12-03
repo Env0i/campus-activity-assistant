@@ -1,3 +1,6 @@
+import { api, hasBridge } from "./actions-bridge.js";
+import { S } from "./state-store.js";
+import { addLog } from "./view-log.js";
 /* 偏好保存队列（防抖 + flush）。 */
 function flushPrefs() {
   if (S.saveBusy || !hasBridge() || !Object.keys(S.savePending).length) return Promise.resolve();

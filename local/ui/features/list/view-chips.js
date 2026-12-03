@@ -1,3 +1,6 @@
+import { bnowS } from "../clock/state.js";
+import { isEligibleForPlan } from "./state-filters.js";
+import { S } from "../shell/state-store.js";
 /* 筛选条状态胶囊计数呈现。 */
 export function paintChips() {
   /* 状态胶囊带计数（原型样式）：可报名/已报名/全部按全量数据算；

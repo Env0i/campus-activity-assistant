@@ -1,3 +1,8 @@
+import { setAutoJoinReloadPort } from "../../shared/ports.js";
+import { $ } from "../../shared/dom.js";
+import { api, hasBridge } from "./actions-bridge.js";
+import { filtered } from "../list/state-filters.js";
+import { S, msg } from "./state-store.js";
 import { openTerms } from "../terms/actions.js";
 import { savePrefs } from "./actions-prefs.js";
 import { toggleClockPop } from "../clock/view-pop.js";
@@ -223,3 +228,6 @@ export function autoJoinEditing(on) {
   if (!hasBridge()) return;
   api("auto_join_editing", !!on).catch(() => {});
 }
+
+/* 条款同意后让自动加入面板重读一次：条款层不反向 import 本模块，走端口。 */
+setAutoJoinReloadPort(() => { void receiveAutoJoin({ reload: true }); });

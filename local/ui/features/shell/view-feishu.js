@@ -1,3 +1,5 @@
+import { $ } from "../../shared/dom.js";
+import { S } from "./state-store.js";
 /* 设置「程序」组的飞书提醒：标题行状态点、折叠展开与就地反馈。 */
 
 /* 输入框只在打开抽屉时对齐已保存的地址（syncInput），平时不覆盖正在输入的草稿；

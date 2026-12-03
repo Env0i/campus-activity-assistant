@@ -1,3 +1,7 @@
+import { $ } from "../../shared/dom.js";
+import { api, hasBridge } from "../shell/actions-bridge.js";
+import { CLOCK_POLL_MS, CLOCK_SYNC_FAILURE, _monoMs, clockPopOpenNow, clockSnapshotFields } from "./state.js";
+import { S, msg } from "../shell/state-store.js";
 import { paintClockPopFeedback, renderClockPop } from "./view-pop.js";
 import { render } from "../shell/actions-render.js";
 import { updateControls } from "../plan/view-controls.js";

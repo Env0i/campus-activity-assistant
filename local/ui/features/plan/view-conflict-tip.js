@@ -1,3 +1,7 @@
+import { $ } from "../../shared/dom.js";
+import { armedTaskByActivity } from "../list/state-filters.js";
+import { S, findItem } from "../shell/state-store.js";
+import { esc } from "../shell/state-time.js";
 import { conflictTipModel } from "./state-conflict.js";
 import { clashOf } from "../list/view-list.js";
 

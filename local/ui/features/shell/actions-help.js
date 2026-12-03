@@ -1,3 +1,7 @@
+import { $ } from "../../shared/dom.js";
+import { api } from "./actions-bridge.js";
+import { S, msg } from "./state-store.js";
+import { addLog } from "./view-log.js";
 import { startTour } from "./actions-tour.js";
 import { paintUpdate } from "../update/view.js";
 import { savePrefs } from "./actions-prefs.js";

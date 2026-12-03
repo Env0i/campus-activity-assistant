@@ -1,3 +1,8 @@
+import { $ } from "../../shared/dom.js";
+import { filtered, isEligibleForPlan, selectedItems } from "./state-filters.js";
+import { activityTimeText } from "./state-labels.js";
+import { S, findItem } from "../shell/state-store.js";
+import { toTs } from "../shell/state-time.js";
 import { setResult } from "../shell/view-result.js";
 import { savePrefs } from "../shell/actions-prefs.js";
 import { tipClose, tipKey, tipPair } from "../plan/view-conflict-tip.js";

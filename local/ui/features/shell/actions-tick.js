@@ -1,3 +1,11 @@
+import { setRenderTickPort } from "../../shared/ports.js";
+import { addLogFresh } from "./view-log.js";
+import { api } from "./actions-bridge.js";
+import { _monoMs, bnowS, businessNowMs, clockPopOpenNow } from "../clock/state.js";
+import { leftOf, leftTextOf, stateOf } from "../list/state-labels.js";
+import { S, SLEEP_GAP_MS, findItem, msg } from "./state-store.js";
+import { cssEscape, durText, hm } from "./state-time.js";
+import { addLog } from "./view-log.js";
 import { paintList, paintRail } from "../list/view-list.js";
 import { paintFreshness } from "../list/view-refresh.js";
 import { canCancelNow } from "../plan/state-conflict.js";
@@ -147,3 +155,6 @@ function leftText(hours) { return hours >= 1 ? Math.round(hours) + " 小时" : M
  * 界面上的「学校时刻」一律用这套格式化。 */
 
 export { lastBeat, noteSleepGap, tick, receiveSecondOpen, doCheck, stripLabel, cleanReason, grabHint, leftText };
+
+/* 渲染完补一拍心跳：渲染层不能反向 import 本模块，走端口。 */
+setRenderTickPort(tick);

@@ -1,3 +1,7 @@
+import { $ } from "../../shared/dom.js";
+import { businessNowMs } from "../clock/state.js";
+import { isEligibleForPlan, signStartPending, signedClash, validateSelection } from "../list/state-filters.js";
+import { S, findItem } from "../shell/state-store.js";
 import { cancelBlock } from "./state-conflict.js";
 
 /* 计划栏按钮门禁的视图。 */

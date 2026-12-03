@@ -1,3 +1,5 @@
+import { S } from "../shell/state-store.js";
+import { toTs } from "../shell/state-time.js";
 /* 按规则自动加入的纯状态投影（只读状态与活动数据，不碰 DOM、不发请求）。 */
 import { availableTypes, normalizeTypeFilter } from "../list/state-types.js";
 

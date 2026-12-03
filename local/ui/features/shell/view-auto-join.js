@@ -1,3 +1,5 @@
+import { $ } from "../../shared/dom.js";
+import { S } from "./state-store.js";
 /* 设置里的「自动加入」组与首次开启确认框（纯 DOM 呈现，不发请求）。 */
 import { autoJoinConfirmTypesText, autoJoinPrereqBanner, autoJoinPrereqRows, autoJoinStatusText, autoJoinTypeChoices, normalizeAutoJoinSettings } from "../plan/state-auto-join.js";
 

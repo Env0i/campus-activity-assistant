@@ -1,3 +1,8 @@
+import { $ } from "../../shared/dom.js";
+import { api, hasBridge } from "./actions-bridge.js";
+import { bnowS } from "../clock/state.js";
+import { S, msg } from "./state-store.js";
+import { addLog } from "./view-log.js";
 /* 「登录 Windows 后自动启动」与「上次计划没跑完」的编排层。
  * 开关走两次桥接调用：第一次不带 confirmed，后端要确认时回 need_confirm，
  * 用户在确认框里点「打开自动启动」才带 confirmed=true 再调一次。 */

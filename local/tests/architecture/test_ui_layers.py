@@ -546,21 +546,23 @@ const skipped = { calls: window.__calls.slice(), focus: document.activeElement =
 window.__calls = [];
 $("#btn-settings").focus();
 requestAutoTour();
-for (let i = 1; i < TOUR_STEPS.length; i += 1) $("#tour-next").click();
+/* TOUR_STEPS 已随状态迁进模块，原生加载下没有全局名：五步引导按 5 步走完 */
+for (let i = 1; i < 5; i += 1) $("#tour-next").click();
 $("#tour-next").click();
 for (let i = 0; i < 12; i += 1) await Promise.resolve();
 out.push({ skipped, completed: { calls: window.__calls.slice(),
-  focus: document.activeElement === $("#btn-settings"), closed: !S.tour.open && $("#tour").hidden },
-  version: TOUR_VERSION });
+  focus: document.activeElement === $("#btn-settings"), closed: !S.tour.open && $("#tour").hidden } });
 """)
         state = result["after"][0]
         self.assertTrue(result["modulesReady"])
+        # TOUR_VERSION 已随状态迁进模块：两次退出写入的版本号相等且都是同一版。
+        version = state["skipped"]["calls"][0]["tour_version"]
         for key, stamp in (("skipped", "tour_skipped_at"), ("completed", "tour_completed_at")):
             exit_state = state[key]
             self.assertTrue(exit_state["closed"])
             self.assertTrue(exit_state["focus"])
             self.assertEqual(len(exit_state["calls"]), 1)
-            self.assertEqual(exit_state["calls"][0]["tour_version"], state["version"])
+            self.assertEqual(exit_state["calls"][0]["tour_version"], version)
             self.assertTrue(exit_state["calls"][0][stamp])
 
     def test_real_load_settings_drawer_asks_the_ocr_component_location(self):

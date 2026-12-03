@@ -1,3 +1,5 @@
+import { $ } from "../../shared/dom.js";
+import { api } from "../shell/actions-bridge.js";
 /* 组件的编排层：组件的动作方法包（取位置、打开与关闭导入弹窗、选文件、自检、
  * 安装、打开所在文件夹、下载、取消下载）；发桥接请求的方法都放在这一层。 */
 

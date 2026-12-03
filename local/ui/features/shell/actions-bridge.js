@@ -1,9 +1,10 @@
+import { _monoMs } from "../clock/state.js";
 /* pywebview 桥接端口：api/hasBridge/waitForBridge。 */
-function hasBridge() {
+export function hasBridge() {
   return !!(window.pywebview && window.pywebview.api);
 }
 
-function api(name, ...args) {
+export function api(name, ...args) {
   if (!hasBridge()) return Promise.reject(new Error("页面没有连接本机程序"));
   const fn = window.pywebview.api[name];
   if (typeof fn !== "function") return Promise.reject(new Error("本机程序不支持：" + name));
@@ -14,7 +15,7 @@ function api(name, ...args) {
   }
 }
 
-function waitForBridge(timeoutMs) {
+export function waitForBridge(timeoutMs) {
   const limit = typeof timeoutMs === "number" ? timeoutMs : 15000;
   return new Promise((resolve) => {
     /* 15 秒承诺是经过时长：系统墙钟跳变不得提前或延后它 */

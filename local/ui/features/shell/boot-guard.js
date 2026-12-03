@@ -39,3 +39,5 @@
     document.body.insertBefore(tip, document.body.firstChild);
   }, 10000);
 })();
+
+export const bootGuardInstalled = true;

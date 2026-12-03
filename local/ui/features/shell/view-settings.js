@@ -1,3 +1,5 @@
+import { $ } from "../../shared/dom.js";
+import { S } from "./state-store.js";
 import { termsAccepted } from "../terms/state.js";
 
 /* 设置抽屉（决策 011 修订、014）：右侧抽屉，顶部分组跳转（高级功能 / 登录 / 程序）。

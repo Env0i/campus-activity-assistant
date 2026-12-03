@@ -1,3 +1,9 @@
+import { $ } from "../../shared/dom.js";
+import { businessNowMs } from "../clock/state.js";
+import { groupSelected, selectedItems, validateSelection } from "../list/state-filters.js";
+import { activityTimeText, modeOf } from "../list/state-labels.js";
+import { S } from "../shell/state-store.js";
+import { esc, hmsDay, toTs } from "../shell/state-time.js";
 import { termsUpdateMode } from "../terms/view.js";
 
 /* 计划栏草稿段的视图：地点开关、检查条、还差一步、票区与门禁推导。 */

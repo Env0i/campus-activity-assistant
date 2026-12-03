@@ -1,3 +1,13 @@
+import { setStartCheckSettledPort } from "../../shared/ports.js";
+import { noteRoundError } from "../list/actions-refresh.js";
+import { ingestBootstrapPlan, notePlanGeneration } from "./actions-sync.js";
+import { $ } from "../../shared/dom.js";
+import { api } from "../shell/actions-bridge.js";
+import { isEligibleForPlan, selectedItems, validateSelection } from "../list/state-filters.js";
+import { modeOf } from "../list/state-labels.js";
+import { S, findItem, msg } from "../shell/state-store.js";
+import { esc, shortTime } from "../shell/state-time.js";
+import { addLog } from "../shell/view-log.js";
 import { setResult } from "../shell/view-result.js";
 import { noteTermsRequired, openTerms } from "../terms/actions.js";
 import { setBusy } from "../shell/actions-render.js";
@@ -413,3 +423,6 @@ function showPlanError(text, conflicts, errors) {
   }
   setResult({ ok: false, title: "计划没能开始", text: (messages.length ? "上面列出了每一场的问题。" : "") + (text || "先处理提示，再试一次。") });
 }
+
+/* 登录结论落地后要取消「等校验」重试：登录层不能反向 import 本模块，走端口。 */
+setStartCheckSettledPort(notifyStartCheckSettled);

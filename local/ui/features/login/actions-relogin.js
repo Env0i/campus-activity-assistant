@@ -1,3 +1,9 @@
+import { refresh } from "../list/actions-refresh.js";
+import { closeStatusCards } from "../shell/view-status-cards.js";
+import { $ } from "../../shared/dom.js";
+import { api } from "../shell/actions-bridge.js";
+import { S, msg } from "../shell/state-store.js";
+import { addLog } from "../shell/view-log.js";
 import { doCheck } from "../shell/actions-tick.js";
 
 /* 重新登录对话框的编排：开与关、发请求、轮询浏览器登录、把每一处控件接到动作上。 */

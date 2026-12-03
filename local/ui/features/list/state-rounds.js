@@ -1,3 +1,5 @@
+import { _monoMs } from "../clock/state.js";
+import { S } from "../shell/state-store.js";
 /* 刷新轮次所有权与缓存（去重、迟到轮丢弃）+ 登录存在性判据。 */
 export function newRoundId(prefix) {
   return prefix + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);

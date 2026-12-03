@@ -1,3 +1,8 @@
+import { armedTaskByActivity, conflictIds, isEligibleForPlan, nextOpen, rewardChips, selectedClash, signStartPending, signedClash } from "./state-filters.js";
+import { leftOf, leftTextOf, modeOf, modeText, signStartKnown, stateOf } from "./state-labels.js";
+import { missedBySleep } from "./state-missed.js";
+import { S } from "../shell/state-store.js";
+import { durText, esc, validActivityTime } from "../shell/state-time.js";
 import { canCancelNow, cancelBlock, cancelResultView, refundFlag } from "../plan/state-conflict.js";
 
 /* 时间轴节点与四层卡片视图拼装（纯 DOM 字符串，状态判定借由 state-timeline）。 */

@@ -1,3 +1,5 @@
+import { $ } from "../../shared/dom.js";
+import { S } from "../shell/state-store.js";
 import { revealHelpStatus } from "../shell/view-help.js";
 
 /* 更新通道呈现：状态文案、检查时间、新版本块、进度块与动作区显隐（只读 S.update，不发桥接）。 */

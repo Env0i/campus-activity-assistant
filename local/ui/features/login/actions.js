@@ -1,3 +1,4 @@
+import { S, numOrNull } from "../shell/state-store.js";
 import { paintRail, refreshLoginEmptyState } from "../list/view-list.js";
 import { render } from "../shell/actions-render.js";
 /* 登录状态的统一写入与重画：改完状态后按顺序把受影响的视图刷一遍。 */
@@ -7,7 +8,7 @@ import { paintClockStatus } from "../clock/view.js";
 import { AUTO_STATES } from "./state-machine.js";
 import { paintBoardActions, paintSelected } from "../plan/view.js";
 import { paintBanners } from "../shell/view-banners.js";
-import { notifyStartCheckSettled } from "../plan/actions-start.js";
+import { runStartCheckSettledPort } from "../../shared/ports.js";
 
 /* 自动登录态只认后端给的 auto_state：电脑那边在不在登、转没转人工、多久后重试只有后端知道，
  * 前端从中继快照或结论去猜会和后端对不上。S.autoLogin 只是 state === "running" 的镜像，
@@ -83,5 +84,5 @@ export function syncLoginDependentView() {
   paintClockStatus();
   refreshLoginEmptyState();
   render();
-  notifyStartCheckSettled();
+  runStartCheckSettledPort();
 }

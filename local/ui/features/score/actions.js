@@ -1,3 +1,6 @@
+import { $ } from "../../shared/dom.js";
+import { api } from "../shell/actions-bridge.js";
+import { S, msg } from "../shell/state-store.js";
 import { savePrefs } from "../shell/actions-prefs.js";
 
 /* 我的二课编排层：开合抽屉、发一次只读查询、就地改学校要求与我的目标并保存。

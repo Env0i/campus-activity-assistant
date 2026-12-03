@@ -342,7 +342,7 @@ out.push({ ui: clockUiState(), hint: clockRetryText(), due: clockRetryDueText(),
         self.assertIsNone(row["now"], "校时失败时不得回退系统时间")
 
     def test_backoff_fields_and_copy_are_wired_through_ui(self):
-        state_js = (LOCAL / "ui" / "state" / "clock.js").read_text(encoding="utf-8")
+        state_js = (LOCAL / "ui" / "features" / "clock" / "state.js").read_text(encoding="utf-8")
         pop_js = (LOCAL / "ui" / "features" / "clock" / "view-pop.js").read_text(encoding="utf-8")
         top_js = (LOCAL / "ui" / "features" / "clock" / "view.js").read_text(encoding="utf-8")
         html = (LOCAL / "ui" / "index.html").read_text(encoding="utf-8")
@@ -675,7 +675,7 @@ class ErrorFeedbackContractTests(unittest.TestCase):
 
     def test_apply_activities_failure_has_no_result_popup(self):
         """列表失败收尾不生成同义结果框：失败原话留给列表空态做唯一完整说明。"""
-        js = (LOCAL / "ui/controllers/refresh.js").read_text(encoding="utf-8")
+        js = read("ui/controllers/refresh.js")
         start = js.index("function applyActivities(")
         body = js[start:js.index("function checkRoundOpen(", start)]
         self.assertNotIn("setResult(", body,
@@ -1216,7 +1216,7 @@ class ErrorFeedbackRoundtripContractTests(unittest.TestCase):
     """FB4 接线的静态契约：四入口消费、轮次协议、提交中标志。"""
 
     def test_apply_activities_consumes_runtime_error(self):
-        js = (LOCAL / "ui/controllers/refresh.js").read_text(encoding="utf-8")
+        js = read("ui/controllers/refresh.js")
         start = js.index("function applyActivities(")
         body = js[start:js.index("function checkRoundOpen(", start)]
         self.assertIn("noteRoundError(res.runtime_error)", body,
@@ -5363,7 +5363,9 @@ class OpenDataContractTests(unittest.TestCase):
         """前端成功分支只引用 res.path；登录文件名不得出现在处理块里。"""
         js = read("ui/app.js")
         start = js.index('$("#btn-help-data").addEventListener')
-        end = js.index("window.addEventListener(\"resize\"", start)
+        end = js.find("window.addEventListener(\"resize\"", start)
+        if end < 0:
+            end = len(js)
         block = js[start:end]
         for banned in ("session.json", "storage_state", "token"):
             self.assertNotIn(banned, block,
@@ -5920,7 +5922,8 @@ class WindowCloseChoiceContractTests(unittest.TestCase):
         main = (LOCAL / "ui" / "main.js").read_text(encoding="utf-8")
         self.assertIn('from "./features/shell/actions-window-close.js"', main)
         self.assertEqual(main.count("wireWindowClose();"), 1)
-        self.assertLess(main.index("installLegacyGlobals();"), main.index("wireWindowClose();"))
+        # 事件对象由 actions-backend 模块先于入口 body 挂好（静态 import 求值序），
+        # 关窗对话框的按钮接线在 main.js body 里，晚于后端事件对象建立。
         self.assertLess(main.index("wireWindowClose();"), main.index("window.__replayBackendQueue();"))
         self.assertIn(".dlg-check", self.css)
 
@@ -6296,7 +6299,7 @@ out.push({ ids, counts, selected: Array.from(S.selected) });
         self.assertEqual(r["counts"], {"ok": 1, "full": 1, "pending": 0, "bad": 1, "missed": 0, "canceled": 0},
                          "名额已满单列，不算未成功")
         self.assertEqual(r["selected"], ["x1"])
-        labels = read("ui/state/labels.js")
+        labels = read("ui/features/plan/state-task.js")
         self.assertIn('if (stop === "full") return "is-neutral";', labels, "名额已满用中性色，不是失败红")
 
     def test_four_empty_states_do_not_mix(self):
@@ -6883,7 +6886,7 @@ class TermsGateFailClosedTests(unittest.TestCase):
         html = read("ui/index.html")
         select = html.split('id="retry-for"', 1)[1].split("</select>", 1)[0]
         html_values = [int(v) for v in re.findall(r'<option value="(-?\d+)"', select)]
-        store = read("ui/state/store.js")
+        store = read("ui/features/shell/state-store.js")
         block = store.split("retryOptions:", 1)[1].split("choices:", 1)[1]
         block = block.split("]", 1)[0]
         store_values = [int(v) for v in re.findall(r"value:\s*(-?\d+)", block)]
@@ -7215,7 +7218,7 @@ class TermsConsentContractTests(unittest.TestCase):
         self.assertIn("暂不使用", html)
         self.assertIn("看完整条款", html, "条款更新框的完整条款入口")
         # 「现在就看」由 views/terms.js 从 store 的 FIRST_USE_POINTS 第六条渲染（原型 Main:806）
-        self.assertIn("现在就看", read("ui/state/store.js"),
+        self.assertIn("现在就看", read("ui/features/shell/state-store.js"),
                       "首次说明框的完整条款入口句在六条要点数据里")
         self.assertNotIn('id="btn-terms-full"', html, "要点/全文切换钮已随要点视图删除")
         # 完整条款必须覆盖两份文档各自全部节（拆开后各自从 1 编号）
@@ -10332,7 +10335,7 @@ out.push({ savingBlocked, unconfirmedLeave, declined: S.terms.declined,
     def test_first_use_points_data_and_rendering(self):
         """FU02：六条要点在 store（数据）与渲染（6 条 li、第六条带「现在就看」
         链接钮），关键句与 r5 正文一致（decisions 第 2 条）。"""
-        store = read("ui/state/store.js")
+        store = read("ui/features/shell/state-store.js")
         # 抽两条钉关键词：第 1 条的目标学校限定、第 5 条的对外通信三类口径
         self.assertIn("只适用于一所目标学校", store)
         self.assertIn("访问 GitHub", store, "对外通信按 r6 隐私第 3 节四类口径（GitHub 下载）")
@@ -10400,7 +10403,7 @@ class FeishuReminderSettingContractTests(unittest.TestCase):
         self.html = read("ui/index.html")
         self.actions = read("ui/features/shell/actions-settings.js")
         self.view = read("ui/features/shell/view-feishu.js")
-        self.store = read("ui/state/store.js")
+        self.store = read("ui/features/shell/state-store.js")
         self.app = read("ui/app.js")
 
     def test_section_has_address_input_and_two_buttons_before_local_data(self):
@@ -10970,7 +10973,7 @@ out.push({ body, rules: (body.match(/class="rule/g) || []).length,
         self.assertNotIn("还差", r["body"])
 
     def test_terms_changes_lists_five_entries_with_second_classroom(self):
-        store = read("ui/state/store.js")
+        store = read("ui/features/shell/state-store.js")
         block = re.search(r"const TERMS_CHANGES = \[(.*?)\n\];", store, re.S)
         self.assertIsNotNone(block, "条款变更清单要留在 store 里")
         items = re.findall(r'^  "(.*)",?$', block.group(1), re.M)

@@ -1,7 +1,11 @@
+import { bnowS } from "../clock/state.js";
+import { activityTimeText, leftOf, modeOf, signStartKnown, stateOf } from "./state-labels.js";
+import { matchesTypeFilter } from "./state-types.js";
+import { S, findItem } from "../shell/state-store.js";
+import { esc, hm, startOfDay, toTs } from "../shell/state-time.js";
 /* 列表归一化、筛选/三态、选择与校验纯规则。 */
-function findItem(id) { return S.byId.get(String(id)) || null; }
 
-function normalize(raw) {
+export function normalize(raw) {
   const item = Object.assign({}, raw || {});
   item.id = String(item.id == null ? "" : item.id);
   item.name = String(item.name || "活动");
@@ -23,7 +27,7 @@ function normalize(raw) {
   return item;
 }
 
-function triState(value) {
+export function triState(value) {
   if (value === true || value === false) return value;
   if (typeof value === "number" && (value === 0 || value === 1)) return value === 1;
   const text = String(value == null ? "" : value).trim().toLowerCase();
@@ -32,14 +36,14 @@ function triState(value) {
   return null;
 }
 
-function matchesFlag(value, filter) {
+export function matchesFlag(value, filter) {
   /* 需要和无需都排除未知（null）；全部保留未知 */
   if (filter === "all") return true;
   if (value === null) return false;
   return filter === "yes" ? value === true : value === false;
 }
 
-function requirementFlags(item) {
+export function requirementFlags(item) {
   /* 真实字段来自详情接口：签到/签退要求 + 时间段。
    * 未知（null）分两种：详情还没回来 →「同步中」；详情已确认没有数据 →「待确认」。
    * 只有明确 false 才写「无需」，绝不把未知说成无需。 */
@@ -67,7 +71,7 @@ function requirementFlags(item) {
  * 详情没回来是「奖励同步中」；回来了但学校没给才是「未公布」；0 是真实回答，照实写 0。
  * 宽档（>= 720px）在名字右侧放两枚小标签（rewardChips），窄档（< 720px）改在 .sub 行里放一个内联块
  * （rewardInline）；两份都输出，由 CSS 媒体查询二选一显示。 */
-function rewardOf(item) {
+export function rewardOf(item) {
   const num = (value) => {
     if (value === null || value === undefined || value === "") return "";
     const n = Number(value);
@@ -80,7 +84,7 @@ function rewardOf(item) {
   return { pend: pend, pts: pts, wage: wage, title: title };
 }
 
-function rewardChips(item) {
+export function rewardChips(item) {
   if (!item) return "";
   const rw = rewardOf(item);
   if (rw.pend) return '<span class="rw" title="' + esc(rw.title) + '"><span class="rw-p">奖励同步中</span></span>';
@@ -90,7 +94,7 @@ function rewardChips(item) {
   return '<span class="rw" title="' + esc(rw.title) + '">' + ptsChip + wageChip + "</span>";
 }
 
-function rewardInline(item) {
+export function rewardInline(item) {
   if (!item) return "";
   const rw = rewardOf(item);
   const text = rw.pend ? "奖励同步中" :
@@ -98,12 +102,12 @@ function rewardInline(item) {
   return '<span class="' + (rw.pend ? "rw-i p" : "rw-i") + '" title="' + esc(rw.title) + '">' + esc(text) + "</span>";
 }
 
-function selectedItems() {
+export function selectedItems() {
   return Array.from(S.selected).map((id) => findItem(id)).filter(Boolean);
 }
 
 /* 筛选只影响可见行：全局下一场、冲突检查、计划都用 S.items，不用这里的输出 */
-function filtered() {
+export function filtered() {
   const keyword = S.filter.q.trim().toLowerCase();
   const now = bnowS();   // 未校准时为 null：today/week 筛选不生效（不误筛空）
   const rows = S.items.filter((item) => {
@@ -135,7 +139,7 @@ function filtered() {
 
 /* 可加入执行计划的统一判据：未报名且未截止（已截止只能查看）。
  * 列表计数、芯片计数、大屏指标、下一场与复选框门禁共用这一份。 */
-function isEligibleForPlan(item) {
+export function isEligibleForPlan(item) {
   return !!item && !item.signed && modeOf(item) !== "closed";
 }
 
@@ -143,7 +147,7 @@ function isEligibleForPlan(item) {
  * 复选框禁用。只认学校没给开放时刻的行：开放时刻已知、只是本机时钟暂不可用的行（待校准，
  * 原型 ClockDown / ClockHold 里照常可勾）不在内；已开放（open）的行立即可报，也不在内。
  * 开始计划时 validateSelection 的「报名开放时间待确认」是第二道门，这里只管勾选。 */
-function signStartPending(item) {
+export function signStartPending(item) {
   return isEligibleForPlan(item) && !signStartKnown(item) && leftOf(item) === null && stateOf(item) !== "open";
 }
 
@@ -151,7 +155,7 @@ function signStartPending(item) {
  * 返回 openId（已开放未截止）与 futureId（最近的未来场次）：
  * 存在开放活动时大屏与快捷选择优先 openId，只有没有开放活动才轮到
  * 未来场次；已截止活动不参与下一场。 */
-function nextOpen() {
+export function nextOpen() {
   const now = bnowS();
   if (now == null) return { best: null, openNow: false, bestId: null,
                            openId: null, futureId: null };  // 未校准：完整空目标，不让 undefined 冒充有效值
@@ -181,7 +185,7 @@ function nextOpen() {
            openId: openId, futureId: futureId };
 }
 
-function groupSelected(items) {
+export function groupSelected(items) {
   const groups = new Map();
   items.slice().sort((a, b) => (toTs(a.sign_start) || Infinity) - (toTs(b.sign_start) || Infinity)).forEach((item) => {
     const key = item.sign_start || "";
@@ -191,7 +195,7 @@ function groupSelected(items) {
   return Array.from(groups.values());
 }
 
-function validateSelection() {
+export function validateSelection() {
   const errors = [];
   const conflicts = [];
   const items = selectedItems();
@@ -245,7 +249,7 @@ function validateSelection() {
 
 /* 与已报名活动举办时间重叠的那一场（没有返回 null）：和 validateSelection 同一套半开区间比较。
  * 时刻表据此直接禁选并写明冲突对象，不等勾上以后再报错。 */
-function signedClash(item) {
+export function signedClash(item) {
   if (!item || item.signed) return null;
   const start = toTs(item.act_start);
   const end = toTs(item.act_end);
@@ -259,66 +263,21 @@ function signedClash(item) {
 }
 
 /* 已选场次里和它时间重叠的另一场（没有返回 null），只用于行内说明 */
-function selectedClash(item) {
+export function selectedClash(item) {
   const id = String(item && item.id);
   const hit = validateSelection().conflicts.find((c) => String(c.left.id) === id || String(c.right.id) === id);
   if (!hit) return null;
   return String(hit.left.id) === id ? hit.right : hit.left;
 }
 
-/* 电脑睡眠期间到点、没提交过的场次：时刻表标「错过了」，仍可重新勾选（还开着就能立即报名）。
- * 睡眠窗口来自心跳间隔（controllers/tick.js），场次必须是上一份计划里的、而且没成功。 */
-function missedBySleep(item) {
-  const win = S.sleepWindow;
-  if (!win || !item || item.signed) return false;
-  const open = toTs(item.sign_start);
-  if (open === null || open < win.from || open > win.to) return false;
-  let missed = false;
-  S.plan.tasks.forEach((task) => {
-    if (String(task.activity_id) !== String(item.id)) return;
-    const status = String(task.status || "");
-    if (status !== "success" && status !== "already_signed" && !(Number(task.attempts) > 0)) missed = true;
-  });
-  return missed;
-}
-
-/* LS21 睡眠横幅点名的场次：计划里、开放时刻落在睡眠窗口内、没成功也没提交过的那几场。
- * 判据就是 missedBySleep（行级「错过了」同一条）：列表里已经没有这一场时，用任务自带的名字和开放时刻顶上。 */
-function sleepMissedNames() {
-  const names = [];
-  const seen = new Set();
-  S.plan.tasks.forEach((task) => {
-    const id = String(task.activity_id);
-    if (seen.has(id)) return;
-    seen.add(id);
-    const item = findItem(id) || { id: id, name: task.name, sign_start: task.sign_start, signed: false };
-    if (missedBySleep(item)) names.push(String(item.name || task.name || "这一场活动"));
-  });
-  return names;
-}
-
-/* LS22 / PB15 结果页与任务卡的「错过了」：一场任务结束了、没成功、睡眠窗口盖住了它的开放时刻。
- * 判据复用 missedBySleep（行级、横幅、结果页只有这一条，不另写一套）；只在这几处收窄：
- *  - 只认 failed：取消是用户的动作（含停止计划后没提交的），不翻成「错过了」；
- *  - attempts > 0 的说明已经提交过，不是没提交。
- * 所以一场任务不会同时落进「错过了」和别的计数（resultCounts 里它在 failed 之前被拦下）。 */
-function taskMissedBySleep(task) {
-  if (!task || String(task.status || "") !== "failed") return false;
-  if (Number(task.attempts) > 0) return false;
-  if (typeof verifiedSigned === "function" && verifiedSigned(task)) return false;
-  const id = String(task.activity_id);
-  const item = findItem(id) || { id: id, name: task.name, sign_start: task.sign_start, signed: false };
-  return missedBySleep(item);
-}
-
-function conflictIds() {
+export function conflictIds() {
   const ids = new Set();
   validateSelection().conflicts.forEach((conflict) => { ids.add(String(conflict.left.id)); ids.add(String(conflict.right.id)); });
   return ids;
 }
 
 /* 计划里正在提交的那一场：行内黑竖条 + 提交中标签 */
-function armedTaskByActivity(id) {
+export function armedTaskByActivity(id) {
   if (!S.plan.tasks.size) return null;
   let found = null;
   S.plan.tasks.forEach((task) => {
@@ -327,7 +286,7 @@ function armedTaskByActivity(id) {
   return found;
 }
 
-function uniqueErrors(errors) {
+export function uniqueErrors(errors) {
   const seen = new Set();
   return errors.filter((error) => {
     const key = error.title + "\n" + error.text;

@@ -1,21 +1,35 @@
+import { paintCardCaret, paintStatusCardHint } from "./view-status-common.js";
+import { setPaintStatusCardsPort } from "../../shared/ports.js";
+import { clockPopOpenNow } from "../clock/state.js";
+import { closeClockPop, toggleClockPop } from "../clock/view-pop.js";
+import { paintClockStatus } from "../clock/view.js";
+import { loginEstimateText } from "../login/state.js";
+import { paintLogin } from "../login/view.js";
+import { phoneLinkView } from "../phone-access/state-link.js";
+import { PhonePanel, phoneLinkedNow } from "../phone-access/state.js";
+import { S } from "./state-store.js";
+import { esc } from "./state-time.js";
+import { paintBanners } from "./view-banners.js";
+import { termsLocked } from "../terms/state.js";
+import { $ } from "../../shared/dom.js";
 /* 顶栏三张状态详情卡（北京时间 / 登录 / 手机，决策 014 第 3 条）：
  * 悬停约 0.2 秒打开、移开关闭，点击固定，Esc 关闭；卡片贴在各自按钮下面，窄档铺满宽度。
  * 时间卡沿用 views/clock-pop.js 的渲染，这里只管登录卡、手机卡和三张卡共用的开合规则。
  * 卡里只写后端快照里有的东西：登录只写「预计有效」（锚点 + 10 小时估，纯提示，
  * 不参与放行或过期判定；决策 006 修订 2026-11-09），
  * 手机状态只读 PhonePanel.state（phone_access_state 快照）。 */
-const STATUS_HOVER_MS = 200;
-const STATUS_CARDS = {
+export const STATUS_HOVER_MS = 200;
+export const STATUS_CARDS = {
   clock: { button: "#clock", pop: "#clock-pop" },
   login: { button: "#pill", pop: "#login-pop" },
   phone: { button: "#phone-badge", pop: "#phone-pop" },
 };
 
-function statusCardOpen() {
+export function statusCardOpen() {
   return S.statusCard ? S.statusCard.kind : "";
 }
 
-function openStatusCard(kind, pinned) {
+export function openStatusCard(kind, pinned) {
   const spec = STATUS_CARDS[kind];
   if (!spec) return;
   if (pinned && S.collapsedBanner) {
@@ -50,7 +64,7 @@ function openStatusCard(kind, pinned) {
   paintStatusCardHint();
 }
 
-function closeStatusCards(restoreFocus) {
+export function closeStatusCards(restoreFocus) {
   const current = S.statusCard;
   S.statusCard = null;
   paintStatusCardHint();
@@ -68,7 +82,7 @@ function closeStatusCards(restoreFocus) {
   }
 }
 
-function placeStatusCard(kind) {
+export function placeStatusCard(kind) {
   const spec = STATUS_CARDS[kind];
   const pop = $(spec.pop);
   const button = $(spec.button);
@@ -80,65 +94,31 @@ function placeStatusCard(kind) {
   paintCardCaret(pop, button);
 }
 
-/* 卡片顶边的小三角（样式 .pop-card::before 画）：对准触发按钮中心，横向夹在 [18, 卡宽−18]。
- * 卡片自己是滚动容器，负坐标的绝对定位子元素会被裁掉，所以三角用 position:fixed 画、
- * --caret-x/--caret-y 都是视口坐标：先在卡内夹好横向落点，再加上卡片左边写进去
- * （fixed 元素的 left 按视口消费，写卡内坐标会整体左移一个卡片左边距）；
- * 纵坐标 = 卡顶 − 6（方片转 45° 后中心正好压在卡顶边上，下半片藏在深色头后面）。
- * 沙箱的 style 是普通对象，没有 setProperty，退回按名赋值；宽度不足 720 画不画由样式管。 */
-function paintCardCaret(pop, button) {
-  if (!pop.getBoundingClientRect || !button.getBoundingClientRect) return;
-  const b = button.getBoundingClientRect();
-  const p = pop.getBoundingClientRect();
-  const inCard = Math.max(18, Math.min(pop.offsetWidth - 18, (b.left + b.width / 2) - p.left));
-  const top = parseFloat(pop.style.top) || p.top;
-  const write = (name, value) => {
-    if (typeof pop.style.setProperty === "function") pop.style.setProperty(name, value);
-    else pop.style[name] = value;
-  };
-  write("--caret-x", Math.round(p.left + inCard) + "px");
-  write("--caret-y", Math.round(top - 6) + "px");
-}
-
-function renderStatusCard(kind) {
+export function renderStatusCard(kind) {
   if (kind === "login") renderLoginCard();
   else if (kind === "phone") renderPhoneCard();
 }
 
 /* 卡片内容随状态变化重画：打开着的卡跟着刷新，关着的不动 */
-function paintStatusCards() {
+export function paintStatusCards() {
   const kind = statusCardOpen();
   if (kind === "login" || kind === "phone") renderStatusCard(kind);
   paintStatusCardHint();
   paintPhoneBadge();
 }
 
-/* 页脚提示随开合方式换词：悬停打开提醒「点一下可以固定」，固定后提醒「Esc 关闭」。
- * 三张卡同一来源（S.statusCard.pinned，时间卡也挂在它上面），收着时全部清空。 */
-function paintStatusCardHint() {
-  const text = S.statusCard ? (S.statusCard.pinned ? "Esc 关闭" : "点一下可以固定") : "";
-  ["#clock-pop-hint", "#login-pop-hint", "#phone-pop-hint"].forEach((sel) => {
-    const cell = $(sel);
-    if (cell) cell.textContent = text;
-  });
-}
-
-function cardRows(rows) {
+export function cardRows(rows) {
   return rows.map((row) => "<dt>" + esc(row[0]) + "</dt><dd>" + esc(row[1]) + "</dd>").join("");
 }
 
-/* 上次校验时刻：bootstrap.login / check 事件里的 last_check_at（北京时间文本） */
-function lastCheckText() {
-  const at = String(S.login.lastCheckAt || "");
-  return at ? at.slice(-8, -3) || at : "";
-}
 
-const LOGIN_CARD_BIG = {
+
+export const LOGIN_CARD_BIG = {
   ok: "登录有效", bad: "登录已失效", none: "还没登录", unknown: "暂时无法确认",
   checking: "正在检查", pending: "正在登录", demo: "演示模式", terms: "等同意条款",
 };
 /* 阶段覆盖只换与胶囊同步的标签和大字，详情卡其余信息沿用结论状态。 */
-const LOGIN_CARD_PHASES = {
+export const LOGIN_CARD_PHASES = {
   rechecking: { tone: "ok", big: "登录有效" },
   needs_code: { tone: "warn", big: "要你输验证码" },
 };
@@ -146,7 +126,7 @@ const LOGIN_CARD_PHASES = {
 /* 条款门下这张卡没有可做的事：两只学校动作按钮仍按决策 013 禁用，这里只是把它们收起来——
  * 灰着又点不动的按钮比看不见更像坏了。留下的只有「为什么停着」和唯一能走的那一步。
  * 「已保存的登录还在」只对登录过的人成立：从没登录过的人看到它就是假话。 */
-function paintLoginCardTermsHold() {
+export function paintLoginCardTermsHold() {
   $("#login-pop-chip-text").textContent = S.terms.unknown ? "等确认条款" : "等同意条款";
   $("#login-pop-big").textContent = "暂停检查";
   $("#login-pop-sub").textContent = "同意条款后才会检查登录状态";
@@ -156,7 +136,7 @@ function paintLoginCardTermsHold() {
 }
 
 /* 卡片底部的三只按钮：条款门下只留「查看条款」，出了条款门回到两只学校动作。 */
-function paintLoginCardActions(paused) {
+export function paintLoginCardActions(paused) {
   const check = $("#btn-login-check");
   const login = $("#btn-login");
   const terms = $("#btn-login-terms");
@@ -168,14 +148,14 @@ function paintLoginCardActions(paused) {
 /* 「失效以后」的账号事实：读与 features/plan/state-draft.js 的 autoLoginCredential 同一份快照
  * （PhonePanel.state.advanced 优先，否则 S.advanced，取 credential）；那份模块不返回 staged，
  * 这里就地读全 saved、staged、ocr_ready、paused，不改那份模块。 */
-function loginCredentialFacts() {
+export function loginCredentialFacts() {
   const adv = (typeof PhonePanel !== "undefined" && PhonePanel.state && PhonePanel.state.advanced)
     || S.advanced || {};
   const cred = adv.credential || {};
   return { saved: !!cred.saved, staged: !!cred.staged, ocrReady: !!cred.ocr_ready, paused: !!cred.paused };
 }
 
-function loginAfterExpireText() {
+export function loginAfterExpireText() {
   const cred = loginCredentialFacts();
   const hasAccount = (cred.saved || cred.staged) && !cred.paused;
   if (!hasAccount) return "要重新登录";
@@ -183,12 +163,12 @@ function loginAfterExpireText() {
 }
 
 /* 「手机重新登录」只在手机访问开着且有配对手机时讲：没人能去手机页点了，这行就是空话 */
-function phoneReloginReady() {
+export function phoneReloginReady() {
   const state = phoneSnapshot();
   return !!state.running && Number(state.paired_count || 0) > 0;
 }
 
-function renderLoginCard() {
+export function renderLoginCard() {
   const view = S.login.view || { state: "none", text: "未登录", note: "" };
   const phaseLook = LOGIN_CARD_PHASES[view.phase];
   const tone = phaseLook ? phaseLook.tone
@@ -226,11 +206,11 @@ function renderLoginCard() {
 
 /* 手机访问的快照挂在 features 里，由 legacy-globals 挂回 window 给普通脚本用；
  * 这里直接写 PhonePanel（挂回后的全局名），typeof 兜住启动早期还没挂上的那一瞬。 */
-function phoneSnapshot() {
+export function phoneSnapshot() {
   return typeof PhonePanel === "undefined" ? {} : (PhonePanel.state || {});
 }
 
-function phonePending() {
+export function phonePending() {
   return typeof PhonePanel === "undefined" ? "" : String(PhonePanel.pending || "");
 }
 
@@ -241,7 +221,7 @@ function phonePending() {
  *   等手机连接              琥珀底，手机图标慢闪
  *   已断开 · N 分钟前       灰底，带时间
  * 没开就收起；配对与否与标识无关，点进详情卡才看得到。 */
-function phoneBadgeLook() {
+export function phoneBadgeLook() {
   const state = phoneSnapshot();
   const view = phoneLinkView(state);
   const pending = phonePending();
@@ -253,7 +233,7 @@ function phoneBadgeLook() {
   return { show: view.link !== "off", link: view.link, text: view.title, tone: view.tone, busy: false };
 }
 
-function paintPhoneBadge() {
+export function paintPhoneBadge() {
   const badge = $("#phone-badge");
   if (!badge) return;
   const look = phoneBadgeLook();
@@ -271,24 +251,24 @@ function paintPhoneBadge() {
 }
 
 /* 详情卡的三句话：副句随连接状态走，底部提醒随通道走（临时地址会变、程序退出手机就打不开） */
-const PHONE_CARD_SUB = {
+export const PHONE_CARD_SUB = {
   waiting: "用手机扫码打开页面，再输入配对码",
   connected: "在手机上能看活动、开始和停止计划",
   disconnected: "手机一段时间没来访问，不算出错；手机回来会自动变成已连接",
 };
-const PHONE_CARD_NOTE = {
+export const PHONE_CARD_NOTE = {
   cloudflare: "这是临时地址，关闭访问或重启程序后就会变，手机要重新扫码配对。",
   tailscale: "程序退出后手机就打不开了。想在外面随时用，关窗口时选最小化或隐藏到后台。",
 };
 
 /* 配对码还剩多久：「m:ss」。这里不引 features 里的同名函数——普通脚本只能看挂回 window 的名字，
  * 为一个倒计时多挂一个全局不划算，格式只有这一行。 */
-function countdown(seconds) {
+export function countdown(seconds) {
   const left = Math.max(0, Math.floor(Number(seconds) || 0));
   return Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
 }
 
-function phoneCardRows(state, view, paired) {
+export function phoneCardRows(state, view, paired) {
   if (!state.running) return [];
   const cf = state.channel === "cloudflare";
   const rows = [
@@ -307,7 +287,7 @@ function phoneCardRows(state, view, paired) {
   return rows;
 }
 
-function renderPhoneCard() {
+export function renderPhoneCard() {
   const state = phoneSnapshot();
   const view = phoneLinkView(state);
   const paired = phoneLinkedNow(state);
@@ -327,7 +307,7 @@ function renderPhoneCard() {
   $("#phone-pop-rows").innerHTML = cardRows(phoneCardRows(state, view, paired));
 }
 
-function wireStatusCards() {
+export function wireStatusCards() {
   Object.keys(STATUS_CARDS).forEach((kind) => {
     const spec = STATUS_CARDS[kind];
     const button = $(spec.button);
@@ -374,3 +354,6 @@ function wireStatusCards() {
   });
 
 }
+
+/* 登录视图改状态后要重画打开着的详情卡：登录层不能反向 import 本模块，走端口。 */
+setPaintStatusCardsPort(paintStatusCards);
