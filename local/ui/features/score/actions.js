@@ -7,6 +7,8 @@ import { savePrefs } from "../shell/actions-prefs.js";
  * 查询只走 second_classroom 这一个桥接方法（后端在一次性 worker 里读学校接口），
  * 结果只放在 S.score.data 里，不写界面缓存、不进日志（决策 020）。 */
 import { closeSettings } from "../shell/actions-settings.js";
+import { paintAutoJoinSettings } from "../shell/view-auto-join.js";
+import { render } from "../shell/actions-render.js";
 import { paintScore, refreshEditState } from "./view.js";
 import { draftFrom, goalsFor, goalsFromDraft, goalsPatch } from "./state.js";
 
@@ -87,6 +89,8 @@ export function queryScore(term) {
       S.score.errorText = (res && res.text) || "查询没有返回结果，稍后再试。";
     }
     paintScore();
+    paintAutoJoinSettings();
+    render();
   }).catch((error) => {
     if (seq !== S.score.seq) return;
     S.score.loading = false;
@@ -122,6 +126,8 @@ function stopEdit() {
   S.score.editing = false;
   S.score.draft = null;
   paintScore();
+  paintAutoJoinSettings();
+  render();
 }
 
 /* 全部清空只清草稿：学校要求与我的目标都归零，点保存才写进 ui.json */
@@ -141,6 +147,8 @@ function saveDraft() {
   S.score.editing = false;
   S.score.draft = null;
   paintScore();
+  paintAutoJoinSettings();
+  render();
 }
 
 function onInput(event) {

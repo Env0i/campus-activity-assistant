@@ -11072,5 +11072,70 @@ out.push($("#banners").innerHTML);
             self.assertIn('api("%s"' % name, scripts, "前端要调用桥接方法 %s" % name)
 
 
+class ScoreGapAutoJoinIntegrationTests(unittest.TestCase):
+    """学分缺口 × 自动加入联动：纯内存缺口投影、卡片徽章与一键对齐规则类型。"""
+
+    def test_score_gaps_and_card_badge_only_show_for_open_or_waiting_shortfalls(self):
+        res = run_js(r"""
+S.prefs = { score_goals: { by_term: { "2026-2027 第一学期": {
+  school: { total: 60, categories: { sxcz: 10, sjxx: 10, jycy: 6 } }
+} } } };
+out.push(scoreGaps(S.score, S.prefs));
+S.score.data = { term: "2026-2027 第一学期", report: { total: 83, categories: [
+  { key: "sxcz", name: "思想成长", score: 8, passed: false },
+  { key: "sjxx", name: "实践学习", score: 12, passed: true },
+  { key: "jycy", name: "就业创业", score: 4, passed: false },
+  { key: "sswh", name: "宿舍文化", score: 2, passed: false },
+  { key: "ydjk", name: "运动健康", score: 0, passed: false },
+] } };
+out.push(scoreGaps(S.score, S.prefs));
+const waiting = { id: "a1", name: "讲座", type: "思想成长", sign_start: "2026-12-04 13:00:00",
+  sign_end: "2026-12-05 13:00:00", act_start: "2026-12-06 14:00:00", act_end: "2026-12-06 16:00:00", signed: false };
+const signed = Object.assign({}, waiting, { id: "a2", signed: true });
+out.push(buildCardHtml(waiting, "waiting", false, false, false, false, null));
+out.push(buildCardHtml(signed, "signed", false, false, false, false, null));
+""")
+        self.assertFalse(res[0]["ready"])
+        self.assertEqual(res[1]["types"], ["思想成长", "就业创业", "宿舍文化"])
+        self.assertEqual(res[1]["byType"]["思想成长"]["text"], "缺 2 分")
+        self.assertEqual(res[1]["byType"]["宿舍文化"]["text"], "补分")
+        self.assertNotIn("运动健康", res[1]["byType"])
+        self.assertIn('class="gap-tag"', res[2])
+        self.assertIn("缺 2 分", res[2])
+        self.assertNotIn('class="gap-tag"', res[3])
+
+    def test_auto_join_align_gaps_button_updates_rule_types(self):
+        res = run_js(r"""
+const calls = [];
+window.pywebview = { api: { set_auto_join: (p) => { calls.push(p); return Promise.resolve({ ok: true, state: { settings: p } }); } } };
+S.autoJoin = { settings: { enabled: false, types: ["实践学习"] }, missing: [], picked: [], notices: [] };
+paintAutoJoinSettings();
+const beforeHidden = $("#btn-aj-align-gaps").hidden;
+S.prefs = { score_goals: { by_term: { "2026-2027 第一学期": {
+  school: { total: 60, categories: { sxcz: 10, jycy: 6 } }
+} } } };
+S.score.data = { term: "2026-2027 第一学期", report: { total: 83, categories: [
+  { key: "sxcz", name: "思想成长", score: 8, passed: false },
+  { key: "sjxx", name: "实践学习", score: 12, passed: true },
+  { key: "jycy", name: "就业创业", score: 4, passed: false },
+] } };
+paintAutoJoinSettings();
+const shown = !$("#btn-aj-align-gaps").hidden;
+const noteText = $("#aj-gap-note").textContent;
+$("#btn-aj-align-gaps").click();
+await Promise.resolve();
+await Promise.resolve();
+out.push({ beforeHidden, shown, noteText, calls, afterText: $("#btn-aj-align-gaps").textContent, afterDisabled: $("#btn-aj-align-gaps").disabled });
+""")
+        got = res[0]
+        self.assertTrue(got["beforeHidden"])
+        self.assertTrue(got["shown"])
+        self.assertIn("来自“我的二课”：思想成长差 2 分、就业创业差 2 分", got["noteText"])
+        self.assertEqual(len(got["calls"]), 1)
+        self.assertEqual(got["calls"][0]["types"], ["思想成长", "就业创业"])
+        self.assertEqual(got["afterText"], "已按缺口勾选")
+        self.assertTrue(got["afterDisabled"])
+
+
 if __name__ == "__main__":
     unittest.main()

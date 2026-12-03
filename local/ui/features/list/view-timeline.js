@@ -10,6 +10,7 @@ import { taskDisplayLabel } from "../plan/state-task.js";
 import { termsLocked } from "../terms/state.js";
 import { attendanceCells, buildTimelineNodes, cardCancelUntilText, cardSignEndText, compactActText, isSoonCountdown, missedLayer4Text } from "./state-timeline.js";
 import { activityTypeOf } from "./state-types.js";
+import { scoreGaps } from "../score/state.js";
 import { appendButtonHtml, ruleCardClass, ruleLayer4Html, ruleTagHtml } from "../plan/view-rule.js";
 
 /* 与已报名活动重叠、需要显示「不可加入」的行：只限等待开放 / 开放中的未报名行（原型 clash 条件）；
@@ -93,6 +94,11 @@ function cardClasses(item, state, selected, invalid, conflict, clash, armed) {
 function cardLayer2Html(item, state, armed) {
   const typeText = activityTypeOf(item);
   const parts = ['<span class="type-tag" title="' + esc(typeText) + '">' + esc(typeText) + "</span>"];
+  /* 我的二课学分缺口轻徽章：仅对未报名、未截止的活动显示，数据只取本次运行内存 */
+  if (state === "waiting" || state === "open") {
+    const gap = scoreGaps(S.score, S.prefs).byType[typeText];
+    if (gap) parts.push('<span class="gap-tag" title="我的二课该类当前缺口">' + esc(gap.text) + "</span>");
+  }
   /* 活动行显示自己的执行模式：预报名 / 立即报名（抢名额）；已截止由状态格标示 */
   if (state === "waiting" || state === "open") {
     const mode = modeOf(item);

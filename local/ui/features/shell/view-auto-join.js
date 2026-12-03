@@ -2,6 +2,45 @@ import { $ } from "../../shared/dom.js";
 import { S } from "./state-store.js";
 /* 设置里的「自动加入」组与首次开启确认框（纯 DOM 呈现，不发请求）。 */
 import { autoJoinConfirmTypesText, autoJoinPrereqBanner, autoJoinPrereqRows, autoJoinStatusText, autoJoinTypeChoices, normalizeAutoJoinSettings } from "../plan/state-auto-join.js";
+import { scoreGaps } from "../score/state.js";
+
+function sameTypeSet(a, b) {
+  const x = Array.isArray(a) ? a : [];
+  const y = Array.isArray(b) ? b : [];
+  return x.length === y.length && x.every((item) => y.indexOf(item) >= 0);
+}
+
+function paintAutoJoinGapAction(cfg, isDemo) {
+  const btn = $("#btn-aj-align-gaps");
+  const note = $("#aj-gap-note");
+  if (!btn && !note) return;
+  const gaps = scoreGaps(S.score, S.prefs);
+  if (!gaps.ready) {
+    if (btn) btn.hidden = true;
+    if (note) { note.hidden = true; note.textContent = ""; }
+    return;
+  }
+  if (!gaps.types.length) {
+    if (btn) btn.hidden = true;
+    if (note) { note.hidden = false; note.textContent = "我的二课四类可报名活动均已达标。"; }
+    return;
+  }
+  const aligned = sameTypeSet(cfg.types, gaps.types);
+  if (btn) {
+    btn.hidden = false;
+    btn.disabled = !!isDemo || aligned;
+    btn.title = isDemo ? "演示模式不保存自动加入设置" : "";
+    btn.textContent = aligned ? "已按缺口勾选" : "按当前缺口勾选";
+  }
+  if (note) {
+    note.hidden = false;
+    const allUnlined = gaps.types.every((t) => !(gaps.byType[t].need > 0));
+    const list = gaps.types.map((t) => gaps.byType[t].detail).join("、");
+    note.textContent = allUnlined
+      ? "来自“我的二课”：" + list + "还没达标"
+      : "来自“我的二课”：" + list;
+  }
+}
 
 function paintAutoJoinTypes(cfg) {
   const box = $("#aj-types");
@@ -67,6 +106,7 @@ export function paintAutoJoinSettings() {
     if (txtEl) txtEl.textContent = autoJoinStatusText(aj);
   }
   paintAutoJoinTypes(cfg);
+  paintAutoJoinGapAction(cfg, isDemo);
   const noCancel = $("#aj-skip-no-cancel");
   if (noCancel) noCancel.checked = !!cfg.skip_no_cancel;
   const limitSel = $("#aj-daily-limit");

@@ -9,6 +9,7 @@ import { toggleClockPop } from "../clock/view-pop.js";
 
 /* 按规则自动加入的设置编排与事件接收。 */
 import { normalizeAutoJoinSettings, mergeAutoJoinState } from "../plan/state-auto-join.js";
+import { scoreGaps } from "../score/state.js";
 import { toggleTypeValue } from "../list/state-types.js";
 import { paintChips } from "../list/view-chips.js";
 import { closeAutoJoinConfirmDialog, openAutoJoinConfirmDialog, paintAutoJoinSettings } from "./view-auto-join.js";
@@ -99,6 +100,15 @@ export function wireAutoJoinSettings() {
       const cfg = normalizeAutoJoinSettings((S.autoJoin || {}).settings);
       const nextTypes = toggleTypeValue(cfg.types, btn.dataset.ajType);
       void submitAutoJoin(Object.assign({}, cfg, { types: nextTypes }));
+    });
+  }
+  const alignBtn = $("#btn-aj-align-gaps");
+  if (alignBtn) {
+    alignBtn.addEventListener("click", () => {
+      const gaps = scoreGaps(S.score, S.prefs);
+      if (!gaps.ready || !gaps.types.length) return;
+      const cfg = normalizeAutoJoinSettings((S.autoJoin || {}).settings);
+      void submitAutoJoin(Object.assign({}, cfg, { types: gaps.types.slice() }));
     });
   }
   const noCancel = $("#aj-skip-no-cancel");

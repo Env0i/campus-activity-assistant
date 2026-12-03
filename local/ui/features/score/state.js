@@ -216,3 +216,34 @@ export function itemsSummary(items) {
 function sumPoints(rows) {
   return rows.reduce((acc, row) => acc + (Number(row.points) || 0), 0);
 }
+
+/* 可报名四类活动与「我的二课」缺口联动（纯内存投影，不落盘，守决策 020）：
+ * 仅在本次运行已查过成绩单时生效；设了最低分按「未达线」算，未设线按学校判定「不合格」算。 */
+const SIGNUP_GAP_TYPES = ["思想成长", "实践学习", "就业创业", "宿舍文化"];
+
+export function scoreGaps(scoreState, prefs) {
+  const report = scoreState && scoreState.data && scoreState.data.report;
+  if (!report || !Array.isArray(report.categories)) {
+    return { ready: false, byType: {}, types: [] };
+  }
+  const term = (scoreState.data && scoreState.data.term) || scoreState.term || "";
+  const sum = summarize(report, goalsFor(prefs, term));
+  const byName = {};
+  sum.rows.forEach((row) => { byName[String(row.name || "").trim()] = row; });
+  const byType = {};
+  const types = [];
+  SIGNUP_GAP_TYPES.forEach((name) => {
+    const row = byName[name];
+    if (!row) return;
+    const short = row.belowLine || (row.line === null && !row.passed);
+    if (!short) return;
+    byType[name] = {
+      name: name,
+      need: row.need,
+      text: row.need > 0 ? "缺 " + fmt(row.need, true) + " 分" : "补分",
+      detail: row.need > 0 ? name + "差 " + fmt(row.need, true) + " 分" : name,
+    };
+    types.push(name);
+  });
+  return { ready: true, byType: byType, types: types };
+}
