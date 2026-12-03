@@ -36,16 +36,19 @@ class FeatureSpec:
     package: str
     module: str
     description: str
+    pip_spec: str = ""
 
 
 FEATURES = {
     PHONE_CONTROL: FeatureSpec(
         PHONE_CONTROL, "手机控制", "segno", "segno",
         "二维码、远程通道和手机控制台。",
+        pip_spec="segno>=1.6",
     ),
     RELOGIN_OCR: FeatureSpec(
         RELOGIN_OCR, "验证码识别", "ddddocr", "ddddocr",
         "保存本机凭据并自动识别验证码；未安装时仍可人工输入。",
+        pip_spec="ddddocr>=1.6.1",
     ),
 }
 
@@ -303,7 +306,7 @@ def install_feature(
     exe = str(python_executable or sys.executable)
     try:
         completed = runner(
-            [exe, "-m", "pip", "install", spec.package],
+            [exe, "-m", "pip", "install", spec.pip_spec or spec.package],
             check=False, capture_output=True, text=True, timeout=300,
         )
     except Exception as exc:  # noqa: BLE001

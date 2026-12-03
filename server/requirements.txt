@@ -3,16 +3,21 @@
 # 只有「本机手动登录 / 本机抢报名」这类要开浏览器的场景才需要 Playwright：
 #   python -m pip install -r requirements.txt
 #   python -m playwright install chromium
-#
-# 服务器上的无人值守登录用的是 Node 版 playwright（见 deploy/ 与 docs/LOGIN.md），
-# 不依赖本文件。
 playwright>=1.40
 
-# 无人值守登录（deploy/auto_login.py）的验证码识别主引擎，可选但要装：
-# 装上识别率约 95%，没装会静默退回纯 Tesseract（约 70%），表现为「能用，但一夜失手几次」。
-# 纯 CPU 可跑，服务器实测 ddddocr 1.6.1 + onnxruntime 占约 200MB 内存。
+# 无人值守登录（deploy/auto_login.py）不在上面的「仅标准库」范围里：
+# 它的验证码预处理骨干 numpy + pillow 由两条识别引擎（ddddocr 主引擎与
+# Tesseract 兜底）共用，缺装时 timer 拉起即崩，所以在下面显式声明；
+# 未装 ddddocr 时只有识别主引擎退回纯 Tesseract（约 70%），表现为「能用，
+# 但一夜失手几次」。纯 CPU 可跑，服务器实测 ddddocr 1.6.1 + onnxruntime
+# 占约 200MB 内存。
 #   python -m pip install ddddocr
 ddddocr>=1.6.1
+
+# 验证码预处理骨干：两条识别引擎共用，缺装 auto_login 导入即崩。
+# pillow 下限与本机版一致；numpy 版本跟随 ddddocr 的依赖约束，不单独设下限。
+pillow>=9.0
+numpy
 
 # 服务器直发报名（deploy/signup/signup_signing.py）AES-128-ECB 签名，仅用于报名签名。
 # 下限按线上实测：Ubuntu 22.04 apt 自带的 3.4.8 已用对拍样例验证可用，不必用 pip 升级系统包。

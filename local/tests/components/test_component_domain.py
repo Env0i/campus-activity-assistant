@@ -119,6 +119,8 @@ class RegistryContractTests(unittest.TestCase):
         self.assertEqual(set(af.FEATURES), {af.PHONE_CONTROL, af.RELOGIN_OCR})
         self.assertEqual(af.FEATURES[af.PHONE_CONTROL].package, "segno")
         self.assertEqual(af.FEATURES[af.RELOGIN_OCR].package, "ddddocr")
+        self.assertEqual(af.FEATURES[af.PHONE_CONTROL].pip_spec, "segno>=1.6")
+        self.assertEqual(af.FEATURES[af.RELOGIN_OCR].pip_spec, "ddddocr>=1.6.1")
         self.assertTrue(af.allowed_feature(af.PHONE_CONTROL))
         self.assertFalse(af.allowed_feature("segno"))
         self.assertFalse(af.allowed_feature("os"))
@@ -141,7 +143,7 @@ class RegistryContractTests(unittest.TestCase):
         af.install_feature(af.PHONE_CONTROL, runner=runner)
         self.assertEqual(len(runner.calls), 1)
         args = runner.calls[0][0]
-        self.assertEqual(args[1:], ["-m", "pip", "install", "segno"])
+        self.assertEqual(args[1:], ["-m", "pip", "install", "segno>=1.6"])
         self.assertEqual(runner.calls[0][1].get("timeout"), 300)
 
 

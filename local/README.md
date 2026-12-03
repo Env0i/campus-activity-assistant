@@ -43,7 +43,7 @@
 | 步骤 | 动作 |
 |---|---|
 | 1 | 检查 Python 版本（没装会提示去哪下、要勾哪个选项） |
-| 2 | 装依赖 `playwright` + `pillow` + `pywebview`（默认源失败自动换清华镜像） |
+| 2 | 装依赖 `playwright` + `pywebview`（默认源失败自动换清华镜像） |
 | 3 | 下载浏览器内核（失败换国内镜像；再失败就用你电脑上的 Chrome） |
 | 4 | 自检：能不能拉起浏览器、能不能连上学校站点 |
 
@@ -331,7 +331,6 @@ WebView2 运行时 Windows 10/11 一般自带；万一窗口是空白，装一�
 | 双击 bat 窗口一闪就没 | 先双击 `install.bat` 跑一遍，它会说明缺什么；也可以 Win+R 输 `cmd`，把 bat 拖进去回车，看完整报错 |
 | `[X] 没有找到 Python` | 装 Python 时没勾 "Add python.exe to PATH"，重装或手动把 Python 加进 PATH |
 | `[X] 依赖没装好（缺 playwright）` | 双击 `install.bat` |
-| 界面报 `ModuleNotFoundError: No module named 'PIL'` | 老版本装过依赖，重跑一次 `install.bat` 补上 pillow |
 | `[X] 登录态已失效` | 学校接口返回 4001（约 17 小时后），重做第 1 步；网络不通只会显示「登录待确认」，不会要求重登 |
 | 界面打不开 / 双击后没反应 | 先用 `install.bat` 自检；或在 local 目录运行 `python app.py` 看报错；窗口空白多半是缺 WebView2 运行时 |
 | `[i] 没有可报名（未报名且已公布报名时间）的活动` | 活动还没公布报名时间，或你都已经报了 |
@@ -368,7 +367,7 @@ local/
 │  ├─ views/                DOM 呈现（list/board/login/clock/clock-pop/log/selection/terms/help/update/tour）
 │  └─ app.js                唯一入口：初始化、window.onBackend 事件绑定
 ├─ ui/                      界面源码（README 不再依赖截图文件）
-├─ requirements.txt         依赖清单：playwright + pillow + pywebview；pywebview 锁定 6.2.1
+├─ requirements.txt         依赖清单：playwright + pywebview；pywebview 锁定 6.2.1
 ├─ config.example.json      配置模板：复制成 config.json，填写目标学校 site.base（可选再填 webhook）
 ├─ build/                   打包脚本（开发者在仓库根运行，产物在 ../dist/）
 │  ├─ make_portable.py      打绿色版用（历史形态；产物在 ../dist/campus-grab-portable/）

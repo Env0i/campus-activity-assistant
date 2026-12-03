@@ -158,8 +158,9 @@
 本机版按 Clean/Hexagonal 方向分层，依赖只准向下；各层按功能分子目录，三层用同一套功能名：
 
 ```
-ui/（WebView 界面）→ app.py（Api 外观/组合根）→ application/（用例）→ domain/（纯规则）
+ui/（WebView 界面）→ app.py（Api 外观/存量组合根）→ application/（用例）→ domain/（纯规则）
                                                    └→ infrastructure/（副作用适配器，由外观注入端口）
+组合根接线（新功能）：local/composition/（按功能分文件，工厂经 app 模块对象取名字注入）
 ```
 
 | 层 | 模块 | 做什么 | 谁调用 | 依赖什么 |
@@ -198,6 +199,12 @@ ui/（WebView 界面）→ app.py（Api 外观/组合根）→ application/（�
 组合根分两处：`app.py` 只放对外桥接方法、条款与启动入口，服务的组装与端口接线在
 `local/composition/`（按功能分文件，工厂经 app 模块对象取名字，测试按 `app.X` 打的补丁
 照常生效）。新功能的接线写进 composition，`app.py` 只加桥接方法。
+
+组合根的**装配期副作用恰两处**：`composition/wiring_plan.py` 的 `build_auto_join`
+（开关打开时恢复自动加入，起守护线程）与 `composition/wiring_login.py` 的
+`build_auto_relogin`（起自动重登监视器线程）。另有装配前启动流
+`composition/startup_background.py`（后台启动的藏窗、分离进程转交与启动项修正），
+它不在 wiring 函数内——排查启动行为时别把这份清单当成全部启动路径。
 
 前端脚本按 index.html 的加载序执行（保持原 app.js 的顶层初始化依赖；views/terms.js、
 views/update.js 排在各自的消费者之前（更新用例已迁入 `features/update/actions.js`）），app.js 只保留 boot 初始化、

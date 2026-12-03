@@ -185,8 +185,8 @@ python tools/release/rehearse_upgrade.py --client-ref v<上一版本号> --base-
 
 ### 两个产品，各自一份学校知识
 
-- `local/`（Windows 图形界面）和 `server/`（Linux cron、systemd、飞书机器人）不共享运行时代码，两边各有一份 `site_target.py` 和学校请求代码。改学校接口契约时，两边都要查。
-- 脱敏后的接口样例在 `contracts/school-api/`，`test_school_contract` 用它核对。
+- `local/`（Windows 图形界面）和 `server/`（Linux cron、systemd、飞书机器人）不共享运行时代码，两边各有一份 `site_target.py`（分别在 `local/infrastructure/school/` 与 `server/scripts/lib/`）和学校请求代码。改学校接口契约时，两边都要查。
+- 脱敏后的接口样例在 `contracts/school-api/`，`local/tests/school/test_school_contract.py` 用它核对，服务器侧对拍在 `server/tests/test_fetch_contract_samples.py`。
 - 接口清单和 4001 失效的语义见 `docs/ARCHITECTURE.md`。
 
 ### 本机版：界面进程加一次性 worker 进程
@@ -216,7 +216,7 @@ python tools/release/rehearse_upgrade.py --client-ref v<上一版本号> --base-
 - **数据目录**：由 `runtime_paths` 决定。
   - 源码态在 `local/data/`，冻结态在 `%LOCALAPPDATA%\TianSoftActivityPreRegistration\data`，`CAMPUS_DATA_DIR` 可以覆盖。
   - 登录态只经 `grab.save_session` 写入，它用进程内锁加跨进程文件锁。
-- **站点地址**：由 `site_target` 按下面的顺序取，取到即止。
+- **站点地址**：由 `site_target`（本机版在 `local/infrastructure/school/site_target.py`，服务器版在 `server/scripts/lib/site_target.py`）按下面的顺序取，取到即止。
   1. `SCHOOL_ORIGIN`
   2. `config.json` 的 `site.base`
   3. 构建时由 `tools/release/release.py` 生成的 `_site_build.py`（不入库）

@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -420,6 +421,47 @@ class ContractHealthTests(unittest.TestCase):
         svc._record_contract_warnings({"stderr": stderr})
         self.assertEqual(svc.contract_warnings, ["listActivity 缺少字段：hdmc"])
         self.assertEqual(len([e for e in events if e[0] == "log"]), 1)
+
+
+class ActivityTypeSyncContractTests(unittest.TestCase):
+    """桌面端类型清单与机器人识别词的集合同步守卫（纯文本断言，不进 node 沙箱）。
+
+    AGENTS「学校的固定事实」要求 local/ui/features/list/state-types.js 的
+    SCHOOL_ACTIVITY_TYPES 与 server/bot/bot.js 的 TYPE_WORDS「同步这一份」。
+    TYPE_WORDS 是 [识别词, 类型名] 对数组，顺序是识别优先级、与桌面清单顺序
+    不同，所以只比类型名集合（取每对的第二个元素），识别词不在比对范围。
+    """
+
+    @staticmethod
+    def _read(rel_path):
+        return (LOCAL.parent / rel_path).read_text(encoding="utf-8")
+
+    @staticmethod
+    def _school_activity_types(source):
+        matched = re.search(r"SCHOOL_ACTIVITY_TYPES\s*=\s*\[([^\]]*)\]", source)
+        if matched is None:
+            return set()
+        return set(re.findall(r'"([^"]+)"', matched.group(1)))
+
+    @staticmethod
+    def _bot_type_names(source):
+        matched = re.search(r"TYPE_WORDS\s*=\s*(\[.*?\]);", source, re.S)
+        if matched is None:
+            return set()
+        pairs = re.findall(
+            r"\[\s*['\"]([^'\"]+)['\"]\s*,\s*['\"]([^'\"]+)['\"]\s*\]",
+            matched.group(1))
+        return {name for _word, name in pairs}
+
+    def test_bot_type_words_cover_the_same_school_types(self):
+        types = self._school_activity_types(
+            self._read("local/ui/features/list/state-types.js"))
+        bot_names = self._bot_type_names(self._read("server/bot/bot.js"))
+        self.assertTrue(types, "没抽到桌面清单，正则需要跟着源码改")
+        self.assertTrue(bot_names, "没抽到机器人 TYPE_WORDS，正则需要跟着源码改")
+        self.assertEqual(
+            bot_names, types,
+            "机器人识别词的类型名与桌面清单漂移了：按 AGENTS「学校的固定事实」两边同步改")
 
 
 if __name__ == "__main__":

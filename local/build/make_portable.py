@@ -7,7 +7,7 @@
     python local/build/make_portable.py            # 产物在仓库根 dist/campus-grab-portable/
     python local/build/make_portable.py --keep     # 保留上次的 python/ 目录，只换应用文件
 
-做法：官方嵌入式 Python（含 tkinter 的补齐件）+ 在这台机器上 pip 装 playwright/pillow，
+做法：官方嵌入式 Python（含 tkinter 的补齐件）+ 在这台机器上 pip 装 playwright，
 再把 grab.py / app.py / ui 拷进去。浏览器不打包——Windows 10/11 自带 Edge，
 grab.py 会按 Chrome → Edge → 自带内核的顺序找，省掉 150MB+。
 
@@ -38,7 +38,7 @@ EMBED_SOURCES = [
 GET_PIP = "https://bootstrap.pypa.io/get-pip.py"
 PIP_INDEX = "https://pypi.tuna.tsinghua.edu.cn/simple"
 # 要与 requirements.txt 保持一致，test_dependency_pins 会比对
-PIP_PACKAGES = ["playwright>=1.40", "pillow>=9.0", "pywebview==6.2.1", "bottle==0.13.4", "proxy-tools==0.1.0", "pythonnet==3.2.1", "clr-loader==0.3.1"]
+PIP_PACKAGES = ["playwright>=1.40", "pywebview==6.2.1", "bottle==0.13.4", "proxy-tools==0.1.0", "pythonnet==3.2.1", "clr-loader==0.3.1"]
 
 # 应用本体：脚本 + 依赖清单 + 说明。源文件在 local/ 根目录，包内同名放包根目录
 # （runtime_paths.py 是 app/grab 的数据根依赖，漏掉直接 ImportError）
@@ -134,7 +134,7 @@ def write_pth(py: Path) -> None:
 
     必须带 "."：有 ._pth 时 Python 不再自动把当前目录放进 sys.path，
     而 app.py 要 import 同目录的 grab.py，启动器又是 cd 到本目录再跑。
-    "import site" 一行也不能少，否则 pip 装的 playwright / PIL 找不到。
+    "import site" 一行也不能少，否则 pip 装的 playwright 找不到。
     """
     pth = next(py.glob("python*._pth"), None)
     if pth is None:

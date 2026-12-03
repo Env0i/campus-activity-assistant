@@ -20,6 +20,7 @@
 | [auto-relogin-failure-notice.md](auto-relogin-failure-notice.md) 自动登录失败后怎么告知用户 | proposed（尚未实现） |
 | [auto-join-rules.md](auto-join-rules.md) 按规则自动加入报名计划（开放前可撤销） | proposed（已写入决策 019，待实现） |
 | [engineering-refactor.md](engineering-refactor.md) 代码工程化重构：状态机、单一规则与模块边界 | proposed（方向已定，1.2.2 发版后审计再定计划） |
+| [python-type-architecture.md](python-type-architecture.md) Python 类型体系与契约工程化对齐（含 P0 卫生支线） | proposed（待审定并分批执行） |
 
 ## 生命周期
 
