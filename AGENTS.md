@@ -127,10 +127,12 @@ python -m pip install pytest
 
 # 代码结构：大小名单只读比对；名单只许变短
 python tools/code_shape/check.py
-# 开发依赖（ruff），不进安装包
+# 开发依赖（ruff、mypy），不进安装包
 python -m pip install -r requirements-dev.txt
 # 只查不改的静态检查
 ruff check local server tools
+# 领域层静态类型检查（配置见 pyproject.toml）
+python -m mypy local/domain
 
 # 不登录，用假活动跑界面
 python local/app.py --demo
