@@ -2708,11 +2708,12 @@ out.push({ made: made });
         self.assertEqual(res[0]["made"], [30000], "只起一个 30 秒检查，重复调用不叠加")
 
     def test_app_js_starts_the_loop_and_ticks_when_the_window_returns(self):
-        source = (TESTS.parent / "ui" / "app.js").read_text(encoding="utf-8")
-        boot = source[source.index("async function boot()"):source.index("window.onBackend = {")]
+        shell = TESTS.parent / "ui" / "features" / "shell"
+        boot = (shell / "actions-boot.js").read_text(encoding="utf-8")
         self.assertIn("startAutoRefresh()", boot, "启动流程里要起一次自动刷新检查")
-        listener = source[source.index('document.addEventListener("visibilitychange"'):
-                          source.index("setInterval(tick, 1000)")]
+        wire = (shell / "actions-wire.js").read_text(encoding="utf-8")
+        listener = wire[wire.index('document.addEventListener("visibilitychange"'):
+                        wire.index("setInterval(")]
         self.assertIn("autoRefreshTick()", listener, "窗口变为可见时要立即看一次是否该补刷")
 
 

@@ -2290,7 +2290,7 @@ out.push({ timedOut, cleared: cleared.length, pending: { starts: pendingStarts, 
         self.assertEqual(data["pending"]["state"], "reconciling")
 
     def test_visibilitychange_does_not_fire_extra_refresh(self):
-        src = (Path(__file__).resolve().parents[2] / "ui" / "app.js").read_text(encoding="utf-8")
+        src = (Path(__file__).resolve().parents[2] / "ui" / "features" / "shell" / "actions-wire.js").read_text(encoding="utf-8")
         block = src[src.index('document.addEventListener("visibilitychange"'):]
         block = block[:block.index("setInterval(")]
         self.assertNotIn("refresh(true", block)
