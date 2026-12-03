@@ -33,6 +33,7 @@ ALLOWED_MISSING = {
     "save_relogin_credentials": "手机重登（B14）不在 v1.1.1 发布包内",
     "clear_relogin_credentials": "手机重登（B14）不在 v1.1.1 发布包内",
     "second_classroom": "二课成绩（决策 020）尚无 QA 场景",
+    "export_diagnostics": "一键脱敏诊断包尚无 QA 场景",
 }
 
 
@@ -78,7 +79,9 @@ class QaBridgeContractTest(unittest.TestCase):
         refs = re.findall(r"(?:src|href)=\"([^\"]+)\"", html)
         local = [r for r in refs
                  if not r.startswith(("http:", "https:", "data:", "#", "javascript:"))]
-        self.assertGreater(len(local), 10, "index.html 的静态引用少于预期，正则可能失效")
+        # 全量迁入 ESM 后，index.html 仅保留图标、样式、led.js 与模块入口 main.js
+        self.assertGreaterEqual(len(local), 4, "index.html 的静态引用少于预期，正则可能失效")
+        self.assertIn("main.js", local, "index.html 缺少模块入口 main.js")
         for ref in local:
             suffix = Path(ref).suffix.lower()
             self.assertIn(suffix, module.CTYPES, "qa 静态服务不认这个后缀：%s" % ref)
