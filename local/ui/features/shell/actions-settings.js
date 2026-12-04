@@ -7,7 +7,7 @@ import { S, msg } from "./state-store.js";
 import { addLog } from "./view-log.js";
 import { helpStatus } from "./view-help.js";
 import { paintUpdate } from "../update/view.js";
-import { paintClosePref, paintTermsRow, settingsOpen, termsWithdrawAskOpen } from "./view-settings.js";
+import { paintClosePref, paintTermsRow, settingsOpen, setTermsWithdrawAsk } from "./view-settings.js";
 import { savePrefs } from "./actions-prefs.js";
 import { render } from "./actions-render.js";
 import { paintBanners } from "./view-banners.js";
@@ -91,7 +91,7 @@ export function closeSettings(restoreFocus) {
   $("#btn-settings").setAttribute("aria-expanded", "false");
   const box = $("#terms-withdraw-confirm");
   if (box) box.hidden = true;
-  termsWithdrawAskOpen = false; /* 关抽屉强制收起确认条（TM10/TM11 既有行为），链接钮显隐由下次 paintTermsRow 接管 */
+  setTermsWithdrawAsk(false); /* 关抽屉强制收起确认条（TM10/TM11 既有行为），链接钮显隐由下次 paintTermsRow 接管 */
   if (restoreFocus && $("#btn-settings").focus) $("#btn-settings").focus();
 }
 
@@ -120,7 +120,7 @@ async function withdrawTerms() {
   } catch (err) {
     result = { ok: false, text: "撤回没有完成：" + msg(err) };
   }
-  termsWithdrawAskOpen = false;
+  setTermsWithdrawAsk(false);
   if (box) box.hidden = true;
   if (!result || !result.ok) {
     helpStatus(String((result && result.text) || "撤回没有完成。"), "warn");
@@ -259,14 +259,14 @@ export function wireSettings() {
       if (S.busy) return;
       /* 只展开确认条，不发 withdraw_terms（TM10/TM11：点「确认撤回」才动手）；
        * 展开时藏句内链接钮（TM10，原型 canWithdraw 含 !termsWAsk，Main:2491/2492） */
-      termsWithdrawAskOpen = true;
+      setTermsWithdrawAsk(true);
       $("#terms-withdraw-confirm").hidden = false;
       paintTermsRow();
     });
   }
   const cancel = $("#btn-terms-withdraw-cancel");
   if (cancel) cancel.addEventListener("click", () => {
-    termsWithdrawAskOpen = false;
+    setTermsWithdrawAsk(false);
     $("#terms-withdraw-confirm").hidden = true;
     paintTermsRow();
   });

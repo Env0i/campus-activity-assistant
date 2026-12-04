@@ -27,6 +27,12 @@ function paintClosePref() {
  * 避免句子还挂着「撤回同意」、下面却已展开确认条的两处状态打架。 */
 let termsWithdrawAskOpen = false;
 
+/* 唯一的写入口：跨模块写本文件的模块级状态必须走函数，不能给 import 绑定赋值
+ * （ESM 导入是只读绑定，直接赋值会抛 Assignment to constant variable）。 */
+function setTermsWithdrawAsk(open) {
+  termsWithdrawAskOpen = !!open;
+}
+
 /* 同意时间拼「MM-DD HH:mm」（TM10，格式同 views/update.js 的 formatCheckedAt，UP03 定的连字符）。
  * 后端存的是「YYYY-MM-DD HH:MM:SS」文本（ui.json terms_accepted_at），直接截取月日时分，
  * 不 new Date 解析；格式对不上按没有时间处理，句子写「已同意 <版本> 版。」。 */
@@ -58,4 +64,4 @@ function paintTermsRow() {
   if (why) why.hidden = !(accepted && S.busy);
 }
 
-export { settingsOpen, paintClosePref, termsWithdrawAskOpen, formatAcceptedAt, paintTermsRow };
+export { settingsOpen, paintClosePref, termsWithdrawAskOpen, setTermsWithdrawAsk, formatAcceptedAt, paintTermsRow };
