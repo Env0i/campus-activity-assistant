@@ -9,7 +9,9 @@ from __future__ import annotations
 # ==================== 源自 test_ui_contract_clock.py ====================
 """界面契约：时钟模型、未知时钟与重试退避。"""
 
+import ast
 import sys
+import types
 import unittest
 from pathlib import Path
 
@@ -17,6 +19,45 @@ TESTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TESTS))
 
 from fixtures.ui_harness import LOCAL, page_scripts, run_js  # noqa: E402
+
+
+def _api_py_files():
+    """Api 的源码文件：app.py 在前，composition/api_*.py 按文件名排序在后。"""
+    return [LOCAL / "app.py"] + sorted((LOCAL / "composition").glob("api_*.py"))
+
+
+def _api_text() -> str:
+    """app.py 与全部 api_*.py 的拼接文本：方法搬家后按文本找定义仍能命中。"""
+    return "\n".join(path.read_text(encoding="utf-8") for path in _api_py_files())
+
+
+def _api_function_file(name: str) -> Path:
+    """按名取函数所在文件；出现两处说明搬家没搬干净，直接失败。"""
+    found = []
+    for path in _api_py_files():
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        if any(isinstance(item, ast.FunctionDef) and item.name == name
+               for item in ast.walk(tree)):
+            found.append(path)
+    assert len(found) == 1, "函数 %s 应恰好定义一处，实得 %d 处" % (name, len(found))
+    return found[0]
+
+
+def _api_function_node(name: str):
+    """按名取函数节点：app.py 与 api_*.py 里出现且仅出现一处。"""
+    hits = []
+    for path in _api_py_files():
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        hits.extend(item for item in ast.walk(tree)
+                    if isinstance(item, ast.FunctionDef) and item.name == name)
+    assert len(hits) == 1, "函数 %s 应恰好定义一处，实得 %d 处" % (name, len(hits))
+    return hits[0]
+
+
+def _app_namespace(namespace: dict) -> dict:
+    """隔离 exec 的命名空间补 _app_mod：调用时现取，测试中途改注入项也生效。"""
+    namespace["_app_mod"] = lambda: types.SimpleNamespace(**namespace)
+    return namespace
 
 
 class ClockModelReliabilityTests(unittest.TestCase):
@@ -2539,9 +2580,11 @@ out.push({
         self.assertIn("S.demo", body, "demo 模式必须能绕过登录门禁继续视觉演示")
 
     def test_bootstrap_carries_demo_flag(self):
-        py = read("app.py")
+        py = _api_function_file("bootstrap").read_text(encoding="utf-8")
         start = py.index("def bootstrap")
-        body = py[start:py.index("def help(", start)]
+        # 切片到同一文件里的下一个方法为止；搬家后 help 不再紧跟在 bootstrap 后面
+        body = py[start:py.index("    def ", start)]
+        self.assertTrue(body.strip(), "bootstrap 切片不能为空，切片口径要跟着搬家的落点改")
         self.assertIn('"demo"', body, "bootstrap 载荷必须带 demo 标记，前端门禁才能放行演示")
 
     def test_backend_start_plan_rejects_unconfirmed_login(self):
@@ -3334,8 +3377,8 @@ class StopLifecycleContractTests(unittest.TestCase):
         plan_src = read("application/plan/plan_service.py")
         self.assertIn("canceled or reader_done.is_set()",
                       plan_src, "取消路径的退出条件不得依赖管道 EOF（孙进程可能握着管道）")
-        py = read("app.py")
-        self.assertIn("_terminate_plan_procs", py, "stop_plan 必须主动终止活着的 worker")
+        self.assertIn("_terminate_plan_procs", _api_text(),
+                      "stop_plan 必须主动终止活着的 worker")
 
     def test_grab_retry_window_is_hard_deadline(self):
         """所有阻塞必须压在同一个单调预算上（R03/R06）。
@@ -5338,17 +5381,14 @@ class OpenDataContractTests(unittest.TestCase):
         import ast
         import tempfile
 
-        tree = ast.parse(read("app.py"))
-        node = next(item for item in ast.walk(tree)
-                    if isinstance(item, ast.FunctionDef) and item.name == "open_data"
-                    and [arg.arg for arg in item.args.args][:1] == ["self"])
+        node = _api_function_node("open_data")
         module = ast.Module(body=[node], type_ignores=[])
         ast.fix_missing_locations(module)
         with tempfile.TemporaryDirectory() as name:
             # os.startfile 只在真打开目录时有副作用；用假实现替掉，断言不执行
-            namespace = {"os": type("FakeOS", (), {"startfile": staticmethod(
+            namespace = _app_namespace({"os": type("FakeOS", (), {"startfile": staticmethod(
                 lambda p: launched.append(p))})(),
-                         "ensure_data_dir": lambda: Path(name)}
+                                        "ensure_data_dir": lambda: Path(name)})
             launched = []
             exec(compile(module, "<Api.open_data>", "exec"), namespace)  # noqa: S102 - 只编译受控片段
             result = namespace["open_data"](None)
@@ -5834,9 +5874,11 @@ class NameContractTests(unittest.TestCase):
 
     def test_runtime_no_zhundian_brand(self):
         """运行时文件里不得再出现「准点」品牌（历史原型称呼）。"""
-        for rel in ("ui/index.html", "app.py", "ui/app.js"):
+        for rel in ("ui/index.html", "ui/app.js"):
             self.assertNotIn("准点", read(rel),
                              "%s 不得再使用旧品牌「准点」" % rel)
+        self.assertNotIn("准点", _api_text(),
+                         "app.py 与 api_*.py 不得再使用旧品牌「准点」")
 
     def test_short_label_for_narrow_window(self):
         html = read("ui/index.html")
@@ -6036,7 +6078,7 @@ out.push({ listeners, beforeConfirm, sent });
     def test_hide_runs_in_background_and_can_be_woken_from_the_phone(self):
         """隐藏＝进程继续跑，所以必须有唤回入口：托盘 + 手机页各一条。"""
         tray = (LOCAL / "infrastructure" / "desktop" / "tray_icon.py").read_text(encoding="utf-8")
-        app_py = (LOCAL / "app.py").read_text(encoding="utf-8")
+        app_py = _api_text()
         self.assertIn("NotifyIcon", tray)
         self.assertIn("def start(self) -> bool", tray, "托盘建不起来要能优雅失败")
         # 消息循环不能挂在窗体上：Application.Run(form) 会把宿主窗体显示出来，
@@ -6065,7 +6107,7 @@ out.push({ listeners, beforeConfirm, sent });
 
     def test_hide_needs_a_live_way_back(self):
         """托盘和手机都没连着时拒绝隐藏：否则窗口一藏就再也叫不回来。"""
-        app_py = (LOCAL / "app.py").read_text(encoding="utf-8")
+        app_py = _api_text()
         # 门禁实现搬进窗口服务，Api 上只剩同名转发；两边都核，防止转接被删
         window_py = (LOCAL / "application" / "desktop" / "desktop_window.py").read_text(encoding="utf-8")
         wiring_desktop = (LOCAL / "composition" / "wiring_desktop.py").read_text(encoding="utf-8")
@@ -6965,10 +7007,7 @@ class TermsConsentContractTests(unittest.TestCase):
         """bootstrap 载荷必须带 terms 快照（terms_state(prefs)），界面据此判定门禁。"""
         import ast
 
-        tree = ast.parse(read("app.py"))
-        node = next(item for item in ast.walk(tree)
-                    if isinstance(item, ast.FunctionDef) and item.name == "bootstrap"
-                    and [arg.arg for arg in item.args.args][:1] == ["self"])
+        node = _api_function_node("bootstrap")
         source = ast.unparse(node)
         self.assertIn("'terms': terms_state(prefs)", source,
                       "bootstrap 必须把 terms_state(prefs) 放进载荷")
@@ -6977,10 +7016,8 @@ class TermsConsentContractTests(unittest.TestCase):
         """accept_terms：经 update_prefs 原子事务写两个键；不碰登录文件与日志。"""
         import ast
 
+        node = _api_function_node("accept_terms")
         tree = ast.parse(read("app.py"))
-        node = next(item for item in ast.walk(tree)
-                    if isinstance(item, ast.FunctionDef) and item.name == "accept_terms"
-                    and [arg.arg for arg in item.args.args][:1] == ["self"])
         # accept_terms 的返回载荷复用 terms_state：一起编译，保持与真实实现同源
         state_node = next(item for item in ast.walk(tree)
                           if isinstance(item, ast.FunctionDef) and item.name == "terms_state"
@@ -7011,10 +7048,11 @@ class TermsConsentContractTests(unittest.TestCase):
             written.append(dict(patch))
             return True
 
-        namespace = {"time": FakeTime, "TERMS_VERSION": "9.9.9-test",
-                     "update_prefs": fake_update,
-                     "load_prefs": lambda: {"terms_version": "9.9.9-test",
-                                            "terms_accepted_at": stamp}}
+        namespace = _app_namespace(
+            {"time": FakeTime, "TERMS_VERSION": "9.9.9-test",
+             "update_prefs": fake_update,
+             "load_prefs": lambda: {"terms_version": "9.9.9-test",
+                                    "terms_accepted_at": stamp}})
         exec(compile(module, "<accept_terms>", "exec"), namespace)  # noqa: S102
         accept_terms = namespace["accept_terms"]
 
@@ -7056,10 +7094,8 @@ class TermsConsentContractTests(unittest.TestCase):
         import ast
         import time
 
+        node = _api_function_node("accept_terms")
         tree = ast.parse(read("app.py"))
-        node = next(item for item in ast.walk(tree)
-                    if isinstance(item, ast.FunctionDef) and item.name == "accept_terms"
-                    and [arg.arg for arg in item.args.args][:1] == ["self"])
         source = ast.unparse(node)
         # 判定必须先于任何写入与时间戳生成（顺序即证据）
         self.assertLess(source.index("document_version == TERMS_VERSION"),
@@ -7077,9 +7113,10 @@ class TermsConsentContractTests(unittest.TestCase):
 
         written = []
         store = {"terms_version": "9.9.9-test", "terms_accepted_at": "2026-10-27 12:00:00"}
-        namespace = {"time": time, "TERMS_VERSION": "9.9.9-test",
-                     "update_prefs": lambda patch: (written.append(dict(patch)), True)[1],
-                     "load_prefs": lambda: dict(store)}
+        namespace = _app_namespace(
+            {"time": time, "TERMS_VERSION": "9.9.9-test",
+             "update_prefs": lambda patch: (written.append(dict(patch)), True)[1],
+             "load_prefs": lambda: dict(store)})
         exec(compile(module, "<accept_terms>", "exec"), namespace)  # noqa: S102
         accept_terms = namespace["accept_terms"]
 

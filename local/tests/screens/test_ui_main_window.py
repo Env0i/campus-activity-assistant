@@ -2144,10 +2144,18 @@ def _read(rel: str) -> str:
 
 
 def _function_node(name: str):
-    tree = ast.parse(_read("app.py"))
-    node = next(item for item in ast.walk(tree)
-                if isinstance(item, ast.FunctionDef) and item.name == name)
-    return node
+    """按名取函数/方法节点：先找 app.py，再按文件名顺序找 composition/api_*.py。
+
+    Api 的桥接方法按域拆进 Mixin 后，这里仍取真实实现求值；同一个名字若在两处
+    出现，说明搬家没搬干净（两处实现会各自漂移），直接失败而不是静默读旧副本。
+    """
+    hits = []
+    for path in [LOCAL / "app.py"] + sorted((LOCAL / "composition").glob("api_*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        hits.extend(item for item in ast.walk(tree)
+                    if isinstance(item, ast.FunctionDef) and item.name == name)
+    assert len(hits) == 1, "函数 %s 应恰好定义一处，实得 %d 处" % (name, len(hits))
+    return hits[0]
 
 
 # 工厂搬到 local/composition/ 之后，terms_gate 的接线要在迁出后的 build_* 里核对。
@@ -2272,6 +2280,9 @@ def build_api(prefs: dict, demo: bool = False) -> _FakeApi:
         "time": time,
         "threading": _FakeThreading,
         "worker_command": lambda *args: ["worker"] + list(args),
+        # Mixin 方法经 _app_mod() 在调用时读 app 名字空间：隔离求值时现取本字典的
+        # 快照，中途改注入项（比如换 update_prefs）也要立刻生效，不能提前固化。
+        "_app_mod": lambda: types.SimpleNamespace(**namespace),
     }
     # terms_state / terms_unknown_payload 是模块级纯函数：直接取真实实现
     helpers = ast.Module(body=[_function_node("terms_state"),
@@ -2498,6 +2509,8 @@ def build_accept_api(prefs: dict, *, update_ok: bool = True):
         "load_prefs": lambda: dict(store),
         "update_prefs": update_prefs,
         "time": time,
+        # 方法体经 _app_mod() 现取本命名空间，update_prefs 等注入项中途替换也生效
+        "_app_mod": lambda: types.SimpleNamespace(**namespace),
     }
     helpers = ast.Module(body=[_function_node("terms_state")], type_ignores=[])
     ast.fix_missing_locations(helpers)
@@ -2601,6 +2614,8 @@ def build_withdraw_api(prefs: dict, *, plan_running: bool = False, update_ok: bo
         "load_prefs": lambda: dict(store),
         "update_prefs": update_prefs,
         "time": time,
+        # 方法体经 _app_mod() 现取本命名空间，update_prefs 等注入项中途替换也生效
+        "_app_mod": lambda: types.SimpleNamespace(**namespace),
     }
     helpers = ast.Module(body=[_function_node("terms_state")], type_ignores=[])
     ast.fix_missing_locations(helpers)
