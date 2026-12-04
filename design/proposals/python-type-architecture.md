@@ -44,6 +44,13 @@ proposed（基于 2026-12-03 只读对标审计报告与红蓝对抗复核形成
 - 将 `local/domain/common/contracts.py` 的 `TypedDict` 向上推入 `component_actions.py`、`login_relay_service.py`、`relogin_entry.py`、`plan_admission.py` 等高频服务，并为关键注入端口补充 `typing.Protocol`。
 - 逐目录扩充 `pyproject.toml` 中 `mypy` 的受控模块列表；`local/app.py` 注解留待「步骤 2 拆 Api」分批随行。
 
+#### 阶段 4：`application/` 其余 43 个模块分 3 批纳入 `mypy`（用户 2026-12-04 定口径）
+- **时机**：`local/app.py` 拆 Mixin 合入 `main` 并跑过一次真窗口冒烟之后再开，避免类型改动与拆分改动叠在一起排查。
+- **严格度**：`mypy` 默认档，按模块打开 `check_untyped_defs`，不上 `--strict`；零 `# type: ignore`。
+- **3.10 下限**：沿用下文「语法铁律」，可选键一律用 `TypedDict(total=False)` 子类，不引入 `typing_extensions`（那等于加新依赖）。
+- **每批只改类型**：diff 只许出现注解、导入与类型定义（`TypedDict`、`Protocol`、`Final`、`Literal`、`TypeAlias`）；类型检查暴露的真实缺陷另起一笔提交修，不混在类型批次里。
+- 建议做法（尚未确认）：注入端口优先用 `Callable` 别名，成组端口才写 `Protocol`；按风险排批，状态最复杂的 `plan/`、`signup/`、`login/` 在第一批。
+
 ### 伴随支线：P0 工程卫生清扫（与主线解耦，可并行或前置）
 - **P0-1**：`local/tests/school/test_school_contract.py` 增加桌面 `SCHOOL_ACTIVITY_TYPES` 与机器人 `TYPE_WORDS` 集合同步纯文本断言（不进 node 沙箱）。
 - **P0-2**：新增 `server/tests/test_fetch_contract_samples.py` 对拍 `contracts/school-api/` 与 `fetch.normalize`。
