@@ -2150,6 +2150,25 @@ def _function_node(name: str):
     return node
 
 
+# 工厂搬到 local/composition/ 之后，terms_gate 的接线要在迁出后的 build_* 里核对。
+# 元组依次是：文件、函数名、函数体里代表 Api 的形参名（wiring 用 api，留在 app.py 的用 self）。
+FACTORY_TARGETS = {
+    "_make_login_recovery": ("composition/wiring_login.py", "build_login_recovery", "api"),
+    "_make_activity_list": ("composition/wiring_activity.py", "build_activity_list", "api"),
+    "_make_plan_manager": ("composition/wiring_plan.py", "build_plan_manager", "api"),
+    "_make_phone_controller": ("composition/wiring_phone.py", "build_phone_controller", "api"),
+}
+
+
+def _factory_source(name: str) -> str:
+    """按 FACTORY_TARGETS 取工厂实现源码；迁出后读 wiring，未迁的仍读 app.py。"""
+    rel, func, _recv = FACTORY_TARGETS[name]
+    tree = ast.parse(_read(rel))
+    node = next(item for item in ast.walk(tree)
+                if isinstance(item, ast.FunctionDef) and item.name == func)
+    return ast.unparse(node)
+
+
 def _school_action_node(name: str):
     paths = {"check": "application/login/login_recovery.py",
              "list_activities": "application/activity/activity_list_service.py",
@@ -2434,10 +2453,12 @@ class NonSchoolActionContractTests(unittest.TestCase):
             self.assertIn("terms_gate", source,
                           "%s 是学校网络动作，必须有后端授权兜底" % name)
         for factory in ("_make_login_recovery", "_make_activity_list"):
-            self.assertIn("'terms_gate': lambda request_id: self._terms_gate(request_id)",
-                          ast.unparse(_function_node(factory)))
-        self.assertIn("'terms_gate': lambda: self._terms_gate()",
-                      ast.unparse(_function_node("_make_plan_manager")))
+            recv = FACTORY_TARGETS[factory][2]
+            self.assertIn("'terms_gate': lambda request_id: %s._terms_gate(request_id)" % recv,
+                          _factory_source(factory))
+        recv = FACTORY_TARGETS["_make_plan_manager"][2]
+        self.assertIn("'terms_gate': lambda: %s._terms_gate()" % recv,
+                      _factory_source("_make_plan_manager"))
 
     def test_phone_school_actions_go_through_the_gate(self):
         for name in PHONE_SCHOOL_METHODS:
@@ -2449,7 +2470,9 @@ class NonSchoolActionContractTests(unittest.TestCase):
                                  if isinstance(n, ast.FunctionDef) and n.name == "raw_state"))
         self.assertIn("'terms_ok': self._ports['terms_gate']() is None", state,
                       "手机快照的 terms_ok 必须和电脑门禁同源")
-        self.assertIn("'terms_gate': lambda: self._terms_gate()", ast.unparse(_function_node("_make_phone_controller")))
+        recv = FACTORY_TARGETS["_make_phone_controller"][2]
+        self.assertIn("'terms_gate': lambda: %s._terms_gate()" % recv,
+                      _factory_source("_make_phone_controller"))
 
 
 def build_accept_api(prefs: dict, *, update_ok: bool = True):

@@ -67,3 +67,70 @@ def notify_login_expired(api, ns) -> None:
     api._expiry_pushed = True
     LoginRecovery(coordination=None, lock=threading.Lock(),
                   ports={"post_json": post_json}).push_expired(webhook=webhook, emit=emit)
+
+
+def build_login_recovery(api, ns):
+    return ns._login_recovery.LoginRecovery(
+        coordination=api._coord, lock=api._lock,
+        ports={"terms_gate": lambda request_id: api._terms_gate(request_id),
+               "do_check": lambda: api._do_check(),
+               "do_check_inner": lambda: api._do_check_inner(),
+               "emit": lambda kind, payload: api._emit(kind, payload),
+               "observe_check": lambda result: api._auto_relogin.observe_check(result),
+               "note_conclusion": lambda result: api._note_login_conclusion(result),
+               "silent_state": lambda: api._silent_relogin_state(),
+               "request_recover": lambda: api._auto_relogin.request_recover(),
+               "demo": lambda: ns.DEMO,
+               "run_check": lambda: api._run(ns.worker_command("check"), timeout=90),
+               "closing_error": ns._ClosingError,
+               "component_error": lambda exc: ns._component_error(exc),
+               "worker_problem": lambda code: ns.WORKER_PROBLEM_TEXT.get(
+                   code, "程序组件启动失败，请重新下载完整版本"),
+               "login_state": lambda: ns.login_state(api._clock),
+               "build_event": lambda *args: ns._login_service.build_check_event(*args),
+               "last_check_fields": lambda state: ns._last_check_fields(state),
+               "auto_view": lambda expired: api._auto_relogin.view(expired=expired),
+               "log_event": lambda *args, **kwargs: api._log_event(*args, **kwargs),
+               "push_expired": lambda: api._push_login_expired(),
+               "post_json": lambda url, body: ns._feishu_webhook_post.post_json(url, body),
+               "relay_state": lambda: api._relay.state(),
+               "mark_bad": lambda: ns._credential_store.mark_bad(ns.CREDENTIAL_FILE),
+               "clear_staged": lambda: api._relay.clear_staged(),
+               "auto_snapshot": lambda: api._auto_relogin.snapshot()})
+
+
+def build_relogin_entry(api, ns):
+    return ns._relogin_entry.ReloginEntry(
+        coordination=api._coord, lock=api._lock,
+        login_recovery=api._login_recovery, credential_lock=api._credential_lock,
+        ports={"terms_gate": lambda: api._terms_gate(),
+               "emit": lambda kind, payload: api._emit(kind, payload),
+               "log_event": lambda *args, **kwargs: api._log_event(*args, **kwargs),
+               "relay": lambda: api._relay,
+               "monitor": lambda: api._auto_relogin,
+               "plan": lambda: api._plan,
+               "demo": lambda: ns.DEMO,
+               "load_prefs": lambda: ns.load_prefs(),
+               "ocr_ready": lambda prefs: ns._advanced_features.feature_ready(
+                   prefs, ns._advanced_features.RELOGIN_OCR, root=ns.DATA_DIR),
+               "has_credentials": lambda: ns._credential_store.has_credentials(
+                   ns.CREDENTIAL_FILE),
+               "load_credentials": lambda: ns._credential_store.load(ns.CREDENTIAL_FILE),
+               "save_credentials": lambda user, secret: ns._credential_store.save(
+                   ns.CREDENTIAL_FILE, user, secret),
+               "clear_credentials": lambda: ns._credential_store.clear(ns.CREDENTIAL_FILE),
+               "credentials_bad": lambda: ns._credential_store.is_bad(ns.CREDENTIAL_FILE),
+               "store_available": lambda: ns._credential_store_available(),
+               "worker_command": lambda *args: ns.worker_command(*args),
+               "clock_now": lambda: api._clock_now(),
+               "epoch_of": lambda text: ns.school_epoch(text),
+               "clock_bounds": lambda: api._clock.bounds(),
+               "session_token": lambda: str(ns.json.loads(
+                   ns.SESSION_FILE.read_text(encoding="utf-8")).get("token") or "").strip(),
+               "save_anchor": lambda token, epoch, uncertainty: (
+                   ns.save_session_timing_anchor(token, epoch, uncertainty)),
+               "note_origin": lambda origin: setattr(api, "_last_login_origin", origin),
+               "refresh_check": lambda: ns.threading.Thread(
+                   target=api.check, daemon=True).start(),
+               "wait_s": lambda: ns.RELOGIN_WAIT_S,
+               "manual_after": lambda: ns._MANUAL_RELOGIN_AFTER})

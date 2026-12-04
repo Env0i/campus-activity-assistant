@@ -97,3 +97,26 @@ def build_diagnostic_service(api, ns) -> DiagnosticService:
         "now_stamp": lambda: _diag_stamp(api, ns),
         "open_dir": lambda path: os.startfile(str(path)),
     })
+
+
+def build_desktop_window(api, ns):
+    return ns._desktop_window.DesktopWindow(
+        lock=api._lock, coordination=api._coord,
+        ports={"plan": lambda: api._plan,
+               "emit": lambda kind, payload: api._emit(kind, payload),
+               "log": lambda message: ns.phone_log(message),
+               "load_prefs": lambda: ns.load_prefs(),
+               "update_prefs": lambda patch: ns.update_prefs(patch),
+               "resolve_close_action": lambda prefs, running: ns.resolve_close_action(
+                   prefs, running),
+               "ensure_tray": lambda: api._ensure_tray(),
+               "phone_running": lambda: api._phone.is_running(),
+               "phone_live": lambda: api._phone.has_live_session(),
+               "clock_now": lambda: api._clock_now(),
+               "clock_ready": lambda: api._clock_ready(),
+               "epoch_of": lambda text: ns.school_epoch(text),
+               "time_text_of": lambda epoch: ns.school_time_text(epoch),
+               "plan_done_notice": lambda tasks: ns._plan_service.plan_done_notice(tasks),
+               "tray_factory": lambda **kwargs: ns.make_tray_icon(**kwargs),
+               "webview_memory": lambda low: ns._webview_memory.set_memory_level(
+                   getattr(api, "_window", None), low)})

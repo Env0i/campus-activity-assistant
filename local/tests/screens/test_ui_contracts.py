@@ -6068,8 +6068,9 @@ out.push({ listeners, beforeConfirm, sent });
         app_py = (LOCAL / "app.py").read_text(encoding="utf-8")
         # 门禁实现搬进窗口服务，Api 上只剩同名转发；两边都核，防止转接被删
         window_py = (LOCAL / "application" / "desktop" / "desktop_window.py").read_text(encoding="utf-8")
+        wiring_desktop = (LOCAL / "composition" / "wiring_desktop.py").read_text(encoding="utf-8")
         self.assertIn("phone_live", window_py, "隐藏门禁要问手机有没有活的会话")
-        self.assertIn("has_live_session", app_py, "端口接到真实会话判定")
+        self.assertIn("has_live_session", wiring_desktop, "端口接到真实会话判定")
         self.assertIn("hide_unavailable", window_py)
         self.assertIn("def hide_window(self) -> dict", app_py)
         phone = (LOCAL / "application" / "phone" / "phone_access_session.py").read_text(encoding="utf-8")

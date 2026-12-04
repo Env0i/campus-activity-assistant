@@ -109,7 +109,7 @@ from application.settings import feishu_settings as _feishu_settings
 
 # 服务组装搬进 local/composition/：工厂从这里按名字取常量、函数与导入别名，
 # 测试按 app.X 打的补丁因此在调用时照常生效。反过来不行——composition 不 import app。
-from composition import wiring_components as _wiring_components, wiring_desktop as _wiring_desktop
+from composition import wiring_activity as _wiring_activity, wiring_components as _wiring_components, wiring_desktop as _wiring_desktop
 from composition import wiring_login as _wiring_login
 from composition import wiring_phone as _wiring_phone
 from composition import wiring_plan as _wiring_plan
@@ -429,55 +429,10 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
         return self._plan.published_status() if self._plan else ""
 
     def _make_login_recovery(self):
-        return _login_recovery.LoginRecovery(
-            coordination=self._coord, lock=self._lock,
-            ports={"terms_gate": lambda request_id: self._terms_gate(request_id),
-                   "do_check": lambda: self._do_check(),
-                   "do_check_inner": lambda: self._do_check_inner(),
-                   "emit": lambda kind, payload: self._emit(kind, payload),
-                   "observe_check": lambda result: self._auto_relogin.observe_check(result),
-                   "note_conclusion": lambda result: self._note_login_conclusion(result),
-                   "silent_state": lambda: self._silent_relogin_state(),
-                   "request_recover": lambda: self._auto_relogin.request_recover(),
-                   "demo": lambda: DEMO,
-                   "run_check": lambda: self._run(worker_command("check"), timeout=90),
-                   "closing_error": _ClosingError,
-                   "component_error": lambda exc: _component_error(exc),
-                   "worker_problem": lambda code: WORKER_PROBLEM_TEXT.get(
-                       code, "程序组件启动失败，请重新下载完整版本"),
-                   "login_state": lambda: login_state(self._clock),
-                   "build_event": lambda *args: _login_service.build_check_event(*args),
-                   "last_check_fields": lambda state: _last_check_fields(state),
-                   "auto_view": lambda expired: self._auto_relogin.view(expired=expired),
-                   "log_event": lambda *args, **kwargs: self._log_event(*args, **kwargs),
-                   "push_expired": lambda: self._push_login_expired(),
-                   "post_json": lambda url, body: _feishu_webhook_post.post_json(url, body),
-                   "relay_state": lambda: self._relay.state(),
-                   "mark_bad": lambda: _credential_store.mark_bad(CREDENTIAL_FILE),
-                   "clear_staged": lambda: self._relay.clear_staged(),
-                   "auto_snapshot": lambda: self._auto_relogin.snapshot()})
+        return _wiring_login.build_login_recovery(self, _APP)
 
     def _make_activity_list(self):
-        return _activity_list_service.ActivityListService(
-            coordination=self._coord, lock=self._lock, sync_window=lambda: self.SIGNED_SYNC_WINDOW_S,
-            ports={"terms_gate": lambda request_id: self._terms_gate(request_id),
-                   "do_list": lambda: self._do_list(),
-                   "do_list_inner": lambda: self._do_list_inner(),
-                   "clock_text": lambda: self._pc_clock_text(),
-                   "school_time_text": lambda: school_time_text(now_fn=self._clock_now),
-                   "note_error": lambda reason: self._note_pc_list_error(reason),
-                   "closing_error": _ClosingError,
-                   "component_error": lambda exc: _component_error(exc),
-                   "worker_problem": lambda code: WORKER_PROBLEM_TEXT.get(code, "活动列表没能加载"),
-                   "emit": lambda kind, payload: self._emit(kind, payload),
-                   "clock_now": lambda: self._clock_now(),
-                   "demo": lambda: DEMO, "demo_items": lambda: demo_items(),
-                   "wait_clock": lambda: self._wait_for_list_clock(),
-                   "run_list": lambda: self._run(worker_command("list", "--json"), timeout=120),
-                   "merge": lambda items: self._merge_list_activities(items),
-                   "merge_rules": lambda *args: _plan_rules.merge_list_activities(*args),
-                   "seconds_until": lambda value, now: _seconds_until(value, now),
-                   "after_list": lambda items: self._auto_join.on_list(items)})
+        return _wiring_activity.build_activity_list(self, _APP)
 
     def _make_signup_cancellation(self):
         return _wiring_plan.build_signup_cancellation(self, _APP)
@@ -486,27 +441,7 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
         return _wiring_score.build_score_service(self, _APP)
 
     def _make_plan_manager(self):
-        return _plan_service.PlanAdmission(
-            lock=self._lock, coordination=self._coord,
-            activity_list=self._activity_list, login=self._login_recovery,
-            ports={"terms_gate": lambda: self._terms_gate(),
-                   "start_inner": lambda *args: self._start_plan_inner(*args),
-                   "demo": lambda: DEMO, "clock_ready": lambda: self._clock_ready(),
-                   "clock_now": lambda: self._clock_now(),
-                   "worker_problem": lambda: worker_problem(),
-                   "worker_problem_text": lambda problem: WORKER_PROBLEM_TEXT[problem],
-                   "classify": lambda *args: classify_signup_mode(*args),
-                   "validate": lambda *args, **kwargs: validate_plan(*args, **kwargs),
-                   "task_spec": lambda *args, **kwargs: TaskSpec.from_activity(*args, **kwargs),
-                   "coordinator": lambda *args, **kwargs: PlanCoordinator(*args, **kwargs),
-                   "run_task": lambda *args: self._run_plan_task(*args),
-                   "spawn_failure": _SpawnFailure, "closing_error": _ClosingError,
-                   "confirm_signed": lambda *args: self._confirm_signed(*args),
-                   "emit": lambda kind, payload: _wiring_autostart.plan_event(
-                       self, kind, payload),
-                   "keep_awake": lambda: KEEP_AWAKE,
-                   "reserved_rows": lambda exclude=(): self._auto_join.reserved_rows(exclude),
-                   "notify_done": lambda snapshot: self._notify_plan_done(snapshot)})
+        return _wiring_plan.build_plan_manager(self, _APP)
 
     def _make_worker_service(self):
         return _wiring_plan.build_worker_service(self, _APP)
@@ -518,62 +453,10 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
         return _wiring_desktop.build_clock_service(self, _APP, clock)
 
     def _make_desktop_window(self):
-        return _desktop_window.DesktopWindow(
-            lock=self._lock, coordination=self._coord,
-            ports={"plan": lambda: self._plan,
-                   "emit": lambda kind, payload: self._emit(kind, payload),
-                   "log": lambda message: phone_log(message),
-                   "load_prefs": lambda: load_prefs(),
-                   "update_prefs": lambda patch: update_prefs(patch),
-                   "resolve_close_action": lambda prefs, running: resolve_close_action(
-                       prefs, running),
-                   "ensure_tray": lambda: self._ensure_tray(),
-                   "phone_running": lambda: self._phone.is_running(),
-                   "phone_live": lambda: self._phone.has_live_session(),
-                   "clock_now": lambda: self._clock_now(),
-                   "clock_ready": lambda: self._clock_ready(),
-                   "epoch_of": lambda text: school_epoch(text),
-                   "time_text_of": lambda epoch: school_time_text(epoch),
-                   "plan_done_notice": lambda tasks: _plan_service.plan_done_notice(tasks),
-                   "tray_factory": lambda **kwargs: make_tray_icon(**kwargs),
-                   "webview_memory": lambda low: _webview_memory.set_memory_level(
-                       getattr(self, "_window", None), low)})
+        return _wiring_desktop.build_desktop_window(self, _APP)
 
     def _make_relogin_entry(self):
-        return _relogin_entry.ReloginEntry(
-            coordination=self._coord, lock=self._lock,
-            login_recovery=self._login_recovery, credential_lock=self._credential_lock,
-            ports={"terms_gate": lambda: self._terms_gate(),
-                   "emit": lambda kind, payload: self._emit(kind, payload),
-                   "log_event": lambda *args, **kwargs: self._log_event(*args, **kwargs),
-                   "relay": lambda: self._relay,
-                   "monitor": lambda: self._auto_relogin,
-                   "plan": lambda: self._plan,
-                   "demo": lambda: DEMO,
-                   "load_prefs": lambda: load_prefs(),
-                   "ocr_ready": lambda prefs: _advanced_features.feature_ready(
-                       prefs, _advanced_features.RELOGIN_OCR, root=DATA_DIR),
-                   "has_credentials": lambda: _credential_store.has_credentials(
-                       CREDENTIAL_FILE),
-                   "load_credentials": lambda: _credential_store.load(CREDENTIAL_FILE),
-                   "save_credentials": lambda user, secret: _credential_store.save(
-                       CREDENTIAL_FILE, user, secret),
-                   "clear_credentials": lambda: _credential_store.clear(CREDENTIAL_FILE),
-                   "credentials_bad": lambda: _credential_store.is_bad(CREDENTIAL_FILE),
-                   "store_available": lambda: _credential_store_available(),
-                   "worker_command": lambda *args: worker_command(*args),
-                   "clock_now": lambda: self._clock_now(),
-                   "epoch_of": lambda text: school_epoch(text),
-                   "clock_bounds": lambda: self._clock.bounds(),
-                   "session_token": lambda: str(json.loads(
-                       SESSION_FILE.read_text(encoding="utf-8")).get("token") or "").strip(),
-                   "save_anchor": lambda token, epoch, uncertainty: (
-                       save_session_timing_anchor(token, epoch, uncertainty)),
-                   "note_origin": lambda origin: setattr(self, "_last_login_origin", origin),
-                   "refresh_check": lambda: threading.Thread(
-                       target=self.check, daemon=True).start(),
-                   "wait_s": lambda: RELOGIN_WAIT_S,
-                   "manual_after": lambda: _MANUAL_RELOGIN_AFTER})
+        return _wiring_login.build_relogin_entry(self, _APP)
 
     def _phone_actions(self):
         return {
@@ -593,61 +476,7 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
         }
 
     def _make_phone_controller(self):
-        return _phone_service.PhoneAccessController(
-            lock=self._phone_access_lock, coordination=self._coord,
-            coordination_lock=self._lock, service=lambda: self._phone,
-            ports={
-                "tunnel": lambda: self._cloudflare,
-                "status_snapshot": lambda: self._cloudflare_status_snapshot(),
-                "reconcile": lambda: self._reconcile_cloudflare_lifecycle(),
-                "stop_locked": lambda: self._stop_phone_access(),
-                "start_locked": lambda channel: self._start_phone_access(channel),
-                "start": lambda channel: self.start_phone_access(channel),
-                "restore": lambda: self.restore_phone_access(),
-                "remember": lambda channel: self._remember_phone_channel(channel),
-                "forget": lambda: self._forget_phone_autostart(),
-                "log": lambda message: phone_log(message),
-                "emit": lambda kind, payload: self._emit(kind, payload),
-                "load_prefs": lambda: load_prefs(),
-                "save_phone_prefs": lambda block: update_prefs({_PHONE_PREF_NAMESPACE: block}),
-                "phone_prefs": lambda prefs: _phone_access_prefs(prefs),
-                "feature_state": lambda prefs: _advanced_features.feature_state(
-                    prefs, root=DATA_DIR, frozen=bool(getattr(sys, "frozen", False))).get(
-                        _advanced_features.PHONE_CONTROL, {}),
-                "feature_ready": lambda prefs: _advanced_features.feature_ready(
-                    prefs, _advanced_features.PHONE_CONTROL, root=DATA_DIR),
-                "advanced": lambda: self.advanced_features_state(),
-                "qr": lambda address: _phone_qr_data(address),
-                "tailscale": lambda: _tunnel_manager.tailscale_endpoint(),
-                "resolve_tunnel": lambda: _tunnel_manager.resolve_cloudflared(
-                    resource_root=RESOURCE_ROOT, here=HERE, root=DATA_DIR),
-                "cancel_relogin": lambda: self._relay.cancel(origin="phone"),
-                "stop_tunnel": lambda: self._stop_cloudflare_checked(),
-                "component_auto_update": lambda window: self.schedule_component_auto_update(window),
-                "activities": lambda: self._activity_list.snapshot_locked(),
-                "plan": lambda: self._plan,
-                "last_plan": lambda: self._last_plan,
-                "busy": lambda: self._is_busy_locked(),
-                "list_error": lambda: self._pc_list_error,
-                "plan_source": lambda plan_id: self._plan_source_of(plan_id),
-                "login_state": lambda: login_state(self._clock),
-                "last_check": lambda: self._last_check,
-                "last_check_fields": lambda value: _last_check_fields(value),
-                "relogin_state": lambda: self._silent_relogin_state(),
-                "clock_payload": lambda: self._clock_payload(),
-                "retry_options": lambda: _retry_options_payload(),
-                "terms": lambda prefs: terms_state(prefs),
-                "terms_gate": lambda: self._terms_gate(),
-                "relogin_setup": lambda: self._phone_relogin_setup(),
-                "relay_view": lambda: self._phone_relay_view(),
-                "credentials_saved": lambda: _credential_store.has_credentials(CREDENTIAL_FILE),
-                "stored_username": lambda: _credential_store.stored_username(CREDENTIAL_FILE),
-                "mask_account": lambda account: _login_rules.mask_account(account),
-                "ocr_ready": lambda: self._relogin_ocr_ready(),
-                "credentials_bad": lambda: _credential_store.is_bad(CREDENTIAL_FILE),
-                "school_epoch": school_epoch,
-                "auto_join": lambda: self._auto_join.state(),
-            })
+        return _wiring_phone.build_phone_controller(self, _APP)
 
     def _make_auto_join(self):
         return _wiring_plan.build_auto_join(self, _APP)
@@ -658,58 +487,7 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
         return result
 
     def _make_component_actions(self):
-        return _component_actions.ComponentActions(
-            allowed=lambda key: _advanced_features.allowed_feature(key),
-            phone_key=_advanced_features.PHONE_CONTROL,
-            inspect_executable=lambda path: _component_packages.inspect_cloudflared(path),
-            inspect_archive=lambda path, key: _component_packages.inspect_archive(path, key),
-            selected_dir=lambda key: _component_packages.selected_install_dir(key, root=DATA_DIR),
-            package_error=_component_packages.PackageError,
-            open_directory=lambda path: os.startfile(path),
-            credential_lock=self._credential_lock, coordination=self._coord,
-            coordination_lock=self._lock,
-            load_prefs=lambda: load_prefs(),
-            feature_state=lambda prefs: _advanced_features.feature_state(
-                prefs, root=DATA_DIR, frozen=bool(getattr(sys, "frozen", False))),
-            save_prefs=lambda values: update_prefs(values),
-            ocr_key=_advanced_features.RELOGIN_OCR,
-            reset_login=lambda: self._auto_relogin.reset(),
-            window=lambda: self._window,
-            select_file=lambda types: self._window.create_file_dialog(
-                webview.FileDialog.OPEN, allow_multiple=False, file_types=types),
-            phone_lock=self._phone_access_lock,
-            service_for=lambda key: self._component_service_for(key),
-            frozen=lambda: bool(getattr(sys, "frozen", False)),
-            busy=lambda: self._is_busy_locked(), finished=lambda: self._component_finished(),
-            emit=lambda kind, value: self._emit(kind, value), title=_component_title,
-            phone={"status": lambda: self._cloudflare_status_snapshot(),
-                   "tailscale": lambda: _tunnel_manager.tailscale_endpoint(),
-                   "executable": lambda: self._cloudflare.executable,
-                   "refresh_executable": lambda: setattr(self._cloudflare, "executable",
-                       _tunnel_manager.resolve_cloudflared(resource_root=RESOURCE_ROOT, here=HERE, root=DATA_DIR)),
-                   "stop_tunnel": lambda: self._stop_cloudflare_checked(),
-                   "shutdown": lambda: self._phone.shutdown(preserve_devices=True),
-                   "clear_channel": lambda: setattr(self, "_phone_channel", ""),
-                   "running": lambda: self._phone.is_running(),
-                   "stop_locked": lambda: self._stop_phone_for_component_locked(),
-                   "preferences": lambda prefs: _phone_access_prefs(prefs)},
-            login=_wiring_components.component_login_ports(self, _APP),
-            component={"install": lambda *args, **kwargs: _component_packages.install(*args, **kwargs),
-                       "phone_service": lambda: self._component_service,
-                       "ocr_service": lambda: self._ocr_component_service,
-                       "commit": lambda *args, **kwargs: _component_packages.commit_artifact_group(*args, **kwargs),
-                       "inspect": lambda key, path: self.inspect_advanced_component(key, path),
-                       "install_selected": lambda key, path: self._install_selected_feature(key, path),
-                       "install_cloudflared": lambda path: _component_packages.install_cloudflared(path, root=DATA_DIR),
-                       "install_feature": lambda key, frozen, archive: _advanced_features.install_feature(
-                           key, frozen=frozen, root=DATA_DIR, archive=archive),
-                       "frozen_feature_state": lambda prefs: _advanced_features.feature_state(
-                           prefs, root=DATA_DIR, frozen=True),
-                       "remove": lambda key: _component_packages.remove(key, root=DATA_DIR)},
-            failure_reasons=_DOWNLOAD_FAIL_REASONS, log=lambda text: phone_log(text),
-            demo=lambda: DEMO, auto_update=lambda **kwargs: auto_update_outdated_components(**kwargs),
-            download=lambda key: self.download_advanced_feature(key),
-            wait_idle=lambda key: self._wait_component_settled(key))
+        return _wiring_components.build_component_actions(self, _APP)
 
     # ---------- __init__ 里直接构造的服务：同样各留一行转发 ----------
     # 并发守卫只认「self._x = self._make_x()」这种写法，所以每个服务都补一个工厂。

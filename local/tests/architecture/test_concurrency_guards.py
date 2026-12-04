@@ -840,6 +840,9 @@ class _LockGraph:
         self.trees = trees
         self.classes: dict[tuple[str, str], ast.ClassDef] = {}
         self.functions: dict[tuple[str, str], ast.AST] = {}
+        # 组合根薄转发穿透用：模块别名（wiring_login）→ 该文件的 AST，
+        # 由 _load_graph 填充；不传就没有，合成图照旧只看传入的 trees。
+        self.composition: dict[str, ast.Module] = {}
         for module, tree in trees.items():
             for node in tree.body:
                 if isinstance(node, ast.ClassDef):
@@ -1096,6 +1099,29 @@ def _rule_one_services(graph: _LockGraph) -> dict[str, list[tuple]]:
     return {kind: sorted(set(items)) for kind, items in record.items()}
 
 
+def _factory_body(graph: _LockGraph, factory_name: str) -> ast.AST | None:
+    """工厂的真实构造体；只剩 `return _wiring_x.build_y(self, _APP)` 时穿透到 wiring。"""
+    factory = graph.methods(graph.api_key).get(factory_name)
+    if factory is None:
+        return None
+    for node in ast.walk(factory):
+        if not isinstance(node, ast.Return) or not isinstance(node.value, ast.Call):
+            continue
+        func = node.value.func
+        if not (isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name)):
+            continue
+        alias = func.value.id
+        if not alias.startswith("_wiring_"):
+            continue
+        module = graph.composition.get(alias.removeprefix("_"))
+        if module is None:
+            continue
+        for item in module.body:
+            if isinstance(item, ast.FunctionDef) and item.name == func.attr:
+                return item
+    return factory
+
+
 def _component_port_locks(graph: _LockGraph, call: ast.Call,
                           factory_name="_make_component_actions", class_name="ComponentActions") -> set[str]:
     """沿组合根注入的组件回调追踪锁，保留调用方已持有的物理锁。"""
@@ -1108,7 +1134,7 @@ def _component_port_locks(graph: _LockGraph, call: ast.Call,
         if not dotted.startswith("self._"):
             return set()
         name = dotted.removeprefix("self._")
-    factory = graph.methods(graph.api_key).get(factory_name)
+    factory = _factory_body(graph, factory_name)
     if factory is None:
         return set()
     result = set()
@@ -1130,9 +1156,10 @@ def _component_port_locks(graph: _LockGraph, call: ast.Call,
                 continue
             for target in _calls_in(value):
                 parts = _dotted(target.func).split(".")
-                if len(parts) == 2 and parts[0] == "self":
+                # 迁到 wiring 后端口回调的接收者由 self 变成 api，等价映射回 Api。
+                if len(parts) == 2 and parts[0] in ("self", "api"):
                     result |= graph.closure_locks(graph.api_key, parts[1])
-                elif len(parts) == 3 and parts[0] == "self":
+                elif len(parts) == 3 and parts[0] in ("self", "api"):
                     key = graph.service_attrs().get(parts[1])
                     if key:
                         result |= graph.closure_locks(key, parts[2])
@@ -1334,7 +1361,13 @@ def _load_graph() -> _LockGraph:
     trees = {"app.py": _parse(APP_FILE)}
     for rel in SERVICE_FILES:
         trees[rel] = _parse(LOCAL_DIR / rel)
-    return _LockGraph(trees)
+    graph = _LockGraph(trees)
+    # 20 个服务装配已收口到 local/composition/，Api 上的 _make_* 只剩
+    # `return _wiring_x.build_y(self, _APP)`；端口锁追踪必须穿透进 wiring 文件，
+    # 否则 ComponentActions / PhoneAccessController 的端口锁会静默变成空集。
+    for path in sorted((LOCAL_DIR / "composition").glob("wiring_*.py")):
+        graph.composition[path.stem] = _parse(path)
+    return graph
 
 
 def scan_all() -> dict[str, object]:

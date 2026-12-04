@@ -31,3 +31,61 @@ def build_cloudflare_tunnel(api, ns):
         verify=lambda path: ns._tunnel_manager.verify_managed_cloudflared(path, root=ns.DATA_DIR),
         usage=lambda path: ns._component_packages.cloudflared_usage(path, root=ns.DATA_DIR))
     return built
+
+
+def build_phone_controller(api, ns):
+    return ns._phone_service.PhoneAccessController(
+        lock=api._phone_access_lock, coordination=api._coord,
+        coordination_lock=api._lock, service=lambda: api._phone,
+        ports={
+            "tunnel": lambda: api._cloudflare,
+            "status_snapshot": lambda: api._cloudflare_status_snapshot(),
+            "reconcile": lambda: api._reconcile_cloudflare_lifecycle(),
+            "stop_locked": lambda: api._stop_phone_access(),
+            "start_locked": lambda channel: api._start_phone_access(channel),
+            "start": lambda channel: api.start_phone_access(channel),
+            "restore": lambda: api.restore_phone_access(),
+            "remember": lambda channel: api._remember_phone_channel(channel),
+            "forget": lambda: api._forget_phone_autostart(),
+            "log": lambda message: ns.phone_log(message),
+            "emit": lambda kind, payload: api._emit(kind, payload),
+            "load_prefs": lambda: ns.load_prefs(),
+            "save_phone_prefs": lambda block: ns.update_prefs({ns._PHONE_PREF_NAMESPACE: block}),
+            "phone_prefs": lambda prefs: ns._phone_access_prefs(prefs),
+            "feature_state": lambda prefs: ns._advanced_features.feature_state(
+                prefs, root=ns.DATA_DIR, frozen=bool(getattr(ns.sys, "frozen", False))).get(
+                    ns._advanced_features.PHONE_CONTROL, {}),
+            "feature_ready": lambda prefs: ns._advanced_features.feature_ready(
+                prefs, ns._advanced_features.PHONE_CONTROL, root=ns.DATA_DIR),
+            "advanced": lambda: api.advanced_features_state(),
+            "qr": lambda address: ns._phone_qr_data(address),
+            "tailscale": lambda: ns._tunnel_manager.tailscale_endpoint(),
+            "resolve_tunnel": lambda: ns._tunnel_manager.resolve_cloudflared(
+                resource_root=ns.RESOURCE_ROOT, here=ns.HERE, root=ns.DATA_DIR),
+            "cancel_relogin": lambda: api._relay.cancel(origin="phone"),
+            "stop_tunnel": lambda: api._stop_cloudflare_checked(),
+            "component_auto_update": lambda window: api.schedule_component_auto_update(window),
+            "activities": lambda: api._activity_list.snapshot_locked(),
+            "plan": lambda: api._plan,
+            "last_plan": lambda: api._last_plan,
+            "busy": lambda: api._is_busy_locked(),
+            "list_error": lambda: api._pc_list_error,
+            "plan_source": lambda plan_id: api._plan_source_of(plan_id),
+            "login_state": lambda: ns.login_state(api._clock),
+            "last_check": lambda: api._last_check,
+            "last_check_fields": lambda value: ns._last_check_fields(value),
+            "relogin_state": lambda: api._silent_relogin_state(),
+            "clock_payload": lambda: api._clock_payload(),
+            "retry_options": lambda: ns._retry_options_payload(),
+            "terms": lambda prefs: ns.terms_state(prefs),
+            "terms_gate": lambda: api._terms_gate(),
+            "relogin_setup": lambda: api._phone_relogin_setup(),
+            "relay_view": lambda: api._phone_relay_view(),
+            "credentials_saved": lambda: ns._credential_store.has_credentials(ns.CREDENTIAL_FILE),
+            "stored_username": lambda: ns._credential_store.stored_username(ns.CREDENTIAL_FILE),
+            "mask_account": lambda account: ns._login_rules.mask_account(account),
+            "ocr_ready": lambda: api._relogin_ocr_ready(),
+            "credentials_bad": lambda: ns._credential_store.is_bad(ns.CREDENTIAL_FILE),
+            "school_epoch": ns.school_epoch,
+            "auto_join": lambda: api._auto_join.state(),
+        })

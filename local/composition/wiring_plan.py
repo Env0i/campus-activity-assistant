@@ -70,3 +70,27 @@ def build_auto_join(api, ns):
     if not ns.DEMO and isinstance((raw := (ns.load_prefs() or {}).get("auto_join")), dict) and raw.get("enabled") is True:
         svc.start()
     return svc
+
+
+def build_plan_manager(api, ns):
+    return ns._plan_service.PlanAdmission(
+        lock=api._lock, coordination=api._coord,
+        activity_list=api._activity_list, login=api._login_recovery,
+        ports={"terms_gate": lambda: api._terms_gate(),
+               "start_inner": lambda *args: api._start_plan_inner(*args),
+               "demo": lambda: ns.DEMO, "clock_ready": lambda: api._clock_ready(),
+               "clock_now": lambda: api._clock_now(),
+               "worker_problem": lambda: ns.worker_problem(),
+               "worker_problem_text": lambda problem: ns.WORKER_PROBLEM_TEXT[problem],
+               "classify": lambda *args: ns.classify_signup_mode(*args),
+               "validate": lambda *args, **kwargs: ns.validate_plan(*args, **kwargs),
+               "task_spec": lambda *args, **kwargs: ns.TaskSpec.from_activity(*args, **kwargs),
+               "coordinator": lambda *args, **kwargs: ns.PlanCoordinator(*args, **kwargs),
+               "run_task": lambda *args: api._run_plan_task(*args),
+               "spawn_failure": ns._SpawnFailure, "closing_error": ns._ClosingError,
+               "confirm_signed": lambda *args: api._confirm_signed(*args),
+               "emit": lambda kind, payload: ns._wiring_autostart.plan_event(
+                   api, kind, payload),
+               "keep_awake": lambda: ns.KEEP_AWAKE,
+               "reserved_rows": lambda exclude=(): api._auto_join.reserved_rows(exclude),
+               "notify_done": lambda snapshot: api._notify_plan_done(snapshot)})

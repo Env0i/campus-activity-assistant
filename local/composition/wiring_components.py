@@ -40,3 +40,58 @@ def build_ocr_component_service(api, ns):
             lambda v: api._resolve_component_asset(v, ns._advanced_features.RELOGIN_OCR),
             api._install_downloaded_ocr, api._commit_downloaded_ocr_group, api._ocr_component_installed))
     return built
+
+
+def build_component_actions(api, ns):
+    return ns._component_actions.ComponentActions(
+        allowed=lambda key: ns._advanced_features.allowed_feature(key),
+        phone_key=ns._advanced_features.PHONE_CONTROL,
+        inspect_executable=lambda path: ns._component_packages.inspect_cloudflared(path),
+        inspect_archive=lambda path, key: ns._component_packages.inspect_archive(path, key),
+        selected_dir=lambda key: ns._component_packages.selected_install_dir(key, root=ns.DATA_DIR),
+        package_error=ns._component_packages.PackageError,
+        open_directory=lambda path: ns.os.startfile(path),
+        credential_lock=api._credential_lock, coordination=api._coord,
+        coordination_lock=api._lock,
+        load_prefs=lambda: ns.load_prefs(),
+        feature_state=lambda prefs: ns._advanced_features.feature_state(
+            prefs, root=ns.DATA_DIR, frozen=bool(getattr(ns.sys, "frozen", False))),
+        save_prefs=lambda values: ns.update_prefs(values),
+        ocr_key=ns._advanced_features.RELOGIN_OCR,
+        reset_login=lambda: api._auto_relogin.reset(),
+        window=lambda: api._window,
+        select_file=lambda types: api._window.create_file_dialog(
+            ns.webview.FileDialog.OPEN, allow_multiple=False, file_types=types),
+        phone_lock=api._phone_access_lock,
+        service_for=lambda key: api._component_service_for(key),
+        frozen=lambda: bool(getattr(ns.sys, "frozen", False)),
+        busy=lambda: api._is_busy_locked(), finished=lambda: api._component_finished(),
+        emit=lambda kind, value: api._emit(kind, value), title=ns._component_title,
+        phone={"status": lambda: api._cloudflare_status_snapshot(),
+               "tailscale": lambda: ns._tunnel_manager.tailscale_endpoint(),
+               "executable": lambda: api._cloudflare.executable,
+               "refresh_executable": lambda: setattr(api._cloudflare, "executable",
+                   ns._tunnel_manager.resolve_cloudflared(resource_root=ns.RESOURCE_ROOT, here=ns.HERE, root=ns.DATA_DIR)),
+               "stop_tunnel": lambda: api._stop_cloudflare_checked(),
+               "shutdown": lambda: api._phone.shutdown(preserve_devices=True),
+               "clear_channel": lambda: setattr(api, "_phone_channel", ""),
+               "running": lambda: api._phone.is_running(),
+               "stop_locked": lambda: api._stop_phone_for_component_locked(),
+               "preferences": lambda prefs: ns._phone_access_prefs(prefs)},
+        login=component_login_ports(api, ns),
+        component={"install": lambda *args, **kwargs: ns._component_packages.install(*args, **kwargs),
+                   "phone_service": lambda: api._component_service,
+                   "ocr_service": lambda: api._ocr_component_service,
+                   "commit": lambda *args, **kwargs: ns._component_packages.commit_artifact_group(*args, **kwargs),
+                   "inspect": lambda key, path: api.inspect_advanced_component(key, path),
+                   "install_selected": lambda key, path: api._install_selected_feature(key, path),
+                   "install_cloudflared": lambda path: ns._component_packages.install_cloudflared(path, root=ns.DATA_DIR),
+                   "install_feature": lambda key, frozen, archive: ns._advanced_features.install_feature(
+                       key, frozen=frozen, root=ns.DATA_DIR, archive=archive),
+                   "frozen_feature_state": lambda prefs: ns._advanced_features.feature_state(
+                       prefs, root=ns.DATA_DIR, frozen=True),
+                   "remove": lambda key: ns._component_packages.remove(key, root=ns.DATA_DIR)},
+        failure_reasons=ns._DOWNLOAD_FAIL_REASONS, log=lambda text: ns.phone_log(text),
+        demo=lambda: ns.DEMO, auto_update=lambda **kwargs: ns.auto_update_outdated_components(**kwargs),
+        download=lambda key: api.download_advanced_feature(key),
+        wait_idle=lambda key: api._wait_component_settled(key))

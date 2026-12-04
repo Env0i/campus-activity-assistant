@@ -1667,7 +1667,7 @@ class DesktopReloginWiringTests(unittest.TestCase):
         """先到逻辑的新落点找，再回组合根找装配函数（Api 上只剩转发）。"""
         import ast
         base = Path(__file__).resolve().parents[2]
-        for rel in ("application/login/relogin_entry.py", "app.py"):
+        for rel in ("application/login/relogin_entry.py", "composition/wiring_login.py", "app.py"):
             tree = ast.parse((base / rel).read_text(encoding="utf-8"))
             node = next((item for item in ast.walk(tree)
                          if isinstance(item, ast.FunctionDef) and item.name == name), None)
@@ -1684,7 +1684,7 @@ class DesktopReloginWiringTests(unittest.TestCase):
                       "没勾保存时不留待保存的副本")
         # 落盘只在「登录成功后的提交」这一条路上：服务里调注入端口，真实写入在装配处
         self.assertIn("save_credentials", self._source("_commit_pending_save"))
-        self.assertIn("_credential_store.save", self._source("_make_relogin_entry"))
+        self.assertIn("_credential_store.save", self._source("build_relogin_entry"))
         self.assertIn("_commit_pending_save", self._source("_anchor_login_success"),
                       "只在登录真的成功后提交保存")
 
@@ -1698,7 +1698,7 @@ class DesktopReloginWiringTests(unittest.TestCase):
         self.assertIn("bad_password", source)
         self.assertIn("if source == 'saved'", source, "只有用的是保存的密码才暂停自动登录")
         self.assertIn("mark_bad", source)
-        self.assertIn("_credential_store.mark_bad", self._source("_make_login_recovery"))
+        self.assertIn("_credential_store.mark_bad", self._source("build_login_recovery"))
 
     def test_relogin_entries_share_one_late_gate(self):
         for name in ("relogin_begin", "relogin_auto_once", "phone_relogin_begin"):
