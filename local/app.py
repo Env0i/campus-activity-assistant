@@ -533,7 +533,9 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
         self._coord = _coordination.Coordinator(plan_state=self._published_plan_state)
         self._lock = self._coord.lock
         self._login_recovery = self._make_login_recovery()
+        self._init_runtime_fields("login")
         self._activity_list = self._make_activity_list()
+        self._init_runtime_fields("activity_list")
         self._signup_cancellation = self._make_signup_cancellation()
         self._score = self._make_score_service()
         self._plan_manager = self._make_plan_manager()
@@ -543,42 +545,60 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
         self._clock_service = self._make_clock_service(clock)
         self._desktop_window = self._make_desktop_window()  # 窗口由 main() 在 create_window 后赋入
         self._diagnostics = _wiring_desktop.build_diagnostic_service(self, _APP)
-        self._activities: dict[str, dict] = {}
-        # EX05/BE2：电脑侧最近一次拉活动列表失败（安全原因短语 + 北京 HH:MM）。
-        # 只进手机快照（_phone_raw_state），不写日志；成功刷新即清空（None）。
-        # R-P3-4：另记最后一次成功刷新的时刻——pc_list_error.at 优先用它，
-        # 因为文案说的是「手机现在这份列表」的更新时刻，不是失败时刻
-        self._pc_list_error: dict | None = None
-        self._pc_list_ok_at: str = ""
         self._credential_lock = threading.Lock()
         self._phone_access_lock = threading.Lock()
         self._component_actions = self._make_component_actions()
-        # 去重期间又被要求刷新的标记：本轮收尾时补查一次，重登成功后的刷新
-        # 不能被「已在检查」静默丢掉（只补一次，不排循环）
-        self._check_again = False
-        # 在途请求 ID：去重跳过时界面才能对上账（R11）
-        self._check_request_id = ""
-        self._list_request_id = ""
-        self._check_last = {"request_id": "", "payload": None}
-        self._list_last = {"request_id": "", "payload": None}
-        # 最近一次 check 的四态结论：start_plan 的放行/拒绝只信它
-        self._last_check: dict = {}
-        # 最近一次自动登录发起时刻（单调钟）：成功/失败落盘日志时算整轮耗时
-        self._auto_relogin_started_at = None
         self._updates = self._make_update_service()
         self._phone = self._make_phone_service()
         self._phone_controller = self._make_phone_controller()
-        self._phone_channel = ""
+        self._init_runtime_fields("phone")
         self._component_service = self._make_phone_component_service()
         self._ocr_component_service = self._make_ocr_component_service()
-        # 上一次登录真实成功后由谁完成（auto_ocr / phone_manual）：只用于说明文案
-        self._last_login_origin = ""
-        # 登录失效推飞书：本次运行里校验过有效，之后变成失效才推；同一次失效只推一次
-        self._login_seen_valid = False
-        self._expiry_pushed = False
-        # 同一段失效只落一次 login_expired_detected：检查每 60 秒一轮，不重复刷日志
-        self._login_expired_logged = False
         self._cloudflare = self._make_cloudflare_tunnel()
+        self._relogin_entry = self._make_relogin_entry()
+        self._relay = self._make_relay_service()
+        self._auto_relogin = self._make_auto_relogin()
+        self._auto_join = self._make_auto_join()
+        self._autostart = _wiring_autostart.build_autostart_service(self, _APP)
+
+    def _init_runtime_fields(self, group: str) -> None:
+        """按装配阶段初始化一组纯运行态字段，不取锁、不碰 IO、不改服务。
+
+        这些名字在 Api 上是转发 property，赋值实际写到对应服务的同名属性上，
+        所以必须在该服务装配之后调用；拆分前它们散落在 __init__ 的各条服务
+        赋值之间，这里按域收拢，调用点仍紧贴各自的服务装配。
+        """
+        if group == "login":
+            # 去重期间又被要求刷新的标记：本轮收尾时补查一次，重登成功后的刷新
+            # 不能被「已在检查」静默丢掉（只补一次，不排循环）
+            self._check_again = False
+            # 在途请求 ID：去重跳过时界面才能对上账（R11）
+            self._check_request_id = ""
+            self._check_last = {"request_id": "", "payload": None}
+            # 最近一次 check 的四态结论：start_plan 的放行/拒绝只信它
+            self._last_check: dict = {}
+            # 最近一次自动登录发起时刻（单调钟）：成功/失败落盘日志时算整轮耗时
+            self._auto_relogin_started_at = None
+            # 上一次登录真实成功后由谁完成（auto_ocr / phone_manual）：只用于说明文案
+            self._last_login_origin = ""
+            # 登录失效推飞书：本次运行里校验过有效，之后变成失效才推；同一次失效只推一次
+            self._login_seen_valid = False
+            self._expiry_pushed = False
+            # 同一段失效只落一次 login_expired_detected：检查每 60 秒一轮，不重复刷日志
+            self._login_expired_logged = False
+            return
+        if group == "activity_list":
+            self._activities: dict[str, dict] = {}
+            # EX05/BE2：电脑侧最近一次拉活动列表失败（安全原因短语 + 北京 HH:MM）。
+            # 只进手机快照（_phone_raw_state），不写日志；成功刷新即清空（None）。
+            # R-P3-4：另记最后一次成功刷新的时刻——pc_list_error.at 优先用它，
+            # 因为文案说的是「手机现在这份列表」的更新时刻，不是失败时刻
+            self._pc_list_error: dict | None = None
+            self._pc_list_ok_at: str = ""
+            self._list_request_id = ""
+            self._list_last = {"request_id": "", "payload": None}
+            return
+        self._phone_channel = ""
         # 隧道异常退出只报一次 exited，之后 status() 读到的就是 stopped：
         # 退出提示必须自己存住，否则同一次状态组装里的第二次读取会把它降级成「可用」。
         # None 表示「没有未收起的退出提示」，用户手动 stop 或成功 start 后清空。
@@ -586,11 +606,6 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
         # Cloudflare 拉起隧道是一段有网络等待的同步过程：期间再点一次「开启」，
         # 必须明确回「正在启动」，而不是排队后又叠一条隧道。
         self._cloudflare_starting = False
-        self._relogin_entry = self._make_relogin_entry()
-        self._relay = self._make_relay_service()
-        self._auto_relogin = self._make_auto_relogin()
-        self._auto_join = self._make_auto_join()
-        self._autostart = _wiring_autostart.build_autostart_service(self, _APP)
 
     # ---------- 协调对象字段的兼容代理 ----------
     # 忙碌状态、进程登记表与关停 Event 已归 application.coordination.Coordinator；
@@ -674,22 +689,7 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
     # ---------- 读数据 ----------
     def bootstrap(self) -> dict:
         prefs = load_prefs()
-        if DEMO:
-            # 演示模式不读 session/storage_state，也不碰真实生命周期文件（C07）
-            login_info = {"hours_left": None, "session_present": None,
-                          "estimated_expires_at": None, "saved_at": None,
-                          "last_check_at": None, "last_check_state": "unknown",
-                          "demo": True}
-            lifecycle_info = {"close_quality": "unknown", "closed_for_s": None,
-                              "last_heartbeat_at": None, "demo": True}
-        else:
-            login_info = login_state(self._clock)
-            # 上次校验时刻/结论：界面据此显示「上次校验」，不再倒推剩余时间（S3）
-            with self._lock:
-                last_check = dict(self._last_check)
-            login_info.update(_last_check_fields(last_check))
-            login_info.update(self._auto_relogin.view(expired=last_check.get("result") == "expired"))
-            lifecycle_info = get_lifecycle().snapshot()
+        login_info, lifecycle_info = self._bootstrap_login_and_lifecycle()
         payload = {
             "version": APP_VERSION,
             "prefs": prefs,
@@ -734,6 +734,29 @@ class Api(_coordination.CoordinatorFields, _phone_service.PhoneFields,
                                  self._find_request_id(boot_plan.get("plan_id")))
             payload["plan"] = boot_plan
         return payload
+
+    def _bootstrap_login_and_lifecycle(self) -> "tuple[dict, dict]":
+        """组装 bootstrap 的登录快照与生命周期元数据。
+
+        演示模式完全离线（C07）；真实模式在锁内复制最近一次 check 结论后再补齐
+        「上次校验」字段，锁序与拆分前一致：只取 Api 锁，不碰协调器锁。
+        """
+        if DEMO:
+            # 演示模式不读 session/storage_state，也不碰真实生命周期文件（C07）
+            login_info = {"hours_left": None, "session_present": None,
+                          "estimated_expires_at": None, "saved_at": None,
+                          "last_check_at": None, "last_check_state": "unknown",
+                          "demo": True}
+            lifecycle_info = {"close_quality": "unknown", "closed_for_s": None,
+                              "last_heartbeat_at": None, "demo": True}
+            return login_info, lifecycle_info
+        login_info = login_state(self._clock)
+        # 上次校验时刻/结论：界面据此显示「上次校验」，不再倒推剩余时间（S3）
+        with self._lock:
+            last_check = dict(self._last_check)
+        login_info.update(_last_check_fields(last_check))
+        login_info.update(self._auto_relogin.view(expired=last_check.get("result") == "expired"))
+        return login_info, get_lifecycle().snapshot()
 
     def _find_request_id(self, plan_id) -> str:
         """按 plan_id 反查开始请求 ID（只读，不加锁时调用者需保证一致性）。"""
