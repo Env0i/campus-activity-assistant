@@ -15,7 +15,10 @@
 from __future__ import annotations
 
 import time
+from typing import Any
 
+from application.ports import CoordinationPort, LockPort, LoginRecoveryPort
+from domain.common.contracts import RelayState, ReloginResult
 from domain.common.errors import (
     ERR_BUSY,
     ERR_DEMO,
@@ -24,17 +27,15 @@ from domain.common.errors import (
     ERR_TERMS_REQUIRED,
 )
 from domain.login import login_rules
-from domain.login.relogin_states import (
-    RELOGIN_ACTIVE_PHASES,
-    RELOGIN_SUCCESS,
-    RELOGIN_TERMINAL_PHASES,
-)
+from domain.login.relogin_states import RELOGIN_ACTIVE_PHASES, RELOGIN_SUCCESS, RELOGIN_TERMINAL_PHASES
 
 
 class ReloginEntry:
     """重登入口与自动重登门的编排；副作用全部经 ports 注入。"""
 
-    def __init__(self, *, coordination, lock, login_recovery, credential_lock, ports):
+    def __init__(self, *, coordination: CoordinationPort, lock: LockPort,
+                 login_recovery: LoginRecoveryPort, credential_lock: LockPort,
+                 ports: dict[str, Any]) -> None:
         self._coord = coordination
         self._lock = lock
         self._login = login_recovery
@@ -127,7 +128,7 @@ class ReloginEntry:
         """电脑这边有没有「自己认验证码」的能力。"""
         return bool(self._ports["ocr_ready"](self._ports["load_prefs"]()))
 
-    def _manual_relogin_wanted(self, relay=None) -> bool:
+    def _manual_relogin_wanted(self, relay: RelayState | dict[str, Any] | None = None) -> bool:
         """验证码该不该交给手机上的人来打；判据在 domain.login.login_rules。"""
         if not self._relogin_ocr_ready():
             return True
@@ -137,7 +138,7 @@ class ReloginEntry:
             ocr_ready=True, relay=relay, auto_failures=failures,
             manual_after=self._ports["manual_after"]())
 
-    def _phone_relay_view(self) -> dict:
+    def _phone_relay_view(self) -> dict[str, Any]:
         """手机 /api/state 里的重登投影。
 
         机器还在认的时候图和挑战号都不下发（手机看不到就不会抢同一张图）；
@@ -160,7 +161,7 @@ class ReloginEntry:
         return relay
 
     # ---------- 自动重登的发起 ----------
-    def _begin_auto_relogin(self) -> dict:
+    def _begin_auto_relogin(self) -> dict[str, Any]:
         """发起一轮自动登录，结果写进运行记录（带耗时与失败分类，不带账号）；busy 不落盘。"""
         began = time.monotonic()
         result = self._begin_auto_relogin_once()
@@ -180,7 +181,7 @@ class ReloginEntry:
                 pass
         return result
 
-    def _begin_auto_relogin_once(self) -> dict:
+    def _begin_auto_relogin_once(self) -> dict[str, Any]:
         with self._credential_lock:
             if self._auto_relogin_paused():
                 return {"ok": False, "error": "bad_password"}
@@ -219,7 +220,7 @@ class ReloginEntry:
 
     # ---------- 凭据：保存、清除、只在本机 --------------------------
     def prepare_phone_relogin(self, username: str = "", password: str = "",
-                              save: bool = False) -> dict:
+                              save: bool = False) -> ReloginResult:
         """桌面「准备手机重登」：账号密码只进内存，响应只回 ready 布尔。
 
         绝不写偏好、文件、命令行、环境或日志；save=True 时等登录成功后才写进电脑。
@@ -266,7 +267,7 @@ class ReloginEntry:
         finally:
             pending.clear()
 
-    def save_relogin_credentials(self, username: str = "", password: str = "") -> dict:
+    def save_relogin_credentials(self, username: str = "", password: str = "") -> ReloginResult:
         """保存续登录用的账号密码（本机加密存储落盘）。
 
         只依赖本机加密存储：识别组件只决定能不能自动认，手机人工输码同样要用这份账号。
@@ -290,7 +291,7 @@ class ReloginEntry:
                     "text": "账号密码暂时没有保存：%s" % type(exc).__name__}
         return {"ok": True, "saved": True, "username": user}
 
-    def clear_relogin_credentials(self) -> dict:
+    def clear_relogin_credentials(self) -> ReloginResult:
         with self._credential_lock:
             self._ports["clear_credentials"]()
             self._ports["relay"]().clear_staged()
@@ -330,7 +331,7 @@ class ReloginEntry:
         self._ports["save_anchor"](token, (lower + upper) / 2.0, (upper - lower) / 2.0)
 
     # ---------- 入口门：演示、条款、关闭、来不及 ----------
-    def _relogin_late_answer(self) -> "dict | None":
+    def _relogin_late_answer(self) -> dict[str, object] | None:
         """计划运行中还来不来得及重新登录（架构方案 4.3）；来得及返回 None。"""
         with self._lock:
             plan = self._ports["plan"]()
@@ -346,7 +347,7 @@ class ReloginEntry:
         return login_rules.late_relogin_answer(
             has_plan=True, tasks=tasks, now=now, open_epoch=self._ports["epoch_of"])
 
-    def _relogin_entry_gate(self) -> "dict | None":
+    def _relogin_entry_gate(self) -> dict[str, object] | None:
         """电脑和手机重新登录共同的前置门：演示、条款、关闭、来不及。"""
         if self._ports["demo"]():
             return {"ok": False, "error": ERR_DEMO, "text": "演示模式不联网，不会启动重新登录。"}
@@ -370,7 +371,7 @@ class ReloginEntry:
         return login_rules.relogin_manual_case(has_credentials=has, credentials_bad=bad)
 
     def _begin_typed_relogin(self, username: str, password: str, save: bool,
-                             origin: str) -> dict:
+                             origin: str) -> dict[str, Any]:
         """用这次手输的账号密码登录：只进内存，save=True 才在成功后写进电脑。"""
         prepared = self.prepare_phone_relogin(username, password, save=save)
         if not prepared.get("ok"):
@@ -388,7 +389,7 @@ class ReloginEntry:
         return dict(result, mode="manual" if manual else "auto")
 
     # ---------- 电脑上的重新登录 ----------
-    def relogin_begin(self, username: str = "", password: str = "", save: bool = False) -> dict:
+    def relogin_begin(self, username: str = "", password: str = "", save: bool = False) -> dict[str, Any]:
         """电脑上点「重新登录」：填了就用这次的（save=True 成功后才存），没填用保存的；
         保存的密码被拒过就停下让用户换密码；装了识别电脑自己认，认出上限转人工。
         和手机共用同一场流程，同一时间只有一场；计划来不及时返回 plan_late。
@@ -415,7 +416,7 @@ class ReloginEntry:
                                      case=self._relogin_manual_case(), origin="desktop")
         return dict(result, mode="manual" if manual else "auto")
 
-    def relogin_cancel(self, flow_id: str = "") -> dict:
+    def relogin_cancel(self, flow_id: str = "") -> dict[str, Any]:
         """取消电脑上发起或接手的这一场登录；旧场的 flow_id 不取消新场。"""
         state = self._ports["relay"]().state()
         if (flow_id and state.get("live") and state.get("flow_id")
@@ -423,7 +424,7 @@ class ReloginEntry:
             return {"ok": False, "error": ERR_STALE_FLOW, "text": "这次重新登录已经结束"}
         return self._ports["relay"]().cancel()
 
-    def relogin_auto_once(self) -> dict:
+    def relogin_auto_once(self) -> dict[str, Any]:
         """有保存的账号又装了验证码识别：用户确认后让电脑自动登录一次。"""
         gate = self._relogin_entry_gate()
         if gate is not None:
@@ -442,7 +443,7 @@ class ReloginEntry:
 
     # ---------- 手机上的重新登录 ----------
     def phone_relogin_begin(self, username: str = "", password: str = "",
-                            save: bool = False) -> dict:
+                            save: bool = False) -> dict[str, Any]:
         if not self._ports["demo"]() and self._ports["terms_gate"]() is not None:
             return {"ok": False, "error": ERR_TERMS_REQUIRED,
                     "text": "请先在电脑上同意使用条款"}
@@ -474,7 +475,7 @@ class ReloginEntry:
             plan_active=False, worker_command=self._ports["worker_command"]("login"),
             manual=True)
 
-    def phone_relogin_cancel(self, flow_id: str = "") -> dict:
+    def phone_relogin_cancel(self, flow_id: str = "") -> dict[str, Any]:
         state = self._ports["relay"]().state()
         # 历史快照的 flow_id 不属于现在这一场：拿它挡取消只会让用户点了没反应
         if (flow_id and state.get("live") and state.get("flow_id")
@@ -487,6 +488,7 @@ class ReloginEntry:
 
 class ReloginEntryFields:
     """「这一次 login_wait 放行」的旧字段名代理（Api 继承，动作代码一行不改）。"""
+    _relogin_entry: ReloginEntry
 
     @property
     def _login_wait_pending(self) -> bool: return self._relogin_entry.login_wait_pending

@@ -5,12 +5,15 @@ from __future__ import annotations
 import re
 import time
 import uuid
+from typing import Any
 
+from application.ports import ActivityListPort, CoordinationPort, LockPort, LoginRecoveryPort, PlanCoordinatorPort
+from domain.common.contracts import ActionResult, PlanSnapshot
 from domain.plan import plan_rules
 from domain.signup import retry_rules
 
 
-def annotate_reserved_conflict(payload: dict, reserved_rows: list[dict]) -> dict:
+def annotate_reserved_conflict(payload: dict[str, Any], reserved_rows: list[dict[str, Any]]) -> dict[str, Any]:
     """冲突基线命中规则已选占位时，给对方条目打上 reserved=True 并改写提示句。"""
     reserved_ids = {str(row.get("id") or row.get("activity_id") or "")
                     for row in (reserved_rows or ()) if isinstance(row, dict)}
@@ -63,29 +66,31 @@ class PlanAdmission:
     START_KEEP = 32
     FINISHED_PLAN_KEEP = 32
 
-    def __init__(self, *, lock, coordination, activity_list, login, ports):
+    def __init__(self, *, lock: LockPort, coordination: CoordinationPort,
+                 activity_list: ActivityListPort, login: LoginRecoveryPort,
+                 ports: dict[str, Any]) -> None:
         self._lock = lock
         self._coord = coordination
         self._activity_list = activity_list
         self._login = login
         self._ports = ports
-        self.plan = None
-        self.last_plan = None
-        self.start_requests = {}
-        self.start_order = []
-        self.canceled_start_ids = set()
+        self.plan: PlanCoordinatorPort | None = None
+        self.last_plan: PlanSnapshot | dict[str, Any] | None = None
+        self.start_requests: dict[str, dict[str, Any]] = {}
+        self.start_order: list[str] = []
+        self.canceled_start_ids: set[str] = set()
         self.plan_generation = 0
         self.latest_plan_id = ""
-        self.finished_plan_ids = {}
+        self.finished_plan_ids: dict[str, bool] = {}
         self.next_plan_source = "desktop"
-        self.plan_sources = {}
+        self.plan_sources: dict[str, str] = {}
 
-    def prune_finished_plans_locked(self):
+    def prune_finished_plans_locked(self) -> None:
         if len(self.finished_plan_ids) > self.FINISHED_PLAN_KEEP:
             for plan_id in list(self.finished_plan_ids)[:-self.FINISHED_PLAN_KEEP]:
                 self.finished_plan_ids.pop(plan_id, None)
 
-    def protect_start(self, request_id):
+    def protect_start(self, request_id: str) -> bool:
         record = self.start_requests.get(request_id) or {}
         state = record.get("state")
         if state == "pending":
@@ -96,7 +101,7 @@ class PlanAdmission:
         return bool(plan_id and plan_id == self.latest_plan_id
                     and self.plan is not None and self.plan.plan_id == plan_id)
 
-    def remember_start(self, request_id, state, **extra):
+    def remember_start(self, request_id: str, state: str, **extra: Any) -> None:
         record = dict(self.start_requests.get(request_id) or {})
         record.update({"state": state, "at": record.get("at") or time.time()})
         record.update(extra)
@@ -112,7 +117,7 @@ class PlanAdmission:
             self.start_requests.pop(victim, None)
 
     @staticmethod
-    def start_replay(record, request_id):
+    def start_replay(record: dict[str, Any], request_id: str) -> dict[str, Any]:
         state = record.get("state")
         if state in {"accepted", "rejected"}:
             return dict(record.get("result") or {}, request_id=request_id, duplicate=True)
@@ -122,7 +127,7 @@ class PlanAdmission:
         return {"ok": True, "queued": True, "pending": True, "request_id": request_id,
                 "text": "正在确认是否启动，请稍候"}
 
-    def start_request_state(self, request_id):
+    def start_request_state(self, request_id: Any) -> dict[str, Any]:
         rid = str(request_id or "")
         with self._lock:
             record = self.start_requests.get(rid)
@@ -136,24 +141,26 @@ class PlanAdmission:
                     "text": "没有这次开始的记录，可能程序重启过"}
         state = str(record.get("state") or "unknown")
         plan_id = str(record.get("plan_id") or "")
-        payload = {"ok": True, "state": state, "plan_id": plan_id, "request_id": rid,
-                   "plan_generation": generation}
+        payload: dict[str, Any] = {"ok": True, "state": state, "plan_id": plan_id, "request_id": rid,
+                                   "plan_generation": generation}
         if state == "accepted":
+            snap: dict[str, Any]
             if plan is not None and plan.plan_id == plan_id:
-                snapshot = plan.snapshot()
-                payload["running"] = snapshot.get("status") in {"ready", "running"}
-                payload["snapshot"] = snapshot
+                snap = dict(plan.snapshot())
+                payload["running"] = snap.get("status") in {"ready", "running"}
+                payload["snapshot"] = snap
             else:
+                snap = dict(record.get("snapshot") or {
+                    "status": record.get("final_status") or "unknown", "summary": {}, "tasks": []})
                 payload["running"] = False
                 payload["finished"] = True
-                payload["snapshot"] = record.get("snapshot") or {
-                    "status": record.get("final_status") or "unknown", "summary": {}, "tasks": []}
-            payload["status"] = (payload.get("snapshot") or {}).get("status")
+                payload["snapshot"] = snap
+            payload["status"] = snap.get("status")
         else:
             payload["text"] = str((record.get("result") or {}).get("text") or "")
         return payload
 
-    def cancel_start_request(self, request_id):
+    def cancel_start_request(self, request_id: Any) -> dict[str, Any]:
         rid = str(request_id or "")
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", rid):
             return {"ok": False, "text": "开始请求标识无效，请重试。"}
@@ -178,7 +185,7 @@ class PlanAdmission:
                         "request_id": rid, "text": "这次开始已经被接纳，请用「停止计划」结束"}
             return {"ok": False, "state": record.get("state"), "text": "这次开始已经有结论，不能再取消"}
 
-    def _begin_request(self, rid):
+    def _begin_request(self, rid: str) -> dict[str, Any] | None:
         with self._lock:
             known = self.start_requests.get(rid)
             if rid in self.canceled_start_ids:
@@ -188,7 +195,7 @@ class PlanAdmission:
             self.remember_start(rid, "pending")
         return None
 
-    def _finish_request(self, rid, result):
+    def _finish_request(self, rid: str, result: dict[str, Any]) -> dict[str, Any]:
         with self._lock:
             record = self.start_requests.get(rid) or {}
             state = record.get("state")
@@ -201,7 +208,8 @@ class PlanAdmission:
                                     plan_id=str(result.get("plan_id") or ""), result=dict(result))
         return dict(result, request_id=rid)
 
-    def start_plan(self, items, headed=False, retry_policy=None, request_id="", source="desktop"):
+    def start_plan(self, items: Any, headed: bool = False, retry_policy: Any = None,
+                   request_id: str = "", source: str = "desktop") -> dict[str, Any]:
         rid = request_id if isinstance(request_id, str) else ""
         if rid and not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", rid):
             return {"ok": False, "text": "开始请求标识无效，请重试。"}
@@ -231,7 +239,7 @@ class PlanAdmission:
             return {"ok": False, "text": "开始计划时本机异常：%s" % type(exc).__name__, "request_id": rid}
         return self._finish_request(rid, result) if rid else result
 
-    def _busy_gate_locked(self):
+    def _busy_gate_locked(self) -> ActionResult | None:
         if self._coord.closing:
             return {"ok": False, "text": "程序正在关闭，已取消开始计划"}
         if not self._ports["demo"]() and not self._ports["clock_ready"]():
@@ -240,7 +248,7 @@ class PlanAdmission:
             return {"ok": False, "text": "已有登录、报名或计划在运行，先停止后再开始"}
         return None
 
-    def _login_gate(self):
+    def _login_gate(self) -> ActionResult | None:
         if self._ports["demo"]():
             return None
         problem = self._ports["worker_problem"]()
@@ -261,9 +269,10 @@ class PlanAdmission:
                     "暂时无法确认登录态：点「刷新」重试，确认登录有效后再开始")}
         return None
 
-    def _prepare_items(self, items, accepted_at, source="desktop"):
+    def _prepare_items(self, items: Any, accepted_at: float,
+                       source: str = "desktop") -> tuple[list[dict[str, Any]] | None, dict[str, Any] | None]:
         normalized, error = plan_rules.normalize_plan_items(items, self._activity_list.activities, accepted_at)
-        if error is not None:
+        if error is not None or normalized is None:
             return None, error
         error = plan_rules.closed_items_error(normalized, accepted_at, self._ports["classify"])
         if error is not None:
@@ -278,11 +287,12 @@ class PlanAdmission:
             return normalized, None
         return None, annotate_reserved_conflict(checked, reserved)
 
-    def _reserve(self, plan, plan_id, request_id, events):
+    def _reserve(self, plan: PlanCoordinatorPort, plan_id: str,
+                 request_id: str, events: PlanEvents) -> dict[str, Any] | None:
         with self._lock:
             error = self._busy_gate_locked()
             if error is not None:
-                return error
+                return dict(error)
             if request_id and self.start_requests.get(request_id, {}).get("state") == "canceled":
                 return {"ok": False, "text": "这次开始已取消，可以重新发起。", "canceled": True}
             self.plan = plan
@@ -295,7 +305,7 @@ class PlanAdmission:
                                     result={"ok": True, "queued": True, "plan_id": plan_id})
         return None
 
-    def run_task(self, spec, cancel_event, status):
+    def run_task(self, spec: Any, cancel_event: Any, status: Any) -> dict[str, Any]:
         if self._ports["demo"]():
             status("submitting", {"detail": "演示：正在提交"})
             for _ in range(4):
@@ -313,7 +323,7 @@ class PlanAdmission:
         except self._ports["closing_error"]:
             return {"status": "canceled", "code": None, "reason": "程序正在关闭，本场次未启动"}
 
-    def start_plan_inner(self, items, headed, retry_policy, request_id=""):
+    def start_plan_inner(self, items: Any, headed: bool, retry_policy: Any, request_id: str = "") -> dict[str, Any]:
         with self._lock:
             source = self.next_plan_source
             self.next_plan_source = "desktop"
@@ -325,13 +335,14 @@ class PlanAdmission:
         with self._lock:
             error = self._busy_gate_locked()
         if error is not None:
-            return error
+            return dict(error)
         error = self._login_gate()
         if error is not None:
-            return error
-        normalized, error = self._prepare_items(items, accepted_at, source=source)
-        if error is not None:
-            return error
+            return dict(error)
+        normalized, prep_error = self._prepare_items(items, accepted_at, source=source)
+        if prep_error is not None:
+            return prep_error
+        assert normalized is not None
         policy = retry_policy if isinstance(retry_policy, dict) else {}
         retry_for = retry_rules.policy_int(policy.get("retry_for_s"), 120, minimum=retry_rules.ADAPTIVE_RETRY)
         max_attempts = retry_rules.policy_int(policy.get("max_attempts"), 0)
@@ -349,9 +360,9 @@ class PlanAdmission:
         plan = self._ports["coordinator"](plan_id, specs, self.run_task, events.emit,
                                           now=self._ports["clock_now"])
         events.plan = plan
-        error = self._reserve(plan, plan_id, request_id, events)
-        if error is not None:
-            return error
+        reserve_error = self._reserve(plan, plan_id, request_id, events)
+        if reserve_error is not None:
+            return reserve_error
         try:
             plan.start()
         except Exception:
@@ -370,14 +381,14 @@ class PlanAdmission:
 class PlanEvents:
     """先提交终态再发布；旧计划不能覆盖或广播新计划的状态。"""
 
-    def __init__(self, owner, plan_id, source):
+    def __init__(self, owner: PlanAdmission, plan_id: str, source: str) -> None:
         self.owner = owner
         self.plan_id = plan_id
         self.source = source
         self.generation = 0
-        self.plan = None
+        self.plan: PlanCoordinatorPort | None = None
 
-    def annotated(self, payload):
+    def annotated(self, payload: Any) -> dict[str, Any]:
         data = dict(payload) if isinstance(payload, dict) else {}
         data.setdefault("plan_id", self.plan_id)
         data["plan_generation"] = self.generation
@@ -389,7 +400,7 @@ class PlanEvents:
                 data["request_id"] = rid
         return data
 
-    def emit(self, kind, payload):
+    def emit(self, kind: str, payload: Any) -> None:
         owner = self.owner
         if kind == "task" and isinstance(payload, dict):
             status = str(payload.get("status") or "")
@@ -403,7 +414,7 @@ class PlanEvents:
                 owner._ports["emit"](kind, forward)
             return
         try:
-            snapshot = self.plan.snapshot()
+            snapshot: PlanSnapshot | None = self.plan.snapshot() if self.plan is not None else None
         except Exception:
             snapshot = None
         with owner._lock:
@@ -415,7 +426,7 @@ class PlanEvents:
             if first_done:
                 owner._ports["keep_awake"]().release("plan")
 
-    def _finish_locked(self, payload, snapshot):
+    def _finish_locked(self, payload: Any, snapshot: PlanSnapshot | None) -> dict[str, Any] | None:
         owner = self.owner
         owns_slot = owner.plan is self.plan
         if owns_slot:
@@ -441,44 +452,45 @@ class PlanEvents:
 
 class PlanFields:
     """旧字段显式代理到计划服务，兼容组合根与已有夹具。"""
+    _plan_manager: PlanAdmission
 
     @property
-    def _plan(self): return self._plan_manager.plan
+    def _plan(self) -> PlanCoordinatorPort | None: return self._plan_manager.plan
     @_plan.setter
-    def _plan(self, value): self._plan_manager.plan = value
+    def _plan(self, value: PlanCoordinatorPort | None) -> None: self._plan_manager.plan = value
     @property
-    def _last_plan(self): return self._plan_manager.last_plan
+    def _last_plan(self) -> PlanSnapshot | dict[str, Any] | None: return self._plan_manager.last_plan
     @_last_plan.setter
-    def _last_plan(self, value): self._plan_manager.last_plan = value
+    def _last_plan(self, value: PlanSnapshot | dict[str, Any] | None) -> None: self._plan_manager.last_plan = value
     @property
-    def _start_requests(self): return self._plan_manager.start_requests
+    def _start_requests(self) -> dict[str, dict[str, Any]]: return self._plan_manager.start_requests
     @_start_requests.setter
-    def _start_requests(self, value): self._plan_manager.start_requests = value
+    def _start_requests(self, value: dict[str, dict[str, Any]]) -> None: self._plan_manager.start_requests = value
     @property
-    def _start_order(self): return self._plan_manager.start_order
+    def _start_order(self) -> list[str]: return self._plan_manager.start_order
     @_start_order.setter
-    def _start_order(self, value): self._plan_manager.start_order = value
+    def _start_order(self, value: list[str]) -> None: self._plan_manager.start_order = value
     @property
-    def _canceled_start_ids(self): return self._plan_manager.canceled_start_ids
+    def _canceled_start_ids(self) -> set[str]: return self._plan_manager.canceled_start_ids
     @_canceled_start_ids.setter
-    def _canceled_start_ids(self, value): self._plan_manager.canceled_start_ids = value
+    def _canceled_start_ids(self, value: set[str]) -> None: self._plan_manager.canceled_start_ids = value
     @property
-    def _plan_generation(self): return self._plan_manager.plan_generation
+    def _plan_generation(self) -> int: return self._plan_manager.plan_generation
     @_plan_generation.setter
-    def _plan_generation(self, value): self._plan_manager.plan_generation = value
+    def _plan_generation(self, value: int) -> None: self._plan_manager.plan_generation = value
     @property
-    def _latest_plan_id(self): return self._plan_manager.latest_plan_id
+    def _latest_plan_id(self) -> str: return self._plan_manager.latest_plan_id
     @_latest_plan_id.setter
-    def _latest_plan_id(self, value): self._plan_manager.latest_plan_id = value
+    def _latest_plan_id(self, value: str) -> None: self._plan_manager.latest_plan_id = value
     @property
-    def _finished_plan_ids(self): return self._plan_manager.finished_plan_ids
+    def _finished_plan_ids(self) -> dict[str, bool]: return self._plan_manager.finished_plan_ids
     @_finished_plan_ids.setter
-    def _finished_plan_ids(self, value): self._plan_manager.finished_plan_ids = value
+    def _finished_plan_ids(self, value: dict[str, bool]) -> None: self._plan_manager.finished_plan_ids = value
     @property
-    def _next_plan_source(self): return self._plan_manager.next_plan_source
+    def _next_plan_source(self) -> str: return self._plan_manager.next_plan_source
     @_next_plan_source.setter
-    def _next_plan_source(self, value): self._plan_manager.next_plan_source = value
+    def _next_plan_source(self, value: str) -> None: self._plan_manager.next_plan_source = value
     @property
-    def _plan_sources(self): return self._plan_manager.plan_sources
+    def _plan_sources(self) -> dict[str, str]: return self._plan_manager.plan_sources
     @_plan_sources.setter
-    def _plan_sources(self, value): self._plan_manager.plan_sources = value
+    def _plan_sources(self, value: dict[str, str]) -> None: self._plan_manager.plan_sources = value

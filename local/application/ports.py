@@ -1,0 +1,102 @@
+# -*- coding: utf-8 -*-
+"""高频 application 服务共享端口 Protocol（纯类型，无运行时行为）。
+
+只依赖标准库 typing 与 domain.common.contracts，不直接引入任何
+infrastructure 或具体实现模块，供组合根注入与静态类型检查共用。
+
+@author Env0i
+"""
+from __future__ import annotations
+
+from typing import Any, Protocol
+
+from domain.common.contracts import PlanSnapshot, RelayState, ReloginResult
+
+
+class LockPort(Protocol):
+    """线程锁或可重入锁的最小上下文管理协议。"""
+
+    def __enter__(self) -> Any: ...
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> Any: ...
+
+
+class CoordinationPort(Protocol):
+    """运行期协调状态端口：关闭屏障、忙碌标志与在途进程句柄。"""
+
+    closing: bool
+    advanced_busy: bool
+    checking: bool
+    listing: bool
+    cancelling: bool
+    proc: Any
+    plan_procs: dict[Any, Any]
+
+    def is_busy_locked(self) -> bool: ...
+
+
+class LogSinkPort(Protocol):
+    """结构化运行日志端口。"""
+
+    def __call__(self, event: str, **fields: Any) -> Any: ...
+
+
+class EventEmitPort(Protocol):
+    """前后端事件推送端口。"""
+
+    def __call__(self, kind: str, payload: Any) -> Any: ...
+
+
+class ComponentServicePort(Protocol):
+    """单个高级组件下载/安装事务服务端口。"""
+
+    def start(self) -> dict[str, Any]: ...
+    def cancel(self) -> dict[str, Any]: ...
+    def remove(self) -> dict[str, Any]: ...
+    def snapshot(self) -> dict[str, Any]: ...
+
+
+class LoginRelayPort(Protocol):
+    """手机重登中继服务端口。"""
+
+    def prepare(self, username: Any, password: Any) -> ReloginResult: ...
+    def prepared(self) -> bool: ...
+    def has_staged(self) -> bool: ...
+    def clear_staged(self) -> None: ...
+    def begin(self, *, plan_active: bool = ..., terms_ok: bool = ...,
+              demo: bool = ..., worker_command: Any = ...,
+              origin: str = ..., manual: bool = ...) -> ReloginResult: ...
+    def cancel(self, origin: str | None = ...) -> dict[str, Any]: ...
+    def state(self) -> RelayState: ...
+
+
+class AutoReloginPort(Protocol):
+    """自动重登后台调度器端口。"""
+
+    def snapshot(self) -> dict[str, Any]: ...
+    def request_recover(self) -> None: ...
+    def reset(self) -> None: ...
+
+
+class LoginRecoveryPort(Protocol):
+    """重登恢复状态载体端口（跨入口共享，只活在当前进程内存）。"""
+
+    relay_creds_source: str
+    pending_save: dict[str, str] | None
+    once_creds_rejected: bool
+    auto_relogin_started_at: float | None
+    last_check: dict[str, Any]
+
+
+class PlanCoordinatorPort(Protocol):
+    """报名计划协调器端口。"""
+
+    plan_id: str
+
+    def start(self) -> None: ...
+    def snapshot(self) -> PlanSnapshot: ...
+
+
+class ActivityListPort(Protocol):
+    """活动列表缓存端口。"""
+
+    activities: dict[str, dict[str, Any]]

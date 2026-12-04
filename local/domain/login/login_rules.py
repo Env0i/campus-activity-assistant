@@ -60,7 +60,7 @@ def auto_login_state(*, expired: bool, ready: object, block: str | None,
 
 
 def relogin_too_late(tasks: Iterable[object] | None, now: float,
-                     open_epoch: Callable[[dict[str, Any]], float | None]) -> bool:
+                     open_epoch: Callable[[dict[str, Any]], float | None] | None) -> bool:
     """计划里还有没有时间让用户重新登录（架构方案 4.3）。
 
     有场次在提交，或者还没提交的场次离开放不到 LATE_WINDOW_S 秒（含已经过了开放
@@ -74,6 +74,8 @@ def relogin_too_late(tasks: Iterable[object] | None, now: float,
             return True
         if status not in ("queued", "waiting"):
             continue
+        if open_epoch is None:
+            continue
         opens = open_epoch(task)
         if opens is not None and float(opens) - float(now) <= LATE_WINDOW_S:
             return True
@@ -82,7 +84,7 @@ def relogin_too_late(tasks: Iterable[object] | None, now: float,
 
 def late_relogin_answer(*, has_plan: bool, tasks: Iterable[object] | None,
                         now: float,
-                        open_epoch: Callable[[dict[str, Any]], float | None],
+                        open_epoch: Callable[[dict[str, Any]], float | None] | None = None,
                         clock_unavailable: bool = False) -> dict[str, object] | None:
     """计划运行中还来不来得及重新登录（架构方案 4.3）；来得及返回 None。
 

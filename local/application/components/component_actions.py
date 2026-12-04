@@ -5,18 +5,35 @@ from __future__ import annotations
 from pathlib import Path
 import threading
 import time
+from typing import Any, Callable
+
 from application.components import component_projection
+from application.ports import ComponentServicePort, CoordinationPort, EventEmitPort, LockPort
+from domain.common.contracts import EnableResult
 from domain.common.errors import ERR_BUSY, ERR_CLOSING, ERR_NOT_AVAILABLE, ERR_PREFS_BUSY
 from domain.components.component_states import COMPONENT_BLOCKING_STATES, COMPONENT_FAILED
 
 
 class ComponentActions:
-    def __init__(self, *, allowed, phone_key, inspect_executable, inspect_archive,
-                 selected_dir, package_error, open_directory, credential_lock,
-                 coordination, coordination_lock, load_prefs, feature_state, save_prefs, ocr_key,
-                 reset_login, window, select_file, phone_lock, service_for,
-                 frozen, busy, finished, emit, title, phone, login, component,
-                 failure_reasons, log, demo, auto_update, download, wait_idle):
+    def __init__(self, *, allowed: Callable[[str], bool], phone_key: str,
+                 inspect_executable: Callable[..., dict[str, Any]],
+                 inspect_archive: Callable[..., dict[str, Any]],
+                 selected_dir: Callable[[str], Path], package_error: type[BaseException],
+                 open_directory: Callable[[str], Any], credential_lock: LockPort,
+                 coordination: CoordinationPort, coordination_lock: LockPort,
+                 load_prefs: Callable[[], dict[str, Any]],
+                 feature_state: Callable[[dict[str, Any]], dict[str, Any]],
+                 save_prefs: Callable[[dict[str, Any]], bool], ocr_key: str,
+                 reset_login: Callable[[], Any], window: Callable[[], Any],
+                 select_file: Callable[..., Any], phone_lock: LockPort,
+                 service_for: Callable[[str], ComponentServicePort | None],
+                 frozen: Callable[[], bool], busy: Callable[[], bool],
+                 finished: Callable[..., Any], emit: EventEmitPort,
+                 title: Callable[[str], str], phone: dict[str, Any],
+                 login: dict[str, Any], component: dict[str, Any],
+                 failure_reasons: dict[str, str], log: Callable[[str], Any],
+                 demo: Callable[[], bool], auto_update: Callable[..., Any],
+                 download: Callable[..., Any], wait_idle: Callable[..., Any]) -> None:
         self._allowed = allowed
         self._phone_key = phone_key
         self._inspect_executable = inspect_executable
@@ -51,7 +68,7 @@ class ComponentActions:
         self._download = download
         self._wait_idle = wait_idle
 
-    def schedule_auto_update(self, window) -> None:
+    def schedule_auto_update(self, window: Any) -> None:
         if self._demo() or not self._frozen():
             return
 
@@ -89,7 +106,7 @@ class ComponentActions:
             time.sleep(0.5)
         return ""
 
-    def replace_downloaded(self, key, payload, *, root=None, group=False):
+    def replace_downloaded(self, key: str, payload: Any, *, root: Any = None, group: bool = False) -> Any:
         with self._credential_lock:
             with self._phone_lock:
                 with self._lock:
@@ -102,7 +119,7 @@ class ComponentActions:
                 action = self._component["commit"] if group else self._component["install"]
                 return action(payload, key, root=root) if not group else action(key, payload, root=root)
 
-    def replace_downloaded_ocr(self, key, payload, *, root=None, group=False):
+    def replace_downloaded_ocr(self, key: str, payload: Any, *, root: Any = None, group: bool = False) -> Any:
         with self._credential_lock:
             with self._lock:
                 if self._coordination.closing:
@@ -118,6 +135,8 @@ class ComponentActions:
         if not key:
             return
         service = self._service_for(key)
+        if service is None:
+            return
         try:
             snap = service.snapshot()
         except Exception:
@@ -138,7 +157,7 @@ class ComponentActions:
             self._phone["refresh_executable"]()
         self._emit("log", "%s组件已安装（%s）。" % ("验证码识别" if key == self._ocr_key else "手机控制", version or "版本未知"))
 
-    def snapshot(self) -> dict:
+    def snapshot(self) -> dict[str, Any]:
         prefs = self._load_prefs()
         downloads = {}
         for key in (self._phone_key, self._ocr_key):
@@ -168,7 +187,7 @@ class ComponentActions:
                         "last_origin": self._login["last_origin"](),
                         "paused": saved and self._login["is_bad"]()})
 
-    def download(self, key: str = "") -> dict:
+    def download(self, key: str = "") -> dict[str, Any]:
         chosen = str(key or self._phone_key)
         service = self._service_for(chosen)
         if service is None:
@@ -192,20 +211,20 @@ class ComponentActions:
             self._emit("log", "开始下载%s组件包。" % self._title(chosen))
         return result
 
-    def cancel_download(self, key: str = "") -> dict:
+    def cancel_download(self, key: str = "") -> dict[str, Any]:
         service = self._service_for(str(key or self._phone_key))
         if service is None:
             return {"ok": False, "error": "bad_feature", "text": "未知高级功能"}
         return service.cancel()
 
-    def service_for(self, key: str):
+    def service_for(self, key: str) -> ComponentServicePort | None:
         if key == self._phone_key:
             return self._component["phone_service"]()
         if key == self._ocr_key:
             return self._component["ocr_service"]()
         return None
 
-    def install(self, key: str = "", path: str = "") -> dict:
+    def install(self, key: str = "", path: str = "") -> dict[str, Any]:
         if not self._allowed(key):
             return {"ok": False, "text": "未知高级功能"}
         chosen = str(path or "").strip().strip('"')
@@ -226,7 +245,7 @@ class ComponentActions:
             with self._lock:
                 self._coordination.advanced_busy = False
 
-    def _install_cloudflared(self, key: str, chosen: str) -> dict:
+    def _install_cloudflared(self, key: str, chosen: str) -> dict[str, Any]:
         with self._credential_lock, self._phone_lock:
             if key == self._phone_key and self._phone["running"]():
                 self._phone["stop_locked"]()
@@ -243,7 +262,7 @@ class ComponentActions:
             self._phone["refresh_executable"]()
             return result
 
-    def install_selected(self, key: str, chosen: str = "") -> dict:
+    def install_selected(self, key: str, chosen: str = "") -> dict[str, Any]:
         frozen = self._frozen()
         archive = chosen or None
         if archive is None and frozen:
@@ -277,7 +296,7 @@ class ComponentActions:
             self._phone["refresh_executable"]()
             return result
 
-    def remove(self, key: str = "") -> dict:
+    def remove(self, key: str = "") -> dict[str, Any]:
         if not self._allowed(key):
             return {"ok": False, "text": "未知高级功能"}
         with self._credential_lock, self._phone_lock:
@@ -298,7 +317,9 @@ class ComponentActions:
                     return {"ok": False, "text": "停用状态未保存，请重试。"}
                 if self._frozen():
                     if key == self._phone_key:
-                        removed = self._service_for(key).remove()
+                        service = self._service_for(key)
+                        assert service is not None
+                        removed = service.remove()
                         if not removed.get("ok"):
                             return {"ok": False, "text": str(removed.get("text") or "组件文件未能移除，请关闭后重试。")}
                     else:
@@ -311,7 +332,7 @@ class ComponentActions:
                 with self._lock:
                     self._coordination.advanced_busy = False
 
-    def pick(self, key: str = "") -> dict:
+    def pick(self, key: str = "") -> dict[str, Any]:
         if not self._allowed(key):
             return {"ok": False, "text": "未知高级功能"}
         if self._window() is None:
@@ -325,11 +346,11 @@ class ComponentActions:
             return {"ok": True, "canceled": True, "text": "已取消选择。"}
         return {"ok": True, "path": str(selected[0])}
 
-    def _enable_fail(self, code: str, text: str) -> dict:
+    def _enable_fail(self, code: str, text: str) -> EnableResult:
         """enable 失败回包统一构造；reason/error 双键为兼容既有断言保留。"""
         return {"ok": False, "reason": code, "error": code, "text": text}
 
-    def enable(self, key: str = "") -> dict:
+    def enable(self, key: str = "") -> EnableResult:
         if not self._allowed(key):
             return self._enable_fail("bad_feature", "未知高级功能")
         with self._credential_lock:
@@ -347,7 +368,7 @@ class ComponentActions:
                 self._reset_login()
             return {"ok": True, "feature": str(key), "enabled": True}
 
-    def inspect(self, key: str = "", path: str = "") -> dict:
+    def inspect(self, key: str = "", path: str = "") -> dict[str, Any]:
         if not self._allowed(key):
             return {"ok": False, "kind": "unknown_feature", "text": "未知高级功能"}
         chosen = str(path or "").strip().strip('"')
@@ -359,7 +380,7 @@ class ComponentActions:
             return self._inspect_executable(chosen)
         return self._inspect_archive(chosen, key)
 
-    def location(self, key: str = "") -> dict:
+    def location(self, key: str = "") -> dict[str, Any]:
         if not self._allowed(key):
             return {"ok": False, "error": "bad_feature", "text": "未知高级功能"}
         try:
@@ -371,7 +392,7 @@ class ComponentActions:
         return {"ok": True, "path": str(directory), "short": short,
                 "exists": directory.is_dir()}
 
-    def open_location(self, key: str = "") -> dict:
+    def open_location(self, key: str = "") -> dict[str, Any]:
         located = self.location(key)
         if not located.get("ok"):
             return located

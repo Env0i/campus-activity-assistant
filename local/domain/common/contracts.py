@@ -11,7 +11,7 @@ domain/application/infrastructure 到界面与 worker 的高频返回形状是
 """
 from __future__ import annotations
 
-from typing import Protocol, TypedDict
+from typing import Any, Protocol, TypedDict
 
 
 class ResultBase(TypedDict):
@@ -42,3 +42,64 @@ class TaskSpecLike(Protocol):
     name: str
     act_start: str
     act_end: str
+
+
+class EnableResult(ActionResult, total=False):
+    """组件启用结果：失败时保留 reason/error 双键，成功时返回 feature/enabled。"""
+
+    reason: str
+    feature: str
+    enabled: bool
+
+
+class ReloginResult(ActionResult, total=False):
+    """重新登录中继与入口高频返回形状。"""
+
+    mode: str
+    flow_id: str
+    ready: bool
+    saved: bool
+    username: str
+
+
+class RelayState(TypedDict, total=False):
+    """手机重登中继的公开状态投影（含桌面/手机视图扩展键）。"""
+
+    ready: bool
+    state: str
+    origin: str
+    mode: str
+    flow_id: str
+    challenge_id: str
+    image: str
+    expires_in: int | None
+    attempts: int
+    max_attempts: int
+    safe_error: str
+    submit_pending: bool
+    live: bool
+    handoff: bool
+    retrying: bool
+    retry_in: int
+    auto_failures: int
+
+
+class PlanSnapshot(TypedDict, total=False):
+    """报名计划运行时快照的最小共享结构。"""
+
+    plan_id: str
+    status: str
+    summary: dict[str, Any]
+    tasks: list[dict[str, Any]]
+
+
+class PlanStartResult(ActionResult, total=False):
+    """计划启动与请求对账的高频返回形状。"""
+
+    request_id: str
+    plan_id: str
+    plan_generation: int
+    queued: bool
+    pending: bool
+    duplicate: bool
+    canceled: bool

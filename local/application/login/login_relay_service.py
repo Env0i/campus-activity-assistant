@@ -15,6 +15,7 @@ import json
 import queue
 import secrets
 import threading
+from typing import Any, Callable
 
 from application.login.login_relay_protocol import (
     STATE_CANCELED,
@@ -29,13 +30,9 @@ from application.login.login_relay_protocol import (
     new_flow_record,
     parse_relay_line,
 )
-from domain.common.errors import (
-    ERR_BUSY,
-    ERR_DEMO,
-    ERR_NEEDS_LOCAL_SETUP,
-    ERR_STALE_FLOW,
-    ERR_TERMS_REQUIRED,
-)
+from application.ports import EventEmitPort, LogSinkPort
+from domain.common.contracts import RelayState, ReloginResult
+from domain.common.errors import ERR_BUSY, ERR_DEMO, ERR_NEEDS_LOCAL_SETUP, ERR_STALE_FLOW, ERR_TERMS_REQUIRED
 from domain.login.login_rules import mask_account
 from domain.phone.phone_rules import clip_text
 
@@ -48,7 +45,7 @@ STATE_PLAN_ACTIVE = "plan_active"
 _TERMINAL_STATES = (STATE_IDLE, STATE_SUCCESS, STATE_FAILED, STATE_CANCELED)
 
 
-def public_state(flow, now=None) -> dict:
+def public_state(flow: dict[str, Any] | None, now: float | None = None) -> RelayState:
     """公开状态投影：只出布尔与安全码，任何凭据/图像外的秘密都不得出现。
 
     验证码没有倒计时和提交次数上限；保留字段名以兼容旧手机页面，但活动场
@@ -94,33 +91,41 @@ def public_state(flow, now=None) -> dict:
     }
 
 
+def _noop_log(event: str, **fields: Any) -> None:
+    return None
+
+
 class LoginRelayService:
     """手机重登中继：单飞会话管理 + 子进程 stdin/stdout 桥。"""
 
-    def __init__(self, *, spawn, now, emit=None, log=None,
-                  on_success=None, on_finish=None, classify_captcha=None, manual_after=0):
+    def __init__(self, *, spawn: Callable[[list[str]], Any], now: Callable[[], float],
+                 emit: EventEmitPort | None = None, log: LogSinkPort | None = None,
+                 on_success: Callable[..., Any] | None = None,
+                 on_finish: Callable[[], Any] | None = None,
+                 classify_captcha: Callable[[str], str] | None = None,
+                 manual_after: int = 0) -> None:
         self._spawn = spawn          # (args) -> 进程树句柄（stdin/stdout 在 proc 上）
         self._now = now              # 单调秒读数（deadline 用）
-        self._emit = emit or (lambda _kind, _payload: None)
-        self._log = log or (lambda _event, **_fields: None)
-        self._on_success = on_success or (lambda: None)
+        self._emit: EventEmitPort = emit or (lambda _kind, _payload: None)
+        self._log: LogSinkPort = log or _noop_log
+        self._on_success: Callable[..., Any] = on_success or (lambda: None)
         self._success_takes_origin = accepts_origin(self._on_success)
-        self._on_finish = on_finish or (lambda: None)
+        self._on_finish: Callable[[], Any] = on_finish or (lambda: None)
         self._classify_captcha = classify_captcha
         self._manual_after = max(0, int(manual_after))
         self._lock = threading.Lock()
-        self._staged = None          # {"username","password"}：仅进程内存
-        self._flow = None            # 当前在途 flow（dict）
-        self._last = None            # 最近一场的公开终态（手机显示收尾结论）
-        self._proc = None
-        self._stdin = None
-        self._reader = None
-        self._pump_thread = None
+        self._staged: dict[str, str] | None = None  # {"username","password"}：仅进程内存
+        self._flow: dict[str, Any] | None = None    # 当前在途 flow（dict）
+        self._last: RelayState | None = None        # 最近一场的公开终态（手机显示收尾结论）
+        self._proc: Any = None
+        self._stdin: Any = None
+        self._reader: threading.Thread | None = None
+        self._pump_thread: threading.Thread | None = None
         self._closed = False
-        self._threads = []
+        self._threads: list[threading.Thread] = []
 
     # ---------- 本机凭据预备（desktop js_api） ----------
-    def prepare(self, username, password) -> dict:
+    def prepare(self, username: Any, password: Any) -> ReloginResult:
         """暂存账号密码到进程内存；响应只回 ready 布尔，绝不回显内容。"""
         user = str(username or "")
         secret = str(password or "")
@@ -153,7 +158,8 @@ class LoginRelayService:
 
     # ---------- 会话生命周期 ----------
     def _reserve_flow_locked(self, *, plan_active: bool, terms_ok: bool, demo: bool,
-                             worker_command, origin: str, manual: bool):
+                             worker_command: Any, origin: str,
+                             manual: bool) -> tuple[dict[str, Any] | None, dict[str, str] | None, ReloginResult | None]:
         if self._closed:
             return None, None, {"ok": False, "error": "canceled"}
         if demo:
@@ -180,7 +186,8 @@ class LoginRelayService:
         self._flow = flow
         return flow, creds, None
 
-    def _spawn_relay_proc(self, flow: dict, creds: dict, worker_command):
+    def _spawn_relay_proc(self, flow: dict[str, Any], creds: dict[str, str],
+                          worker_command: Any) -> tuple[Any, Any, Any, ReloginResult | None]:
         try:
             tree = self._spawn(list(worker_command) + ["--relay"])
         except Exception as exc:  # noqa: BLE001 - 只回类型，不回堆栈
@@ -202,8 +209,8 @@ class LoginRelayService:
         return tree, proc, stdin, None
 
     def begin(self, *, plan_active: bool = False, terms_ok: bool = True,
-              demo: bool = False, worker_command=None,
-              origin: str = "phone", manual: bool = False) -> dict:
+              demo: bool = False, worker_command: Any = None,
+              origin: str = "phone", manual: bool = False) -> ReloginResult:
         """开始一场中继：单飞、条款、计划活跃都在这里拦下。
 
         origin 记录发起方（phone=手机、auto=无人值守 OCR）：手机入口的
@@ -215,6 +222,7 @@ class LoginRelayService:
                 worker_command=worker_command, origin=origin, manual=manual)
         if err is not None:
             return err
+        assert flow is not None and creds is not None
         tree, proc, stdin, err = self._spawn_relay_proc(flow, creds, worker_command)
         if err is not None:
             return err
@@ -247,7 +255,7 @@ class LoginRelayService:
             self._pump_thread.start()
         return {"ok": True, "flow_id": flow["flow_id"]}
 
-    def submit(self, flow_id, challenge_id, code, origin="phone") -> dict:
+    def submit(self, flow_id: Any, challenge_id: Any, code: Any, origin: str = "phone") -> dict[str, Any]:
         with self._lock:
             flow = self._flow
             stdin = self._stdin
@@ -264,7 +272,7 @@ class LoginRelayService:
             return {"ok": False, "error": "duplicate_submit", "text": "验证码正在提交，请等待结果"}
         return {"ok": status == "sent"}
 
-    def cancel(self, origin=None) -> dict:
+    def cancel(self, origin: str | None = None) -> dict[str, Any]:
         """取消在途 relay。origin 给定时只动该来源的场。
 
         手机停止/手机撤销传 origin="phone"：独立 OCR 重登（auto）不受手机
@@ -302,7 +310,7 @@ class LoginRelayService:
             if thread is not threading.current_thread():
                 thread.join(timeout=1.0)
 
-    def state(self) -> dict:
+    def state(self) -> RelayState:
         with self._lock:
             flow = self._flow
             if flow is not None:
@@ -311,8 +319,7 @@ class LoginRelayService:
                 return public_state(None)
             # 上一场的结论留档是给手机看收尾信息的，但它不是「这一场」：
             # live 一律置 False，手机端据此不再把历史成功播成本次结果。
-            last = dict(self._last)
-            last["live"] = False
+            last: RelayState = {**self._last, "live": False}
             return last
 
     def observe_line(self, line: str) -> None:
@@ -323,7 +330,7 @@ class LoginRelayService:
             self._handle_line(flow, str(line or ""))
 
     # ---------- 内部：stdout 读取与结构行分发 ----------
-    def _send(self, flow, payload: dict) -> bool:
+    def _send(self, flow: dict[str, Any], payload: dict[str, Any]) -> bool:
         line = json.dumps(payload, ensure_ascii=False)
         with self._lock:
             if self._flow is not flow or flow.get("stdin") is None:
@@ -335,7 +342,8 @@ class LoginRelayService:
             except Exception:  # noqa: BLE001 - 管道断了由收口逻辑处理
                 return False
 
-    def _send_submit(self, flow, payload: dict, *, automatic=False, origin="phone") -> str:
+    def _send_submit(self, flow: dict[str, Any], payload: dict[str, Any], *,
+                     automatic: bool = False, origin: str = "phone") -> str:
         """串行化验证码提交，避免同一张图在父进程并发写入多次。"""
         with self._lock:
             if self._flow is not flow or flow.get("stdin") is None:
@@ -360,14 +368,14 @@ class LoginRelayService:
                 flow["submit_pending"] = False
                 return "failed"
 
-    def _read_stdout(self, flow, proc) -> None:
+    def _read_stdout(self, flow: dict[str, Any], proc: Any) -> None:
         try:
             for line in proc.stdout or []:
                 flow["lines"].put(line.rstrip("\r\n"))
         finally:
             flow["reader_done"].set()
 
-    def _pump(self, flow) -> None:
+    def _pump(self, flow: dict[str, Any]) -> None:
         """逐行取 [login] 结构行更新 flow；结束时收口，不回调 HTTP 客户端。"""
         while True:
             try:
@@ -381,10 +389,11 @@ class LoginRelayService:
             self._handle_line(flow, line)
         self._finish(flow)
 
-    def _run_auto_ocr(self, flow: dict, snapshot: dict) -> dict:
+    def _run_auto_ocr(self, flow: dict[str, Any], snapshot: RelayState) -> RelayState:
         """在锁外识别验证码并尝试自动提交，失败或越界则交接人工。"""
         try:
-            code = str(self._classify_captcha(snapshot["image"]) or "")
+            code = (str(self._classify_captcha(snapshot["image"]) or "")
+                    if self._classify_captcha is not None else "")
         except Exception:
             code = ""
         if not VALID_CODE_RE.fullmatch(code):
@@ -408,8 +417,8 @@ class LoginRelayService:
                   attempt=int(snapshot.get("attempts") or 0), result=ocr_result)
         return snapshot
 
-    def _handle_line(self, flow, line: str) -> None:
-        parsed = parse_relay_line(line, flow.get("flow_id"))
+    def _handle_line(self, flow: dict[str, Any], line: str) -> None:
+        parsed = parse_relay_line(line, str(flow.get("flow_id") or ""))
         if parsed is None:
             return
         kind, data = parsed
@@ -434,7 +443,7 @@ class LoginRelayService:
             self._notify_success(flow)
         self._emit("phone_relogin", snapshot)
 
-    def _notify_success(self, flow) -> None:
+    def _notify_success(self, flow: dict[str, Any]) -> None:
         """成功回调只触发一次，并带上「这一场是谁完成的」。
 
         auto=无人值守（ddddocr 或上次留下的码），phone=手机人工输入。
@@ -457,7 +466,7 @@ class LoginRelayService:
         except Exception:
             pass
 
-    def _finish(self, flow) -> None:
+    def _finish(self, flow: dict[str, Any]) -> None:
         with self._lock:
             if self._flow is not flow:
                 return

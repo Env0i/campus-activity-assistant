@@ -131,8 +131,8 @@ python tools/code_shape/check.py
 python -m pip install -r requirements-dev.txt
 # 只查不改的静态检查
 ruff check local server tools
-# 领域层静态类型检查（配置见 pyproject.toml）
-python -m mypy local/domain
+# 静态类型检查（配置见 pyproject.toml）
+python -m mypy
 
 # 不登录，用假活动跑界面
 python local/app.py --demo
