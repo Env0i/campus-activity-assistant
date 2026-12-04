@@ -13,6 +13,7 @@ import threading
 import time
 
 from application.plan import auto_join_entry as _entry
+from domain.common.errors import ERR_DEMO
 from domain.plan import auto_join_rules
 
 _MAX_NOTICES = 20
@@ -210,7 +211,7 @@ class AutoJoinService:
     def set_settings(self, raw) -> dict:
         self._ensure_loaded()
         if (self._ports.get("demo") or (lambda: False))():
-            return {"ok": False, "error": "demo", "text": "演示模式不会自动加入", "state": self.state()}
+            return {"ok": False, "error": ERR_DEMO, "text": "演示模式不会自动加入", "state": self.state()}
         raw_dict = raw if isinstance(raw, dict) else {}
         cur_cfg = self._load_settings()
         new_cfg = auto_join_rules.normalize_settings(raw_dict)

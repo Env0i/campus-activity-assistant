@@ -16,7 +16,19 @@ from __future__ import annotations
 
 import time
 
+from domain.common.errors import (
+    ERR_BUSY,
+    ERR_DEMO,
+    ERR_NEEDS_LOCAL_SETUP,
+    ERR_STALE_FLOW,
+    ERR_TERMS_REQUIRED,
+)
 from domain.login import login_rules
+from domain.login.relogin_states import (
+    RELOGIN_ACTIVE_PHASES,
+    RELOGIN_SUCCESS,
+    RELOGIN_TERMINAL_PHASES,
+)
 
 
 class ReloginEntry:
@@ -135,7 +147,7 @@ class ReloginEntry:
         auto = self._ports["monitor"]().snapshot()
         manual = self._manual_relogin_wanted(relay)
         state = str(relay.get("state") or "")
-        retrying = bool(auto.get("inflight")) or state in ("starting", "verifying")
+        retrying = bool(auto.get("inflight")) or state in RELOGIN_ACTIVE_PHASES
         if not manual:
             relay["image"] = ""
             relay["challenge_id"] = ""
@@ -156,7 +168,7 @@ class ReloginEntry:
             self._login.auto_relogin_started_at = began
             self._ports["log_event"]("auto_relogin_started",
                                      elapsed_s=time.monotonic() - began)
-        elif result.get("error") != "busy":
+        elif result.get("error") != ERR_BUSY:
             self._ports["log_event"]("auto_relogin_start_failed", level="WARN",
                                      reason=str(result.get("error") or "unknown"),
                                      elapsed_s=time.monotonic() - began)
@@ -173,7 +185,7 @@ class ReloginEntry:
             if self._auto_relogin_paused():
                 return {"ok": False, "error": "bad_password"}
             if not self._auto_relogin_eligible():
-                return {"ok": False, "error": "busy"}
+                return {"ok": False, "error": ERR_BUSY}
             stored = {}
             try:
                 if self._ports["has_credentials"]():
@@ -188,7 +200,7 @@ class ReloginEntry:
                     # 没保存、只有这次的：直接用中继内存里那份，不取出、不复制、不落盘
                     source = "typed"
                 else:
-                    return {"ok": False, "error": "needs_local_setup"}
+                    return {"ok": False, "error": ERR_NEEDS_LOCAL_SETUP}
                 with self._lock:
                     self._login.relay_creds_source = source
                     self._login.pending_save = None
@@ -198,7 +210,7 @@ class ReloginEntry:
                     origin="auto", worker_command=self._ports["worker_command"]("login"),
                     manual=manual)
             except Exception:  # noqa: BLE001 - 凭据读不出来按「没准备好」处理
-                return {"ok": False, "error": "needs_local_setup"}
+                return {"ok": False, "error": ERR_NEEDS_LOCAL_SETUP}
             finally:
                 stored.clear()
                 # 一次 login_wait 只放行一轮自动登录：发起过就收回（成败都一样）
@@ -262,7 +274,7 @@ class ReloginEntry:
         user = str(username or "").strip()
         secret = str(password or "")
         if not user or not secret:
-            return {"ok": False, "error": "needs_local_setup",
+            return {"ok": False, "error": ERR_NEEDS_LOCAL_SETUP,
                     "text": "请输入账号和密码。"}
         if not self._ports["store_available"]():
             return {"ok": False, "error": "store_unavailable",
@@ -337,10 +349,10 @@ class ReloginEntry:
     def _relogin_entry_gate(self) -> "dict | None":
         """电脑和手机重新登录共同的前置门：演示、条款、关闭、来不及。"""
         if self._ports["demo"]():
-            return {"ok": False, "error": "demo", "text": "演示模式不联网，不会启动重新登录。"}
+            return {"ok": False, "error": ERR_DEMO, "text": "演示模式不联网，不会启动重新登录。"}
         gate = self._ports["terms_gate"]()
         if gate is not None:
-            return {"ok": False, "error": "terms_required", "text": "请先在电脑上同意使用条款"}
+            return {"ok": False, "error": ERR_TERMS_REQUIRED, "text": "请先在电脑上同意使用条款"}
         with self._lock:
             if self._coord.closing:
                 return {"ok": False, "text": "程序正在关闭，已取消本次重新登录"}
@@ -387,13 +399,13 @@ class ReloginEntry:
         if str(username or "").strip() and str(password or ""):
             return self._begin_typed_relogin(username, password, bool(save), origin="desktop")
         if not self._ports["has_credentials"]():
-            return {"ok": False, "error": "needs_local_setup", "text": "请输入账号和密码。"}
+            return {"ok": False, "error": ERR_NEEDS_LOCAL_SETUP, "text": "请输入账号和密码。"}
         if self._ports["credentials_bad"]():
             return {"ok": False, "error": "bad_password",
                     "text": "保存的密码学校不认，自动登录已暂停。请输入新的账号密码。"}
         prepared = self.prepare_phone_relogin()
         if not prepared.get("ok"):
-            return {"ok": False, "error": "needs_local_setup", "text": "请输入账号和密码。"}
+            return {"ok": False, "error": ERR_NEEDS_LOCAL_SETUP, "text": "请输入账号和密码。"}
         manual = not self._relogin_ocr_ready()
         result = self._ports["relay"]().begin(
             plan_active=False, worker_command=self._ports["worker_command"]("login"),
@@ -408,7 +420,7 @@ class ReloginEntry:
         state = self._ports["relay"]().state()
         if (flow_id and state.get("live") and state.get("flow_id")
                 and flow_id != state.get("flow_id")):
-            return {"ok": False, "error": "stale_flow", "text": "这次重新登录已经结束"}
+            return {"ok": False, "error": ERR_STALE_FLOW, "text": "这次重新登录已经结束"}
         return self._ports["relay"]().cancel()
 
     def relogin_auto_once(self) -> dict:
@@ -424,7 +436,7 @@ class ReloginEntry:
             return {"ok": True, "mode": "auto", "flow_id": str(current.get("flow_id") or ""),
                     "text": "已经在登录了，等它结束。"}
         result = self._begin_auto_relogin()
-        if not result.get("ok") and result.get("error") == "busy":
+        if not result.get("ok") and result.get("error") == ERR_BUSY:
             return dict(result, text="电脑正在检查登录或加载活动，稍后再试。")
         return dict(result, mode="auto")
 
@@ -432,7 +444,7 @@ class ReloginEntry:
     def phone_relogin_begin(self, username: str = "", password: str = "",
                             save: bool = False) -> dict:
         if not self._ports["demo"]() and self._ports["terms_gate"]() is not None:
-            return {"ok": False, "error": "terms_required",
+            return {"ok": False, "error": ERR_TERMS_REQUIRED,
                     "text": "请先在电脑上同意使用条款"}
         # 演示、关闭中、计划来不及（有场次在提交或离开放不到 100 秒）都在这一道门里
         gate = self._relogin_entry_gate()
@@ -448,11 +460,10 @@ class ReloginEntry:
             state = str(current.get("state") or "")
             # 只有真的还在跑的流程才算忙：历史快照里剩下的 waiting_code/verifying
             # 不代表「现在别再开一场」，否则一次残留会让手机永远点不动
-            busy = bool(current.get("live")) and state not in (
-                "idle", "success", "failed", "canceled")
+            busy = bool(current.get("live")) and state not in (*RELOGIN_TERMINAL_PHASES, RELOGIN_SUCCESS)
             if not busy:
                 started = self._begin_auto_relogin()
-                if not started.get("ok") and started.get("error") != "busy":
+                if not started.get("ok") and started.get("error") != ERR_BUSY:
                     return started
             return {"ok": True, "mode": "auto",
                     "text": "电脑正在自动登录，手机上不用再操作"}
@@ -468,7 +479,7 @@ class ReloginEntry:
         # 历史快照的 flow_id 不属于现在这一场：拿它挡取消只会让用户点了没反应
         if (flow_id and state.get("live") and state.get("flow_id")
                 and flow_id != state.get("flow_id")):
-            return {"ok": False, "error": "stale_flow",
+            return {"ok": False, "error": ERR_STALE_FLOW,
                     "text": "这次重新登录已经结束"}
         return self._ports["relay"]().cancel(
             origin=None if state.get("mode") == "manual" else "phone")

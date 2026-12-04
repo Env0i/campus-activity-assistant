@@ -15,6 +15,7 @@ import threading
 from types import SimpleNamespace
 from urllib.parse import urlsplit
 
+from domain.common.errors import ERR_NOT_AVAILABLE
 from domain.phone.phone_rules import (
     COOKIE_NAME, CSRF_HEADER, DEVICE_COOKIE_NAME,
     EVENT_BUFFER_LIMIT, GLOBAL_FAIL_LIMIT, IP_FAIL_LIMIT, IP_LOCK_S, HTTP_PORT,
@@ -460,7 +461,7 @@ class PhoneAccessService:
     def _call(self, name: str, params: dict) -> dict:
         method = self._actions.get(name)
         if method is None:
-            return {"ok": False, "error": "not_available"}
+            return {"ok": False, "error": ERR_NOT_AVAILABLE}
         try:
             result = method(**params)
         except Exception as exc:  # noqa: BLE001 - 本机异常只回类型，不回堆栈

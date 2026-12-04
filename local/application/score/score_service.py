@@ -12,6 +12,8 @@ from __future__ import annotations
 import json
 import threading
 
+from domain.common.errors import ERR_BUSY, ERR_CLOSING
+
 
 class ScoreService:
     def __init__(self, ports):
@@ -28,11 +30,11 @@ class ScoreService:
             return self._ports["demo_score"]()
         with self._lock:
             if self._querying:
-                return {"ok": False, "error": "busy", "text": "正在查询，等这次查完"}
+                return {"ok": False, "error": ERR_BUSY, "text": "正在查询，等这次查完"}
             if self._ports["closing"]():
-                return {"ok": False, "error": "closing", "text": "程序正在关闭，先不查"}
+                return {"ok": False, "error": ERR_CLOSING, "text": "程序正在关闭，先不查"}
             if self._ports["cancelling"]():
-                return {"ok": False, "error": "busy", "text": "正在取消报名，等它结束再查"}
+                return {"ok": False, "error": ERR_BUSY, "text": "正在取消报名，等它结束再查"}
             if self._ports["plan_soon"]():
                 return {"ok": False, "error": "plan_soon",
                         "text": "快开抢了，先不查；等这一批报完再查"}
@@ -57,7 +59,7 @@ class ScoreService:
         try:
             res = self._ports["run_worker"](args)
         except self._ports["closing_error"]:
-            return {"ok": False, "error": "closing", "text": "程序正在关闭，先不查"}
+            return {"ok": False, "error": ERR_CLOSING, "text": "程序正在关闭，先不查"}
         except OSError as exc:
             code = self._ports["component_error"](exc)
             self._ports["emit"]("log", "[X] 组件诊断 %s：%s: %s" % (code, type(exc).__name__, exc))

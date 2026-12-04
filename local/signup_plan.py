@@ -28,18 +28,16 @@ try:
 except ImportError:  # pragma: no cover
     from .infrastructure.clock.business_clock import ClockUnavailable
 try:
-    from domain.plan.plan_validation import signed_occupancy as _signed_occupancy
-    from domain.plan.plan_validation import validate_plan_rows
+    from domain.plan.plan_validation import signed_occupancy as _signed_occupancy, validate_plan_rows
+    from domain.plan.task_states import ACTIVE_WAIT_STATES, RUNNING_STATES, TASK_ALREADY_SIGNED, TASK_CANCELED, TASK_FAILED, TASK_QUEUED, TASK_SUBMITTING, TASK_SUCCESS, TASK_WAITING, TERMINAL_TASK_STATES
 except ImportError:  # pragma: no cover
-    from .domain.plan.plan_validation import signed_occupancy as _signed_occupancy
-    from .domain.plan.plan_validation import validate_plan_rows
+    from .domain.plan.plan_validation import signed_occupancy as _signed_occupancy, validate_plan_rows
+    from .domain.plan.task_states import ACTIVE_WAIT_STATES, RUNNING_STATES, TASK_ALREADY_SIGNED, TASK_CANCELED, TASK_FAILED, TASK_QUEUED, TASK_SUBMITTING, TASK_SUCCESS, TASK_WAITING, TERMINAL_TASK_STATES
 try:
     from signup_task_spec import TaskSpec
 except ImportError:  # pragma: no cover - 取决于导入方式
     from .signup_task_spec import TaskSpec
 
-
-TERMINAL_TASK_STATES = {"success", "already_signed", "failed", "canceled"}
 
 # 报名模式三分类：预报名 / 立即报名（抢名额）/ 已截止，都是正式产品模式
 SIGNUP_MODES = ("pre_register", "instant_signup", "closed")
@@ -138,7 +136,7 @@ class PlanCoordinator:
         self._stop = threading.Event()
         self._lock = threading.RLock()
         self._events = {spec.task_id: threading.Event() for spec in self.specs}
-        self._states = {spec.task_id: "queued" for spec in self.specs}
+        self._states = {spec.task_id: TASK_QUEUED for spec in self.specs}
         # 运行时 checkpoint（本次启动/页面打开/盯按钮/重试截止）：worker 事件
         # 到达时写入，页面重载后从 plan snapshot 恢复真实节点，不用当前时间
         # 伪造历史。checkpoint 先到先得；attempts/last_reason 跟随最新提交。
@@ -188,8 +186,8 @@ class PlanCoordinator:
             if event is None or state in TERMINAL_TASK_STATES:
                 return False
             event.set()
-            if state in {"queued", "waiting"}:
-                payload = self._set_state_locked(str(task_id), "canceled",
+            if state in ACTIVE_WAIT_STATES:
+                payload = self._set_state_locked(str(task_id), TASK_CANCELED,
                                                 {"reason": "你取消了这一场"})
         if payload is not None:
             self._publish("task", payload)
@@ -203,8 +201,8 @@ class PlanCoordinator:
             self._stop.set()
             for task_id, event in self._events.items():
                 event.set()
-                if self._states.get(task_id) in {"queued", "waiting"}:
-                    payload = self._set_state_locked(task_id, "canceled",
+                if self._states.get(task_id) in ACTIVE_WAIT_STATES:
+                    payload = self._set_state_locked(task_id, TASK_CANCELED,
                                                      {"reason": "计划已停止"})
                     if payload is not None:
                         payloads.append(payload)
@@ -239,12 +237,12 @@ class PlanCoordinator:
             for spec in added:
                 self.specs.append(spec)
                 self._events[spec.task_id] = threading.Event()
-                self._states[spec.task_id] = "waiting"
+                self._states[spec.task_id] = TASK_WAITING
                 if spec.signup_mode == "instant_signup":
                     self._appended_at[spec.task_id] = appended_at
             self._status_cache = self._plan_status_locked()
             payload = self._plan_payload(self._status_cache)
-            payloads = [self._apply_state_locked(spec.task_id, "waiting") for spec in added]
+            payloads = [self._apply_state_locked(spec.task_id, TASK_WAITING) for spec in added]
         self._publish("plan", payload)
         for item in payloads:
             if item is not None:
@@ -271,9 +269,9 @@ class PlanCoordinator:
         clock_lost = ""
         try:
             self._started_at = self.now()
-            queued = [spec for spec in self.specs if self._states.get(spec.task_id) == "queued"]
+            queued = [spec for spec in self.specs if self._states.get(spec.task_id) == TASK_QUEUED]
             for spec in queued:
-                self._set_state(spec.task_id, "waiting")
+                self._set_state(spec.task_id, TASK_WAITING)
             while not self._stop.is_set():
                 with self._lock:
                     prepare_ts = self._next_batch_locked()
@@ -300,9 +298,9 @@ class PlanCoordinator:
             with self._lock:
                 self._finished = True
                 unstarted = [task_id for task_id, state in self._states.items()
-                             if state in {"queued", "waiting"}]
+                             if state in ACTIVE_WAIT_STATES]
             for task_id in unstarted:
-                self._set_state(task_id, "canceled",
+                self._set_state(task_id, TASK_CANCELED,
                                 {"reason": "北京时间暂不可用，本场未启动"})
         finally:
             # 不在批次间 join：任务线程独立跑完（重试中的场次不阻塞后续调度）；
@@ -392,15 +390,15 @@ class PlanCoordinator:
         return start.timestamp() - lead
 
     def _run_one(self, spec: TaskSpec) -> None:
-        self._set_state(spec.task_id, "submitting")
+        self._set_state(spec.task_id, TASK_SUBMITTING)
         try:
             result = self.runner(spec, self._events[spec.task_id],
                                  lambda status, detail=None: self._set_state(spec.task_id, status, detail)) or {}
         except Exception as exc:  # runner 失败只影响当前任务，其他批次继续
-            result = {"status": "failed", "reason": type(exc).__name__}
-        status = str(result.get("status") or ("canceled" if self._events[spec.task_id].is_set() else "failed"))
+            result = {"status": TASK_FAILED, "reason": type(exc).__name__}
+        status = str(result.get("status") or (TASK_CANCELED if self._events[spec.task_id].is_set() else TASK_FAILED))
         if status not in TERMINAL_TASK_STATES:
-            status = "failed"
+            status = TASK_FAILED
         self._set_state(spec.task_id, status, result)
 
     def _set_state(self, task_id: str, status: str, detail: dict | None = None) -> None:
@@ -468,11 +466,11 @@ class PlanCoordinator:
         states = list(self._states.values())
         if self._stop.is_set():
             return "stopped"
-        if any(state in {"queued", "waiting", "submitting"} for state in states):
+        if any(state in RUNNING_STATES for state in states):
             return "running"
-        if any(state in {"failed", "canceled"} for state in states) and any(state in {"success", "already_signed"} for state in states):
+        if any(state in {TASK_FAILED, TASK_CANCELED} for state in states) and any(state in {TASK_SUCCESS, TASK_ALREADY_SIGNED} for state in states):
             return "partial"
-        if all(state in {"success", "already_signed"} for state in states):
+        if all(state in {TASK_SUCCESS, TASK_ALREADY_SIGNED} for state in states):
             return "completed"
         return "failed"
 
@@ -490,7 +488,7 @@ class PlanCoordinator:
             "plan_id": self.plan_id,
             "status": status,
             "tasks": [
-                dict(spec.as_dict(), status=self._states.get(spec.task_id, "queued"),
+                dict(spec.as_dict(), status=self._states.get(spec.task_id, TASK_QUEUED),
                      **self._details.get(spec.task_id, {}))
                 for spec in self.specs
             ],

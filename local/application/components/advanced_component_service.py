@@ -27,6 +27,18 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 
 from application.components import split_asset_flow
+from domain.common.errors import ERR_BUSY
+from domain.components.component_states import (
+    COMPONENT_AVAILABLE,
+    COMPONENT_BLOCKING_STATES,
+    COMPONENT_CANCELLED,
+    COMPONENT_DOWNLOADING,
+    COMPONENT_FAILED,
+    COMPONENT_INSTALLED,
+    COMPONENT_MISSING,
+    COMPONENT_REMOVING,
+    COMPONENT_VERIFYING,
+)
 
 FEATURE = "phone_control"
 # 校验失败时说「这是别的组件的包，不是 XX」用的名字
@@ -51,14 +63,14 @@ def _classify_download_failure(got: dict) -> tuple:
     return code, text, code in _NETWORK_ERRORS
 
 _STATE_TEXT = {
-    "available": "可以下载组件包（约 %s）。",
-    "downloading": "正在下载组件包…",
-    "verifying": "正在校验组件包…",
-    "installed": "组件包已安装（版本 %s）。",
-    "cancelled": "已取消下载，现有组件没有被改动。",
-    "failed": "下载或安装没有成功。",
-    "removing": "正在移除组件包…",
-    "missing": "组件包未安装。",
+    COMPONENT_AVAILABLE: "可以下载组件包（约 %s）。",
+    COMPONENT_DOWNLOADING: "正在下载组件包…",
+    COMPONENT_VERIFYING: "正在校验组件包…",
+    COMPONENT_INSTALLED: "组件包已安装（版本 %s）。",
+    COMPONENT_CANCELLED: "已取消下载，现有组件没有被改动。",
+    COMPONENT_FAILED: "下载或安装没有成功。",
+    COMPONENT_REMOVING: "正在移除组件包…",
+    COMPONENT_MISSING: "组件包未安装。",
 }
 
 
@@ -99,7 +111,7 @@ class AdvancedComponentService:
         self._cancel_flag = False
         self._installed = False
         self._version_text = ""
-        self._state = "missing"
+        self._state = COMPONENT_MISSING
         self._error_code = ""
         self._text = ""
         self._downloaded = 0
@@ -118,15 +130,15 @@ class AdvancedComponentService:
         self._installed = available
         if available:
             # 磁盘上已是合格组件（含刚导入的那份）：上一次下载失败的结论作废
-            self._state = "installed"
+            self._state = COMPONENT_INSTALLED
             self._version_text = str(info.get("version") or self._version() or "")
             self._error_code = ""
             self._text = ""
-        elif self._state in ("failed", "cancelled"):
+        elif self._state in (COMPONENT_FAILED, COMPONENT_CANCELLED):
             # 没装好时保留这次失败/取消的结论，界面还要靠它说原因
             pass
-        elif self._state not in ("downloading", "verifying", "removing"):
-            self._state = "available"
+        elif self._state not in COMPONENT_BLOCKING_STATES:
+            self._state = COMPONENT_AVAILABLE
 
     def _set(self, **fields) -> None:
         with self._lock:
@@ -151,17 +163,17 @@ class AdvancedComponentService:
 
     def _render_text(self, state: str) -> str:
         template = _STATE_TEXT.get(state, "")
-        if state == "available":
+        if state == COMPONENT_AVAILABLE:
             total = int(self._total or 0)
             return template % ("%.1f MB" % (total / 1024.0 / 1024.0)) if total else (
                 "可以下载组件包。")
-        if state == "installed":
+        if state == COMPONENT_INSTALLED:
             return template % (self._version_text or "未知") if self._version_text else (
                 "组件包已安装。")
-        if state in ("downloading", "failed"):
+        if state in (COMPONENT_DOWNLOADING, COMPONENT_FAILED):
             if self._text:
                 return self._text
-            if state == "downloading" and self._total:
+            if state == COMPONENT_DOWNLOADING and self._total:
                 percent = min(99, int(self._downloaded * 100 / self._total))
                 return "%s %d%%" % (template, percent)
         return template
@@ -171,9 +183,9 @@ class AdvancedComponentService:
         """开始下载（单飞）。再次点击在下载期间一律返回 busy。"""
         with self._lock:
             if self._closed or self._active:
-                return {"ok": False, "error": "busy",
+                return {"ok": False, "error": ERR_BUSY,
                         "text": "已经在下载组件包了，请等它结束。"}
-            self._state = "downloading"
+            self._state = COMPONENT_DOWNLOADING
             self._error_code = ""
             self._text = ""
             self._downloaded = 0
@@ -192,7 +204,7 @@ class AdvancedComponentService:
                 self._active = False
                 self._thread = None
                 raise
-        return {"ok": True, "state": "downloading", "request_id": request_id}
+        return {"ok": True, "state": COMPONENT_DOWNLOADING, "request_id": request_id}
 
     def cancel(self) -> dict:
         """取消：只置标记，真正的半成品清理在下载循环的 finally 里。"""
@@ -200,11 +212,11 @@ class AdvancedComponentService:
             if self._installing:
                 return {"ok": False, "error": "install_committing",
                         "text": "组件正在安装，请等待安装结束。"}
-            running = self._active and self._state != "removing"
+            running = self._active and self._state != COMPONENT_REMOVING
             self._cancel_flag = True
             if not running:
                 return {"ok": True, "state": self._state, "text": "当前没有正在进行的下载。"}
-        return {"ok": True, "state": "cancelled", "text": "正在取消下载…"}
+        return {"ok": True, "state": COMPONENT_CANCELLED, "text": "正在取消下载…"}
 
     def shutdown(self) -> None:
         """关闭前取消尚未提交的安装，并等已进入替换阶段的事务收尾。"""
@@ -222,9 +234,9 @@ class AdvancedComponentService:
         """移除已安装组件（调用方负责先把手机访问停掉）。"""
         with self._lock:
             if self._closed or self._active:
-                return {"ok": False, "error": "busy",
+                return {"ok": False, "error": ERR_BUSY,
                         "text": "正在下载，结束后再移除。"}
-            self._state = "removing"
+            self._state = COMPONENT_REMOVING
             self._active = True
             self._error_code = ""
             self._text = ""
@@ -232,7 +244,7 @@ class AdvancedComponentService:
             self._remover(self._feature, root=self._root)
         except Exception as exc:
             with self._lock:
-                self._state = "installed" if self._installed else "failed"
+                self._state = COMPONENT_INSTALLED if self._installed else COMPONENT_FAILED
                 self._error_code = "remove_failed"
                 self._text = "组件文件没有移除干净（%s），请关闭程序后重试。" % type(exc).__name__
             return {"ok": False, "error": "remove_failed", "text": self._text}
@@ -241,10 +253,10 @@ class AdvancedComponentService:
                 if not self._error_code:
                     self._installed = False
                     self._version_text = ""
-                    self._state = "missing"
+                    self._state = COMPONENT_MISSING
                     self._text = ""
                 self._active = False
-        return {"ok": True, "state": "missing", "text": "组件包已移除。"}
+        return {"ok": True, "state": COMPONENT_MISSING, "text": "组件包已移除。"}
 
     # ---------- 下载 → 校验 → 安装 ---------------------------------------
     def _run(self) -> None:
@@ -295,7 +307,7 @@ class AdvancedComponentService:
         if self._cancelled() or not isinstance(resolved.get("asset"), dict):
             return False
         # 拆分组尚未提交，旧组继续可用；只有校验不过才改下完整单体包。
-        self._set(state="downloading", text="拆分资产校验不过，改下完整组件包。", error_code="")
+        self._set(state=COMPONENT_DOWNLOADING, text="拆分资产校验不过，改下完整组件包。", error_code="")
         return True
 
     def _run_monolithic_asset(self, asset: dict) -> str:
@@ -315,14 +327,14 @@ class AdvancedComponentService:
         if not got.get("ok"):
             code, text, _network = _classify_download_failure(got)
             if code == "cancelled":
-                self._set(state="cancelled", text="", error_code="")
+                self._set(state=COMPONENT_CANCELLED, text="", error_code="")
             else:
                 self._fail(code, text)
             return ""
         archive = str(got.get("path") or "")
         if self._cancelled():
             return archive
-        self._set(state="verifying", text="正在校验组件包…")
+        self._set(state=COMPONENT_VERIFYING, text="正在校验组件包…")
         problem = self._verify(archive)
         if problem:
             self._fail(problem[0], problem[1])
@@ -338,19 +350,19 @@ class AdvancedComponentService:
         # 与 cancel/shutdown 共用锁确定唯一提交点：此前取消不动旧包，此后明确拒绝取消。
         with self._lock:
             if self._cancel_flag or (check_closed and self._closed):
-                self._state = "cancelled"
+                self._state = COMPONENT_CANCELLED
                 self._text = ""
                 if verifying:
                     self._error_code = ""
                 return False
             if verifying:
-                self._state = "verifying"
+                self._state = COMPONENT_VERIFYING
             self._installing = True
             return True
 
     def _mark_installed(self, version: str, note_prefix: str) -> None:
         with self._lock:
-            self._state = "installed"
+            self._state = COMPONENT_INSTALLED
             self._installed = True
             self._version_text = version
             self._error_code = ""
@@ -391,7 +403,7 @@ class AdvancedComponentService:
         with self._lock:
             if not self._cancel_flag:
                 return False
-            self._state = "cancelled"
+            self._state = COMPONENT_CANCELLED
             self._text = ""
             self._error_code = ""
             return True
@@ -426,7 +438,7 @@ class AdvancedComponentService:
     def _fail(self, code: str, text: str) -> None:
         with self._lock:
             # 失败只改「这次事务」的结论：已装好的旧组件保持 installed 语义
-            self._state = "failed"
+            self._state = COMPONENT_FAILED
             self._error_code = code
             self._text = text
         self._note("组件下载失败：%s" % code)

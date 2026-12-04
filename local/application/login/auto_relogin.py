@@ -7,7 +7,19 @@ from __future__ import annotations
 
 import threading
 
+from domain.common.errors import ERR_BUSY
 from domain.login.login_rules import auto_login_state
+from domain.login.relogin_states import (
+    RELOGIN_BACKOFF,
+    RELOGIN_DEFERRED,
+    RELOGIN_IDLE,
+    RELOGIN_PAUSED,
+    RELOGIN_STARTING,
+    RELOGIN_SUCCESS,
+    RELOGIN_TERMINAL_PHASES,
+    RELOGIN_UNKNOWN,
+    RELOGIN_WAITING,
+)
 
 
 class AutoReloginMonitor:
@@ -34,7 +46,7 @@ class AutoReloginMonitor:
         self._inflight = False
         self._flow_id = ""
         self._failures = 0
-        self._phase = "waiting"
+        self._phase = RELOGIN_WAITING
         # 自动发起的一场已经转人工：界面据此把「自动登录中」换回失效提醒
         self._handoff = False
         self._generation = 0
@@ -141,7 +153,7 @@ class AutoReloginMonitor:
             self._failures = 0
             self._retry_at = 0
             self._next_check = self._now() + self._period
-            self._phase = "waiting"
+            self._phase = RELOGIN_WAITING
             self._handoff = False
             self._clear_failed_round()
 
@@ -161,7 +173,7 @@ class AutoReloginMonitor:
 
         在锁内调用，只改字段；找上门的外部回调一律由 _notify_failed_round 在锁外发。
         """
-        self._phase = "paused"
+        self._phase = RELOGIN_PAUSED
         self._failed_round["pending"] = self._expired
 
     def _clear_failed_round(self):
@@ -174,7 +186,7 @@ class AutoReloginMonitor:
         wait = (60, 120, 300, 900)[min(self._failures - 1, 3)]
         self._retry_at = now + wait
         self._inflight = False
-        self._phase = "backoff"
+        self._phase = RELOGIN_BACKOFF
         self._log_event("auto_relogin_backoff", retry_in_s=wait)
 
     def _is_paused(self, generation) -> bool:
@@ -226,25 +238,25 @@ class AutoReloginMonitor:
                             state.get("flow_id"))
                         if taken_over:
                             self._inflight = False
-                            self._phase = "idle"
+                            self._phase = RELOGIN_IDLE
                         else:
                             self._failed(now)
-                    elif state.get("state") == "success":
+                    elif state.get("state") == RELOGIN_SUCCESS:
                         self._inflight = self._expired = False
                         self._failures = 0
                         self._retry_at = 0
-                        self._phase = "success"
+                        self._phase = RELOGIN_SUCCESS
                         self._handoff = False
                         self._next_check = now + self._period
                         self._clear_failed_round()
-                    elif state.get("state") in ("failed", "canceled", "idle"):
+                    elif state.get("state") in RELOGIN_TERMINAL_PHASES:
                         self._failed(now)
                     else:
                         # 自动发起的一场在流程里转了人工（验证码认不出来）：这是交接，
                         # 不是失败，失败计数与退避都不动，只让界面能读出来。
                         if str(state.get("mode") or "") == "manual":
                             self._handoff = True
-                        self._phase = str(state.get("state") or "starting")
+                        self._phase = str(state.get("state") or RELOGIN_STARTING)
                 return
             if self._is_paused(generation):
                 return
@@ -265,17 +277,17 @@ class AutoReloginMonitor:
                     if result.get("ok"):
                         self._inflight = True
                         self._flow_id = str(result.get("flow_id") or "")
-                        self._phase = "starting"
+                        self._phase = RELOGIN_STARTING
                         self._handoff = False
                         # 只记「什么时候、用什么方式」发起，方便界面解释最近一次自动恢复
                         self._last_used_at = now
                         self._last_used_method = "auto_ocr"
-                    elif result.get("error") == "busy":
+                    elif result.get("error") == ERR_BUSY:
                         # 拉列表/检查这类瞬时忙碌把发起挡回去了：不算失败，也不进退避，
                         # 下一拍再试（否则要白等 60 秒才开始登录）。
-                        if self._phase != "deferred":
+                        if self._phase != RELOGIN_DEFERRED:
                             self._log_event("auto_relogin_deferred", cause="busy")
-                        self._phase = "deferred"
+                        self._phase = RELOGIN_DEFERRED
                     else:
                         self._failed(now)
             elif check:
@@ -287,7 +299,7 @@ class AutoReloginMonitor:
                     if self._expired:
                         self._failed(self._now())
                     else:
-                        self._phase = "unknown"
+                        self._phase = RELOGIN_UNKNOWN
         finally:
             with self._lock:
                 self._working = False

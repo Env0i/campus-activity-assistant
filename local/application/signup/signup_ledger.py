@@ -11,6 +11,13 @@ from __future__ import annotations
 
 import queue
 
+from domain.signup.ledger_states import (
+    LEDGER_CANCELLED,
+    LEDGER_LOST,
+    LEDGER_RESERVED,
+    LEDGER_SETTLED,
+    LEDGER_STARTED,
+)
 from domain.signup.signup_reply import (
     STALE_TS_LIMIT,
     TERMINAL_STOP_REASONS,
@@ -263,9 +270,9 @@ def _settle_direct_started(ctx, req_id, reg):
     """直发 started 事件：仅一次登记进调度账本。"""
     ports = ctx.ports
     direct = ctx.direct
-    if reg["state"] != "reserved":
+    if reg["state"] != LEDGER_RESERVED:
         return
-    reg["state"] = "started"
+    reg["state"] = LEDGER_STARTED
     if direct["reserved"] > 0:
         direct["reserved"] -= 1
     bid = ctx.burst.register_request()
@@ -284,7 +291,7 @@ def _settle_direct_completed(ctx, ev, reg, bid, downgrade_fn):
     state = ctx.state
     direct = ctx.direct
     burst = ctx.burst
-    if reg["state"] == "settled":
+    if reg["state"] == LEDGER_SETTLED:
         return  # 已决不改写
     http_status = ev.get("http_status")
     body = ev.get("body_bytes")
@@ -308,7 +315,7 @@ def _settle_direct_completed(ctx, ev, reg, bid, downgrade_fn):
             anomaly = "通道/协议异常 HTTP %s，停止新发" % (http_status,)
         elif not has_code:
             anomaly = "通道/协议异常：200 无业务 code，停止新发"
-    reg["state"] = "settled"
+    reg["state"] = LEDGER_SETTLED
     if anomaly is not None:
         direct["protocol_stop"] = True
         state["last_reason"] = anomaly
@@ -351,8 +358,8 @@ def settle_direct_event(ctx, ev, downgrade_fn):
         return
     if kind == "not_started":
         # 只释放仍预留的本条；重复、started 后的 not_started 无副作用
-        if reg["state"] == "reserved":
-            reg["state"] = "cancelled"
+        if reg["state"] == LEDGER_RESERVED:
+            reg["state"] = LEDGER_CANCELLED
             if direct["reserved"] > 0:
                 direct["reserved"] -= 1
         return
@@ -360,12 +367,12 @@ def settle_direct_event(ctx, ev, downgrade_fn):
     if bid is None:
         return      # 未跨接纳点的票据没有可结算身份
     if kind == "failed":
-        if reg["state"] != "started":
+        if reg["state"] != LEDGER_STARTED:
             return  # 已决 / lost 后重复 failed：无副作用
         # lost 保持 pending（不假造结论），同一合法请求仍可在尾窗内被迟到的确定应答结算
         if ctx.burst.settle(bid, "lost") is None:
             return
-        reg["state"] = "lost"
+        reg["state"] = LEDGER_LOST
         sync_budget_window(ctx)
         ctx.state["last_reason"] = "直发网络失败，仍未决"
         sync_pending(ctx)

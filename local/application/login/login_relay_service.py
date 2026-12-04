@@ -29,12 +29,19 @@ from application.login.login_relay_protocol import (
     new_flow_record,
     parse_relay_line,
 )
+from domain.common.errors import (
+    ERR_BUSY,
+    ERR_DEMO,
+    ERR_NEEDS_LOCAL_SETUP,
+    ERR_STALE_FLOW,
+    ERR_TERMS_REQUIRED,
+)
 from domain.login.login_rules import mask_account
 from domain.phone.phone_rules import clip_text
 
 # relay 公开状态的阶段名（手机/桌面据此显示，不含任何凭据）
 STATE_IDLE = "idle"
-STATE_NEEDS_LOCAL_SETUP = "needs_local_setup"
+STATE_NEEDS_LOCAL_SETUP = ERR_NEEDS_LOCAL_SETUP
 STATE_PLAN_ACTIVE = "plan_active"
 
 # 公开投影的终态：结论已定，旧验证码图/挑战号/剩余秒不再对外暴露
@@ -120,7 +127,7 @@ class LoginRelayService:
         if not user or not secret:
             with self._lock:
                 self._staged = None
-            return {"ok": False, "ready": False, "error": "needs_local_setup"}
+            return {"ok": False, "ready": False, "error": ERR_NEEDS_LOCAL_SETUP}
         with self._lock:
             self._staged = {"username": user, "password": secret}
         return {"ok": True, "ready": True}
@@ -150,12 +157,12 @@ class LoginRelayService:
         if self._closed:
             return None, None, {"ok": False, "error": "canceled"}
         if demo:
-            return None, None, {"ok": False, "error": "demo",
+            return None, None, {"ok": False, "error": ERR_DEMO,
                                 "text": "演示模式不联网，不会启动重新登录。"}
         if self._flow is not None:
-            return None, None, {"ok": False, "error": "busy", "text": "已有一次重新登录在进行"}
+            return None, None, {"ok": False, "error": ERR_BUSY, "text": "已有一次重新登录在进行"}
         if not terms_ok:
-            return None, None, {"ok": False, "error": "terms_required",
+            return None, None, {"ok": False, "error": ERR_TERMS_REQUIRED,
                                 "text": "请先在电脑上同意使用条款"}
         if plan_active:
             return None, None, {"ok": False, "error": STATE_PLAN_ACTIVE,
@@ -247,7 +254,7 @@ class LoginRelayService:
         if flow is None:
             return {"ok": False, "error": "no_flow", "text": "当前没有进行中的重新登录"}
         if str(flow_id or "") != str(flow.get("flow_id") or ""):
-            return {"ok": False, "error": "stale_flow", "text": "这次重新登录已经结束"}
+            return {"ok": False, "error": ERR_STALE_FLOW, "text": "这次重新登录已经结束"}
         if stdin is None:
             return {"ok": False, "error": "no_flow", "text": "重新登录进程已结束"}
         status = self._send_submit(flow, {"kind": "submit", "flow_id": flow.get("flow_id"),

@@ -6,6 +6,8 @@ from pathlib import Path
 import threading
 import time
 from application.components import component_projection
+from domain.common.errors import ERR_BUSY, ERR_CLOSING, ERR_NOT_AVAILABLE, ERR_PREFS_BUSY
+from domain.components.component_states import COMPONENT_BLOCKING_STATES, COMPONENT_FAILED
 
 
 class ComponentActions:
@@ -82,7 +84,7 @@ class ComponentActions:
                 state = str(service.snapshot().get("state") or "")
             except Exception:
                 return ""
-            if state not in ("downloading", "verifying", "removing"):
+            if state not in COMPONENT_BLOCKING_STATES:
                 return state
             time.sleep(0.5)
         return ""
@@ -120,7 +122,7 @@ class ComponentActions:
             snap = service.snapshot()
         except Exception:
             return
-        if str(snap.get("state")) != "failed":
+        if str(snap.get("state")) != COMPONENT_FAILED:
             return
         text = self._failure_reasons.get(str(snap.get("error_code") or ""))
         text = text or str(snap.get("text") or "")
@@ -177,7 +179,7 @@ class ComponentActions:
         with self._phone_lock:
             with self._lock:
                 if self._coordination.closing or self._coordination.advanced_busy or self._busy():
-                    return {"ok": False, "error": "busy", "text": "请等待当前操作结束。"}
+                    return {"ok": False, "error": ERR_BUSY, "text": "请等待当前操作结束。"}
                 self._coordination.advanced_busy = True
             try:
                 result = service.start()
@@ -236,7 +238,7 @@ class ComponentActions:
             enabled = dict(self._load_prefs().get("advanced_features") or {})
             enabled[str(key)] = True
             if not self._save_prefs({"advanced_features": enabled}):
-                return {"ok": False, "error": "prefs_busy",
+                return {"ok": False, "error": ERR_PREFS_BUSY,
                         "text": "cloudflared 已收好，但启用状态暂未保存；重新打开帮助再试。"}
             self._phone["refresh_executable"]()
             return result
@@ -270,7 +272,7 @@ class ComponentActions:
             enabled = dict(self._load_prefs().get("advanced_features") or {})
             enabled[str(key)] = True
             if not self._save_prefs({"advanced_features": enabled}):
-                return {"ok": False, "error": "prefs_busy",
+                return {"ok": False, "error": ERR_PREFS_BUSY,
                         "text": "组件已安装，但启用状态暂未保存；重新打开帮助再试。"}
             self._phone["refresh_executable"]()
             return result
@@ -323,24 +325,24 @@ class ComponentActions:
             return {"ok": True, "canceled": True, "text": "已取消选择。"}
         return {"ok": True, "path": str(selected[0])}
 
+    def _enable_fail(self, code: str, text: str) -> dict:
+        """enable 失败回包统一构造；reason/error 双键为兼容既有断言保留。"""
+        return {"ok": False, "reason": code, "error": code, "text": text}
+
     def enable(self, key: str = "") -> dict:
         if not self._allowed(key):
-            return {"ok": False, "reason": "bad_feature", "error": "bad_feature",
-                    "text": "未知高级功能"}
+            return self._enable_fail("bad_feature", "未知高级功能")
         with self._credential_lock:
             with self._lock:
                 if self._coordination.closing:
-                    return {"ok": False, "reason": "closing", "error": "closing",
-                            "text": "程序正在关闭。"}
+                    return self._enable_fail(ERR_CLOSING, "程序正在关闭。")
             prefs = self._load_prefs()
             if not self._feature_state(prefs).get(key, {}).get("available"):
-                return {"ok": False, "reason": "not_available", "error": "not_available",
-                        "text": "这个组件还没装好，不能启用。"}
+                return self._enable_fail(ERR_NOT_AVAILABLE, "这个组件还没装好，不能启用。")
             enabled = dict(prefs.get("advanced_features") or {})
             enabled[str(key)] = True
             if not self._save_prefs({"advanced_features": enabled}):
-                return {"ok": False, "reason": "prefs_busy", "error": "prefs_busy",
-                        "text": "启用状态没有保存，请重试。"}
+                return self._enable_fail(ERR_PREFS_BUSY, "启用状态没有保存，请重试。")
             if key == self._ocr_key:
                 self._reset_login()
             return {"ok": True, "feature": str(key), "enabled": True}

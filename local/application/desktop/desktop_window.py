@@ -14,6 +14,8 @@
 """
 from __future__ import annotations
 
+from domain.common.errors import ERR_PREFS_BUSY
+
 
 class DesktopWindow:
     """窗口与托盘的唯一持有者；所有副作用经 ports 注入。"""
@@ -130,7 +132,7 @@ class DesktopWindow:
                     result["text"] = "窗口已隐藏，但偏好没有保存成功，这次先不记住。"
             return result
         if remember and not self._remember_close_action(chosen):
-            return {"ok": False, "error": "prefs_busy",
+            return {"ok": False, "error": ERR_PREFS_BUSY,
                     "text": "偏好没有保存成功，这次先不记住。"}
         if chosen == "minimize":
             try:

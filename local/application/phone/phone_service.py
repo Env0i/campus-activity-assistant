@@ -5,6 +5,7 @@ import math
 import threading
 
 from application.phone.phone_access_session import PhoneAccessService as PhoneAccessService
+from domain.common.errors import ERR_PREFS_BUSY
 from domain.signup import retry_rules
 
 
@@ -226,7 +227,7 @@ class PhoneAccessController:
         chosen = channel or current["preferred_channel"]
         block = {"preferred_channel": chosen, "tailscale_autostart": chosen == "tailscale"}
         if not self._ports["save_phone_prefs"](block):
-            return {"ok": False, "error": "prefs_busy", "text": "通道选择没有保存，请重试。"}
+            return {"ok": False, "error": ERR_PREFS_BUSY, "text": "通道选择没有保存，请重试。"}
         return {"ok": True, **block}
 
     def restore(self):

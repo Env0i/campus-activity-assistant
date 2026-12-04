@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 from application.plan.plan_admission import annotate_reserved_conflict
+from domain.common.errors import ERR_CLOSING
 from domain.plan import plan_rules
 
 
@@ -96,7 +97,7 @@ def append_to_running_plan(admission, items, source="rule") -> dict:
         demo = admission._ports["demo"]()
         clock_ready = demo or admission._ports["clock_ready"]()
     if closing:
-        return {"ok": False, "error": "closing", "text": "程序正在关闭，这次没有追加。"}
+        return {"ok": False, "error": ERR_CLOSING, "text": "程序正在关闭，这次没有追加。"}
     if not clock_ready:
         return _clock_error()
     login_error = admission._login_gate()
