@@ -191,15 +191,21 @@ ui/（WebView 界面）→ app.py（Api 外观/组合根入口）→ application
 | infrastructure | `components/component_packages`（及 `component_manifest`/`component_storage`/`component_transactions`/`component_artifacts`/`component_cloudflared`） | 高级组件清单校验、事务锁与回收、旧单体换位、schema2 资产缓存与组提交、`cloudflared` 自检与存储；`component_packages` 为对外门面 | app、advanced_features、tunnel_manager、发版脚本 | domain + infrastructure |
 | infrastructure | `desktop/webview_mime` | 把 .js 显式登记为 text/javascript（标准库 mimetypes），压过 Windows 注册表可能记下的 text/plain——模块脚本严格要求 JavaScript 类型，类型不对整张模块图都不加载 | infrastructure 包导入时调用一次（拆 Api、起窗代码搬出 app.py 后改为起窗前显式调用） | 无 |
 | infrastructure | `school/score_queries` | 四个只读接口（学期、成绩单、加减分明细、我的活动）的路径与回包映射，只留分数有关字段 | worker 的 score 子命令 | domain 的分数口径 |
-| interface | `app.py` | Api 的公开方法、条款门禁、事件发射、worker 命令装配、main；composition root 入口：全部 20 个 `_make_*` 都是薄转发，装配体经 `local/composition/` 向 domain/application 注入 signup_plan 纯函数、time_contract 换算、business_clock 异常类型 | pywebview / 测试 | 全部下层（裸名注入缝保持 app.X 可替换） |
+| interface | `app.py` | Api 的类声明与少数固定方法（构造、帮助、许可证、偏好保存、单场计划任务）、条款与启动入口、main；composition root 入口：装配体经 `local/composition/` 向 domain/application 注入 signup_plan 纯函数、time_contract 换算、business_clock 异常类型 | pywebview / 测试 | 全部下层（裸名注入缝保持 app.X 可替换） |
 | interface | `ui/state/**` | 状态仓库 S 与纯投影（clock/plan/login/filters/labels/time/task-display/terms） | controllers/views | 仍引用上层名字的存量例外记在 `tools/code_shape/ui_layer_allow.json`，只减不增（如 state/clock.js 调 views/list.js 的 `render`）；过渡期起，迁成模块的状态文件在 `ui/features/<功能>/state*.js`（首个是 features/terms/state.js），模块的层规则与检查见 `tools/code_shape/README.md` 的 ui_modules.mjs |
 | interface | `ui/controllers/**` | 用例编排与桥接（bridge/refresh/terms/prefs/tick） | app.js 事件绑定 | state + api()；terms controller 与 `ui/features/update/actions.js` 零 DOM（结构契约测试守护）；时钟手动校准与本机快照轮询位于 `ui/features/clock/actions.js`；计划栏与浏览器登录的编排已迁成模块，见 `ui/features/plan/actions*.js` 与 `ui/features/login/actions-browser.js`，入口 `main.js` 与过渡名单 `legacy-globals.js` 不限层；模块的层规则与检查见 `tools/code_shape/README.md` |
 | interface | `ui/views/**` | DOM 呈现（list/board/login/clock/clock-pop/log/selection/terms/help/update） | render/tick 与 controller 调用 | state 投影；terms/update 的 DOM 查询与呈现全部在此；原则上只依赖 state、不发桥接请求、不调控制器，存量例外同样记在 `tools/code_shape/ui_layer_allow.json`；迁成模块的视图文件将是 `ui/features/<功能>/view*.js`（共用结果条呈现在 `ui/features/shell/view-result.js`，引导呈现在 `ui/features/shell/view-tour.js`，引导编排在 `ui/features/shell/actions-tour.js`）；过渡期普通脚本先跑、模块后跑，两边经 window 上挂的名字互调；模块的层规则与检查见 `tools/code_shape/README.md` |
 
-组合根分两层：`app.py` 只放对外桥接方法、条款与启动入口，以及 20 个 `_make_*` 薄转发
-（`return _wiring_x.build_x(self, _APP)`）；全部服务的组装体与端口接线在
-`local/composition/`（按功能分文件，工厂经 app 模块对象取名字，测试按 `app.X` 打的补丁
-照常生效）。新功能的接线写进 composition，`app.py` 只加桥接方法与薄转发。
+组合根分两层：`app.py` 只放 Api 的类声明与少数被发版/界面测试按源码钉住的方法（构造、
+帮助、许可证、偏好保存、单场计划任务），以及条款与启动入口；Api 的其余桥接方法按登录、
+计划、手机、组件、桌面五个域放在 `local/composition/api_plan.py`、`api_login.py`、
+`api_phone.py`、`api_components.py`、`api_desktop.py` 的对应 Mixin 里。全部服务的组装体
+与端口接线也在 `local/composition/`（按功能分文件，工厂经 app 模块对象取名字，测试按
+`app.X` 打的补丁照常生效）。
+
+Mixin 里读 app 的模块级名字一律经 `_app_mod()` 在调用时取，`_make_*` 保持
+`return _wiring_x.build_x(self, _app_mod())` 的固定写法（锁图守卫靠它穿透进 wiring
+文件）；新增桥接方法放进按域对应的 Mixin，新功能的接线写进 composition。
 
 组合根的**装配期副作用恰两处**：`composition/wiring_plan.py` 的 `build_auto_join`
 （开关打开时恢复自动加入，起守护线程）与 `composition/wiring_login.py` 的
