@@ -1,10 +1,6 @@
 {
   "files": {
     "over800": {
-      "local/app.py": {
-        "value": 2351,
-        "reason": "步骤 2 拆 Api"
-      },
       "server/bot/bot.js": {
         "value": 973,
         "reason": "不在本轮重构范围"
@@ -23,6 +19,9 @@
       }
     },
     "over500": {
+      "local/app.py": {
+        "value": 781
+      },
       "local/infrastructure/clock/business_clock.py": {
         "value": 636
       },
@@ -102,17 +101,11 @@
       }
     },
     "over60": {
-      "local/app.py::Api.__init__": {
-        "value": 64
-      },
       "local/ui/m/ui/ui-sync.js::ingest": {
         "value": 100
       },
       "local/ui/features/list/actions-refresh.js::refresh": {
         "value": 67
-      },
-      "local/app.py::Api.bootstrap": {
-        "value": 62
       },
       "local/app.py::_runtime_check_main": {
         "value": 61
@@ -286,7 +279,7 @@
       "value": 68
     },
     "local/tests/screens/test_ui_contracts.py::TermsConsentContractTests.test_accept_terms_writes_prefs_transaction_only": {
-      "value": 77
+      "value": 76
     },
     "local/tests/screens/test_ui_contracts.py::TermsConsentContractTests.test_terms_dialog_structure_contract": {
       "value": 127
