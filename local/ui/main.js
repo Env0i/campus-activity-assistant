@@ -7,7 +7,7 @@ import { api } from "./features/shell/actions-bridge.js";
 import { msg } from "./features/shell/state-store.js";
 import { addLog } from "./features/shell/view-log.js";
 import { wireTour } from "./features/shell/actions-tour.js";
-import { doCheck, tick } from "./features/shell/actions-tick.js";
+import { tick } from "./features/shell/actions-tick.js";
 import { markTermsUnknown, openTerms } from "./features/terms/actions.js";
 import { checkUpdate, startDownload, confirmDownload, launchInstaller, cancelDownload } from "./features/update/actions.js";
 import { wireClockActions } from "./features/clock/actions.js";
@@ -47,7 +47,13 @@ wireFilters();
 wireRowActions();
 wireDescDialog();
 wireClockActions();
-$("#btn-login-check").addEventListener("click", () => { doCheck(); });
+/* 「检查登录」与顶栏「刷新」走同一轮（原型这只按钮接的就是 refresh）：先收起详情卡，
+ * 再带新请求号发登录检查并重拉列表。不能只调一次不带请求号的后端检查：那样不进
+ * 「检查中」、列表不动，点了看不出任何变化。 */
+$("#btn-login-check").addEventListener("click", () => {
+  closeStatusCards(false);
+  refresh(false);
+});
 /* 条款门下的登录卡只留这一条路：先收起详情卡，再走统一的条款入口；
  * 条款框关掉后焦点回到登录胶囊（closeStatusCards 不抢焦点，交给 openTerms 的焦点归还）。 */
 $("#btn-login-terms").addEventListener("click", () => {

@@ -6635,6 +6635,57 @@ out.push({
         self.assertFalse(r["reader"], "小框在场时不叠全文阅读器")
         self.assertEqual(r["calls"], [], "这一步一个后端调用都不发")
 
+    def test_card_check_button_runs_a_refresh_round_and_notes_the_result(self):
+        """出了条款门的详情卡「检查登录」：与顶栏「刷新」走同一轮（原型这只按钮接的就是 refresh）。
+
+        只调一次不带请求号的后端检查时，不进「检查中」、列表也不动，点了看不出任何变化
+        （真窗口冒烟查出）。这里连点两轮：每轮先确认按钮看得见，再确认带新请求号发检查、
+        同时重拉列表、进「检查中」、收起详情卡；有效结论按本轮请求号回来记一条运行记录。
+        第二轮不再多记：运行记录对最近 40 条里的同一句话只留一条，与「刷新」按钮同一规则。"""
+        res = run_js(WB_STAMP_JS + r"""
+const calls = [];
+window.pywebview = { api: new Proxy({}, { get: (t, name) => (...args) => { calls.push([String(name), ...args]); return new Promise(() => {}); } }) };
+seed([]);
+S.demo = false; S.online = true; S.runtime.error = null;
+S.login.present = true; S.login.result = "valid"; S.login.ok = true; S.login.checking = false;
+S.terms.version = "v1"; S.terms.acceptedVersion = "v1"; S.terms.declined = false; S.terms.unknown = false;
+const pop = document.querySelector("#login-pop");
+const check = document.querySelector("#btn-login-check");
+const noted = () => S.recentLogs.filter((line) => line.includes("已复用本机登录态")).length;
+const rounds = [];
+for (let i = 0; i < 2; i += 1) {
+  openStatusCard("login", true);
+  const shown = { cardOpen: !pop.hidden, buttonHidden: check.hidden, disabled: check.disabled };
+  const logsBefore = noted(); const sent = calls.length;
+  check.click();
+  const sentCalls = calls.slice(sent);
+  const id = String((sentCalls.find((c) => c[0] === "check") || [])[1] || "");
+  const round = { shown, id, idIsRound: !!id && id === S.round.check,
+    listSent: sentCalls.some((c) => c[0] === "list_activities"),
+    checking: S.login.checking, cardClosed: pop.hidden, logsBefore };
+  window.onBackend.check({ request_id: id, ok: true, result: "valid", session_present: true, hours_left: 9 });
+  round.checkingAfter = S.login.checking; round.logsAfter = noted();
+  rounds.push(round);
+}
+out.push({ rounds, differentIds: rounds[0].id !== rounds[1].id });
+""")
+        rounds = res[0]["rounds"]
+        for n, r in enumerate(rounds, 1):
+            self.assertTrue(r["shown"]["cardOpen"], "第 %d 轮点之前详情卡开着" % n)
+            self.assertFalse(r["shown"]["buttonHidden"], "第 %d 轮「检查登录」看得见" % n)
+            self.assertFalse(r["shown"]["disabled"], "第 %d 轮「检查登录」点得动" % n)
+            self.assertTrue(r["id"], "第 %d 轮发出的 check 带非空请求号" % n)
+            self.assertTrue(r["idIsRound"], "第 %d 轮请求号就是本轮的 S.round.check" % n)
+            self.assertTrue(r["listSent"], "第 %d 轮同时发出 list_activities" % n)
+            self.assertTrue(r["checking"], "第 %d 轮进了「检查中」" % n)
+            self.assertTrue(r["cardClosed"], "第 %d 轮点了先收起详情卡" % n)
+            self.assertFalse(r["checkingAfter"], "第 %d 轮有效结论按本轮请求号回来了" % n)
+        self.assertTrue(res[0]["differentIds"], "两轮各带新请求号")
+        self.assertEqual((rounds[0]["logsBefore"], rounds[0]["logsAfter"]), (0, 1),
+                         "第一轮有效结论回来，运行记录多一条「已复用本机登录态」")
+        self.assertEqual((rounds[1]["logsBefore"], rounds[1]["logsAfter"]), (1, 1),
+                         "第二轮同一句已经在最近记录里，不再重复写")
+
     def test_open_card_repaints_when_terms_become_accepted(self):
         """卡片开着时同意条款：立刻换回正常样子，不用等下一次刷新。
 
