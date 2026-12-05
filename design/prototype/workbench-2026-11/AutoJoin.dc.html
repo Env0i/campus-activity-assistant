@@ -2,13 +2,13 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>按规则自动加入（提案原型）</title>
-<!-- 静态画板：提案 design/proposals/auto-join-rules.md 的原型，假数据。取值照 Polish 画板的档。 -->
+<title>按规则自动加入</title>
+<!-- 静态画板：决策 019（按规则自动加入）的原型，假数据。取值照 Polish 画板的档；计划栏草稿照 Main 的票据清单。 -->
 <style>
 :root{--hall:#e8ecef;--paper:#fff;--paper-2:#f4f6f8;--ink:#1a1f24;--ink-2:#4e5964;--ink-3:#616c76;--line:#dde3e8;--line-2:#c5cdd4;--blue:#1e5a8c;--blue-tint:#e3edf6;--board:#121513;--board-2:#1b201c;--board-line:#2c332e;--board-line-2:#4b544d;--on-board:#ecefea;--on-board-2:#a7afa9;--amber:#ffb020;--ok:#146c43;--ok-tint:#e1f3e9;--warn:#8f5600;--warn-tint:#fff0d4;--line-warn:#e9c98a;
 --font-ui:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;--font-num:Bahnschrift,"DIN Alternate","Segoe UI",var(--font-ui);--dots:radial-gradient(circle at 1.5px 1.5px,rgba(255,255,255,.045) 1px,transparent 1.4px) 0 0/6px 6px}
 *{box-sizing:border-box}
-body{margin:0;width:1280px;height:1240px;background:var(--hall);color:var(--ink);font:13px/1.5 var(--font-ui);-webkit-font-smoothing:antialiased}
+body{margin:0;width:1280px;height:1950px;background:var(--hall);color:var(--ink);font:13px/1.5 var(--font-ui);-webkit-font-smoothing:antialiased}
 .page{display:grid;grid-template-columns:520px 400px 280px;gap:24px;padding:24px 28px;align-items:start}
 .cap{margin:0 0 8px;color:var(--ink-3);font-size:11px;font-weight:600;letter-spacing:.04em}
 /* 设置抽屉片段 */
@@ -93,6 +93,27 @@ body{margin:0;width:1280px;height:1240px;background:var(--hall);color:var(--ink)
 .sdlg{border-radius:12px;overflow:hidden;background:var(--paper);box-shadow:0 12px 32px rgba(17,29,38,.18),0 0 0 1px var(--line)}
 .sdlg .dlb{padding:14px 16px 6px;color:var(--ink-2);font-size:12.5px}.sdlg h4{margin:0 0 4px;color:var(--ink);font-size:15px}
 .sdlg .dlf{padding:10px 16px 12px}
+.l4.q{display:block}.l4.q .qa{display:flex;align-items:center;gap:8px;margin-top:5px}
+.l4.q .qa small{margin-right:auto;color:var(--ink-2);font-size:11px}
+.after{display:flex;align-items:center;gap:8px;margin:14px 0 6px;color:var(--ink-3);font-size:11px;font-weight:600}
+.after::after{content:"";flex:1;height:1px;background:var(--line)}
+.lnote{display:flex;align-items:center;gap:6px;margin-top:7px;padding:5px 8px;border-radius:6px;background:var(--blue-tint);color:var(--blue);font-size:12px}
+.lnote::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:currentColor}
+.log p{margin:0}.log i.w{background:var(--amber)}.log i.b{background:var(--blue)}
+/* 第三行：计划在跑时把草稿一次加进去 */
+.row3{grid-column:1 / -1;display:grid;grid-template-columns:520px 400px 280px;gap:24px;align-items:start;margin-top:8px}
+.dsec{margin-top:12px;padding-top:10px;border-top:1px solid var(--board-line)}
+.dtitle{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 2px;color:var(--on-board);font-size:12px;font-weight:700}.dtitle span{color:var(--on-board-2);font-size:11px;font-weight:400}
+.dsec .bh{margin:10px 0 5px}
+.tickets{border-radius:8px;background:var(--board-2);box-shadow:inset 0 0 0 1px var(--board-line)}
+.dt{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:7px 4px 7px 12px;border-bottom:1px solid var(--board-line)}
+.dt:last-child{border-bottom:0}
+.dt b{display:block;overflow:hidden;font-size:13px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.dt small{display:block;color:var(--on-board-2);font-size:11px}.dt small.nr{color:var(--amber)}
+.dt i{display:grid;place-items:center;width:28px;height:28px;color:var(--on-board-2);font-style:normal;font-size:14px}
+.go{display:flex;align-items:center;justify-content:center;height:40px;margin-top:10px;border-radius:8px;background:var(--amber);color:#1d1505;font-size:14px;font-weight:700}
+.gonote{margin:6px 0 0;color:var(--on-board-2);font-size:11px;text-align:center}
+.utag{display:inline-block;margin-top:4px;height:18px;padding:0 6px;border-radius:4px;background:rgba(236,239,234,.08);color:var(--on-board-2);font-size:11px;line-height:18px}
 .feishu{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--blue-tint);box-shadow:inset 0 0 0 1px rgba(30,90,140,.25);color:var(--blue);font-size:12px}.feishu .btn{margin-left:auto}
 </style>
 </head>
@@ -148,14 +169,14 @@ body{margin:0;width:1280px;height:1240px;background:var(--hall);color:var(--ink)
 <div>
 <p class="cap">③ 选中时的通知（窗口在前台时改成顶部横幅，同样两颗按钮）</p>
 <div class="toast"><span class="app"><i></i>校园活动预报名工具</span><b>已按规则选中 1 场</b><p>「青年创新创业实训沙龙」11-08 14:00 开放，开放前 10 分钟自动放进报名计划。不想报就点撤掉。</p><div class="acts"><span>撤掉</span><span>查看</span></div></div>
-<p class="note">配了飞书机器人时同一条也发到飞书；开了手机访问时手机页顶部也有这一条。只提醒的那种写「发现符合规则的「X」……没有自动加入」，按钮是「加入计划」「知道了」。</p>
+<p class="note">配了飞书机器人时同一条也发到飞书；开了手机访问时手机页顶部也有这一条。只提醒的那种写「发现符合规则的「X」……没有自动加入」，按钮是「加入计划」「知道了」。选中的和你勾的撞时间时，窗口里的横幅正文多一句「和你勾的「Y」撞时间，不选的话按规则报它」；系统通知、飞书、手机页不知道你勾了什么，不加。</p>
 <p class="cap" style="margin-top:22px">④ 关掉开关时，还有规则已选的</p>
 <div class="sdlg"><div class="dlb"><h4>关掉自动加入？</h4>还有 1 场规则已选的活动没进计划，关掉后不会再自动报它。</div><div class="dlf"><span class="btn btn-line">先不关</span><span class="btn btn-solid">关掉</span></div></div>
 </div>
 
 <div class="row2">
 <div>
-<p class="cap">⑤ 列表：和规则已选撞时间时，由你选报哪场</p>
+<p class="cap">⑤ 列表：和规则已选撞时间时由你选；不选就按规则报</p>
 <div class="list">
 <div class="lr"><div class="lt">14:00<small>11-08</small></div><div class="lc picked">
 <div class="l1"><span class="box"></span><b>青年创新创业实训沙龙</b><span class="rw">2 分 · 工资 20</span></div>
@@ -164,10 +185,17 @@ body{margin:0;width:1280px;height:1240px;background:var(--hall);color:var(--ink)
 <div class="lr"><div class="lt">16:00<small>11-08</small></div><div class="lc">
 <div class="l1"><span class="box"></span><b>简历门诊：一对一改简历</b><span class="rw">1 分 · 工资 10</span></div>
 <div class="l2"><span class="ty">就业创业</span><span class="pt">预报名</span><span class="tx">报后可退 · 11-09 12:00 截止</span></div>
-<div class="l4"><span class="tx">和规则已选的「青年创新创业实训沙龙」撞时间，报哪个？</span><span class="mini blue">报这场</span><span class="mini">报规则那场</span></div>
+<div class="l4 q"><span class="tx">和规则已选的「青年创新创业实训沙龙」撞时间，报哪个？</span><div class="qa"><small>不选的话，13:50 按规则报它</small><span class="mini blue">报这场</span><span class="mini">报规则那场</span></div></div>
 </div></div>
 </div>
-<p class="note">规则已选的卡片不打勾、蓝色描边，写什么时候进计划。你点一张和它撞时间的卡片时先不勾上，第四层问「报哪个？」：「报这场」撤掉规则那场并勾上这场，「报规则那场」收起提问。你先勾了、规则后来才选中撞时间的，勾着的卡片上同样问，选之前「开始报名计划」先拦住。手机开始计划、手动追加撞上时，后端拒绝并提示去撤掉规则那场。</p>
+<p class="after">到 13:50 还没选：规则那场进计划，这张自动取消勾选</p>
+<div class="list">
+<div class="lr"><div class="lt">16:00<small>11-08</small></div><div class="lc">
+<div class="l1"><span class="box"></span><b>简历门诊：一对一改简历</b><span class="rw">1 分 · 工资 10</span></div>
+<div class="lnote">已按规则报「青年创新创业实训沙龙」</div>
+</div></div>
+</div>
+<p class="note">规则已选的卡片不打勾、蓝色描边，写什么时候进计划。你点一张和它撞时间的卡片时先不勾上，第四层问「报哪个？」：「报这场」撤掉规则那场并勾上这场，「报规则那场」收起提问。你先勾了、规则后来才选中撞时间的，勾着的卡片上同样问，选之前「开始报名计划」先拦住。一直不选，到进计划的时刻就按规则报它，你这张自动取消勾选、运行记录写一行；你仍可以重新勾上，照常按时间重叠处理。手机开始计划、手动追加撞上时，后端拒绝并提示去撤掉规则那场。</p>
 </div>
 <div>
 <p class="cap">⑥ 计划栏（没有计划在跑时）：等进计划的放在草稿下面</p>
@@ -186,8 +214,49 @@ body{margin:0;width:1280px;height:1240px;background:var(--hall);color:var(--ink)
 <div class="bh"><b>11-08 14:00:00</b><span>预报名 1 场</span></div>
 <div class="tk"><div><b>青年创新创业实训沙龙</b><small>举办 11-10 09:00–11:30</small><span class="rtag">规则加入 · 就业创业</span></div><span class="undo">撤掉这场</span></div>
 </div>
-<div class="log"><i></i>13:50:00 规则已选的「青年创新创业实训沙龙」已放进报名计划，14:00 开放</div>
-<p class="note">有你的计划在跑就追加进去，没有就单开一份。登录失效、北京时间不可用或程序正忙时每 30 秒重试，到开放前 100 秒还进不去就放弃并通知你。你正在「修改计划」时先等你改完，最晚开放前 3 分钟照进，你的草稿原样保留。程序在这之前关着、重启时已经开放的，不补报，只通知错过了。</p>
+<div class="log"><p><i></i>13:50:00「青年创新创业实训沙龙」已放进报名计划</p></div>
+<p class="note">有计划在跑就追加，没有就单开一份。登录失效也照样放进去，随即自动登录（见 ⑩）；重试、修改计划、重启时的规则照旧。</p>
+</div>
+</div>
+
+<div class="row3">
+<div>
+<p class="cap">⑧ 计划在跑、你还勾着几场时：一次加进去</p>
+<div class="board" style="margin-top:0">
+<div class="bh"><b>报名计划 · 运行中</b><span>1 场 · 14:00 开放</span></div>
+<div class="tk"><div><b>青年创新创业实训沙龙</b><small>11-08 14:00 开放 · 举办 11-10 09:00–11:30</small><span class="rtag">规则加入 · 就业创业</span></div><span class="undo">撤掉这场</span></div>
+<div class="dsec">
+<p class="dtitle">你勾的 3 场 · 还没进计划<span>草稿</span></p>
+<div class="bh"><b>11-08 15:00</b><span>预报名 1 场</span></div>
+<div class="tickets"><div class="dt"><div><b>红色观影分享会</b><small>举办 11-08 19:00–21:00</small></div><i>×</i></div></div>
+<div class="bh"><b>11-09 09:00</b><span>预报名 2 场</span></div>
+<div class="tickets"><div class="dt"><div><b>宿舍文化节志愿者</b><small>举办 11-11 14:00–17:00</small></div><i>×</i></div><div class="dt"><div><b>读书会：《乡土中国》</b><small>举办 11-10 10:00–11:00</small></div><i>×</i></div></div>
+<div class="go">把勾选的 3 场加进计划</div>
+<p class="gonote">按正在跑的计划的尝试时长报，草稿里另设的不带过去</p>
+</div>
+</div>
+<p class="note">计划在跑（比如规则那场单开了一份）、草稿里还有勾选时，「开始报名计划」换成这颗按钮。逐场判断，能加的先加，撞时间的留在草稿并写明和谁撞；单张卡片上的「加进计划」照旧。只做电脑版。</p>
+</div>
+<div>
+<p class="cap">⑨ 点了以后：加进 2 场，1 场没加</p>
+<div class="board" style="margin-top:0">
+<div class="bh"><b>报名计划 · 运行中</b><span>3 场</span></div>
+<div class="tk"><div><b>青年创新创业实训沙龙</b><small>11-08 14:00 开放</small><span class="rtag">规则加入 · 就业创业</span></div><span class="undo">撤掉这场</span></div>
+<div class="tk"><div><b>红色观影分享会</b><small>11-08 15:00 开放</small></div><span class="undo">撤掉这场</span></div>
+<div class="tk"><div><b>宿舍文化节志愿者</b><small>11-09 09:00 开放</small></div><span class="undo">撤掉这场</span></div>
+<div class="dsec">
+<p class="dtitle">你勾的 1 场 · 没加进去<span>草稿</span></p>
+<div class="bh"><b>11-09 09:00</b><span>预报名 1 场</span></div>
+<div class="tickets"><div class="dt"><div><b>读书会：《乡土中国》</b><small>举办 11-10 10:00–11:00</small><small class="nr">与计划里的「青年创新创业实训沙龙」时间重叠</small></div><i>×</i></div></div>
+</div>
+</div>
+<div class="log"><p><i></i>13:52:10 加进计划「红色观影分享会」「宿舍文化节志愿者」：预报名，等开放</p><p><i class="w"></i>13:52:10 「读书会：《乡土中国》」与计划里的场次时间重叠，没加</p></div>
+</div>
+<div>
+<p class="cap">⑩ 登录失效、又没法自动登录时</p>
+<div class="toast"><span class="app"><i></i>校园活动预报名工具</span><b>登录已失效，开放前请手动登录</b><p>「青年创新创业实训沙龙」已放进报名计划，14:00 开放。自动登录暂停了，请在开放前打开工具重新登录。</p><div class="acts"><span>去登录</span><span>知道了</span></div></div>
+<p class="note">配了飞书同发。能自动登录时不发这条，只写一行运行记录：</p>
+<div class="log" style="margin-top:6px"><p><i class="w"></i>13:50:01 登录已失效，已发起自动登录</p></div>
 </div>
 </div>
 
