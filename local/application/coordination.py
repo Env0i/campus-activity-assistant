@@ -20,6 +20,13 @@ busy.md 的 G1/G2。拆分只搬状态与判定，不改语义：
 from __future__ import annotations
 
 import threading
+from typing import Protocol
+
+
+class PollableProcess(Protocol):
+    """登记表只要求能轮询退出码；真实实现是 subprocess.Popen。"""
+
+    def poll(self) -> int | None: ...
 
 
 class Coordinator:
@@ -47,7 +54,7 @@ class Coordinator:
         self.proc = None
         self.proc_tree = None
         # 计划任务登记表：进程与受管树（task_id -> ProcessTree）。
-        self.plan_procs: dict[str, object] = {}
+        self.plan_procs: dict[str, PollableProcess] = {}
         self.plan_trees: dict = {}
         # check/list 这类短命 worker 的登记表：key 是进程对象，value 是受管树。
         self.aux_procs: set = set()
@@ -98,6 +105,9 @@ class CoordinatorFields:
     一行不用改；状态的**唯一**归属仍是 `Coordinator`。属性放在这里而不是
     `app.py`，是为了不让纯转发的样板把外观文件再次撑大。
     """
+
+    # 组合根在实例上挂 Coordinator；这里只声明类型、不带值，让静态检查认得下面的转发属性。
+    _coord: Coordinator
 
     @property
     def _closing(self) -> bool: return self._coord.closing

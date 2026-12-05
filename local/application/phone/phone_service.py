@@ -287,6 +287,9 @@ class PhoneAccessController:
 
 
 class PhoneFields:
+    # 组合根在实例上挂 PhoneAccessController；这里只声明类型、不带值，让静态检查认得下面的转发属性。
+    _phone_controller: PhoneAccessController
+
     @property
     def _phone_channel(self): return self._phone_controller.channel
     @_phone_channel.setter

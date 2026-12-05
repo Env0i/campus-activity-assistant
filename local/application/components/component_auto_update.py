@@ -17,7 +17,7 @@ def run(*, features, title, frozen, demo, prefs, state_of, download,
     盖掉。download 返回 busy 或失败时只写一句运行记录，留给设置里一键更新。
     返回尝试过的键，方便测试和运行记录核对顺序。
     """
-    attempted = []
+    attempted: list[str] = []
     if not frozen or demo:
         return attempted
     rows = state_of(prefs) or {}

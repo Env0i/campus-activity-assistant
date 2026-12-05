@@ -13,6 +13,7 @@ from __future__ import annotations
 import secrets
 import threading
 from types import SimpleNamespace
+from typing import Any, cast
 from urllib.parse import urlsplit
 
 from domain.common.errors import ERR_NOT_AVAILABLE
@@ -453,10 +454,11 @@ class PhoneAccessService:
         if error:
             return {"ok": False, "error": error}
         name = str(action)
+        # 错误码为空时 clean 必不为 None（normalize_action 凡返回 None 都带非空错误码）；静态检查推不出这条不变式，下面两处只断言类型。
         if name == "start_plan":
             # 计划来源由服务端补：手机请求体里带不进 source（白名单拒绝），这里写死 phone
-            clean = dict(clean, source="phone")
-        return self._call(name, clean)
+            clean = dict(cast("dict[str, Any]", clean), source="phone")
+        return self._call(name, cast("dict[str, Any]", clean))
 
     def _call(self, name: str, params: dict) -> dict:
         method = self._actions.get(name)
