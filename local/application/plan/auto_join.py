@@ -28,15 +28,6 @@ def _mono_default() -> float:
     return time.monotonic()
 
 
-def _copy_record(rec: dict) -> dict:
-    return {
-        "seen": list(rec.get("seen") or []),
-        "picked": [dict(x) for x in (rec.get("picked") or []) if isinstance(x, dict)],
-        "declined": list(rec.get("declined") or []),
-        "daily": dict(rec.get("daily") or {"date": "", "count": 0}),
-    }
-
-
 class AutoJoinService:
     """按规则自动加入服务：只依赖注入端口，不直接碰基础设施模块。"""
 
@@ -74,7 +65,7 @@ class AutoJoinService:
             if self._mem["loaded"]:
                 return
         loader = self._ports.get("load_record")
-        loaded = _copy_record(loader() if callable(loader) else {})
+        loaded = _entry.copy_record(loader() if callable(loader) else {})
         with self._lock:
             if not self._mem["loaded"]:
                 self._mem["record"] = loaded
@@ -83,7 +74,7 @@ class AutoJoinService:
     def _save_record_copy(self, rec: dict) -> None:
         saver = self._ports.get("save_record")
         if callable(saver):
-            saver(_copy_record(rec))
+            saver(_entry.copy_record(rec))
 
     def _keep_awake(self, acquire: bool) -> None:
         fn = self._ports.get("keep_awake")
@@ -240,7 +231,7 @@ class AutoJoinService:
                 self._mem["record"]["picked"] = []
                 self._mem["last_errors"].clear()
                 self._mem["baseline_pending"] = False
-                to_save = _copy_record(self._mem["record"])
+                to_save = _entry.copy_record(self._mem["record"])
         elif not cur_cfg["enabled"] and saved_cfg["enabled"]:
             acts = (self._ports.get("activities") or (lambda: {}))() or {}
             with self._lock:
@@ -251,7 +242,7 @@ class AutoJoinService:
                             self._mem["record"]["seen"].append(str(aid))
                             seen_set.add(str(aid))
                     self._mem["baseline_pending"] = False
-                    to_save = _copy_record(self._mem["record"])
+                    to_save = _entry.copy_record(self._mem["record"])
                 else:
                     self._mem["baseline_pending"] = True
         if to_save is not None:
@@ -275,7 +266,7 @@ class AutoJoinService:
                 self._mem["last_errors"].pop(aid, None)
                 if aid and aid not in self._mem["record"]["declined"]:
                     self._mem["record"]["declined"].append(aid)
-                to_save = _copy_record(self._mem["record"])
+                to_save = _entry.copy_record(self._mem["record"])
         if to_save is not None:
             self._save_record_copy(to_save)
         st = self.state()
@@ -296,7 +287,7 @@ class AutoJoinService:
         with self._lock:
             if aid not in self._mem["record"]["declined"]:
                 self._mem["record"]["declined"].append(aid)
-            to_save = _copy_record(self._mem["record"])
+            to_save = _entry.copy_record(self._mem["record"])
         self._save_record_copy(to_save)
 
     def reserved_rows(self, exclude_ids=()) -> list[dict]:
@@ -391,7 +382,7 @@ class AutoJoinService:
             _entry.apply_baseline(self._mem["record"], rows)
             self._mem["baseline_pending"] = False
             self._mem["recheck_items"] = self._mem["eval_items"] = None
-            to_save = _copy_record(self._mem["record"])
+            to_save = _entry.copy_record(self._mem["record"])
         self._save_record_copy(to_save)
 
     def _run_recheck(self, rows: list[dict], acts: dict, now: float,
@@ -412,7 +403,7 @@ class AutoJoinService:
                 self._mem["record"], self._mem["last_errors"], verdicts, acts, by_id, now)
             if changed:
                 self._record_notices_locked(notices)
-                to_save = _copy_record(self._mem["record"])
+                to_save = _entry.copy_record(self._mem["record"])
         if changed:
             self._save_record_copy(to_save)
             notices_out.extend(notices)
@@ -422,7 +413,7 @@ class AutoJoinService:
         runtime: dict[str, Any] = (self._ports.get("runtime_facts") or (lambda: {}))()
         blocked = _entry.blocked_reason(self._prereq_facts(), runtime)
         with self._lock:
-            rec, today_cnt = _copy_record(self._mem["record"]), self._roll_daily_locked(now)
+            rec, today_cnt = _entry.copy_record(self._mem["record"]), self._roll_daily_locked(now)
         _signed, in_plan, occ, _picked_rows = _entry.occupied_for_items(
             acts, runtime.get("plan_snapshot"), rec["picked"])
         res = auto_join_rules.evaluate(
@@ -435,7 +426,7 @@ class AutoJoinService:
             changed, notices = _entry.apply_evaluate_result(self._mem["record"], res, cfg, now)
             if changed:
                 self._record_notices_locked(notices)
-                to_save = _copy_record(self._mem["record"])
+                to_save = _entry.copy_record(self._mem["record"])
         if changed:
             self._save_record_copy(to_save)
             notices_out.extend(notices)
@@ -454,7 +445,7 @@ class AutoJoinService:
             with self._lock:
                 notices = _entry.apply_missed_entries(self._mem["record"], self._mem["last_errors"], missed, acts, now)
                 self._record_notices_locked(notices)
-                to_save = _copy_record(self._mem["record"])
+                to_save = _entry.copy_record(self._mem["record"])
             self._save_record_copy(to_save)
             self._push_notices(notices)
         if enter:
@@ -472,9 +463,17 @@ class AutoJoinService:
                 logs = _entry.apply_enter_success(self._mem["record"], self._mem["last_errors"], enter, acts)
                 if started_new:
                     self._mem["editing_until"] = None
-                to_save = _copy_record(self._mem["record"])
+                to_save = _entry.copy_record(self._mem["record"])
             self._save_record_copy(to_save)
-            self._push_notices([], logs)
+            # 先进计划、再补登录：自动登录在跑时开始计划会被忙碌门挡住，反过来才安全。
+            facts: dict[str, Any] = (self._ports.get("runtime_facts") or (lambda: {}))()
+            extra, notices, relogin = _entry.after_enter_login(facts, enter, acts, self._clock_epoch())
+            if relogin:
+                (self._ports.get("request_relogin") or (lambda: None))()
+            if notices:
+                with self._lock:
+                    self._record_notices_locked(notices)
+            self._push_notices(notices, logs + extra)
             return emit("auto_join", {"notice": None, "state": self.state()})
         with self._lock:
             changed = _entry.record_enter_errors(self._mem["last_errors"], enter, err)

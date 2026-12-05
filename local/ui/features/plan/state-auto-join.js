@@ -51,7 +51,12 @@ export function mergeAutoJoinState(prev, incoming) {
     dismissedBanners: Array.isArray(base.dismissedBanners) ? base.dismissedBanners.slice() : [],
     askDropOpen: !!base.askDropOpen && Array.isArray(st.picked) ? (st.picked.length > 0 && !!st.settings && !!st.settings.enabled && !!base.askDropOpen) : false,
     clashChoice: base.clashChoice && typeof base.clashChoice === "object" ? Object.assign({}, base.clashChoice) : {},
+    /* 被规则场次顶掉勾选的卡片：activityId → {ruleId, name}，用户重新勾上才清 */
+    ruleReplaced: base.ruleReplaced && typeof base.ruleReplaced === "object" ? Object.assign({}, base.ruleReplaced) : {},
     appendPendingId: String(base.appendPendingId || ""),
+    /* 一次加入在途与没加进去的原因只存在界面侧，后端状态推送不带，不能随合并丢掉 */
+    appendManyPending: String(base.appendManyPending || ""),
+    appendSkipped: base.appendSkipped && typeof base.appendSkipped === "object" ? Object.assign({}, base.appendSkipped) : {},
   };
 }
 
@@ -125,6 +130,27 @@ export function unresolvedSelectedPickedClashes(aj) {
   S.selected.forEach((aid) => {
     const item = S.byId.get(aid);
     if (item && clashWithPicked(item, aj)) out.push(aid);
+  });
+  return out;
+}
+
+/* 草稿里和这条规则通知的活动撞时间的场次：口径与 clashWithPicked 相同（半开区间重叠），
+ * 取第一场。横幅正文与「已按规则报」提示共用这一处判断 */
+export function selectedClashWithNotice(aj, notice) {
+  if (!notice || !notice.activity_id) return null;
+  const target = S.byId.get(String(notice.activity_id));
+  if (!target) return null;
+  const clashes = selectedClashesWith(target);
+  return clashes.length ? clashes[0] : null;
+}
+
+/* 草稿里和给定活动撞时间的全部场次（id 列表，按 S.selected 顺序） */
+export function selectedClashesWith(target) {
+  const out = [];
+  if (!target) return out;
+  S.selected.forEach((aid) => {
+    const item = S.byId.get(String(aid));
+    if (item && timesOverlap(item, target)) out.push(item);
   });
   return out;
 }

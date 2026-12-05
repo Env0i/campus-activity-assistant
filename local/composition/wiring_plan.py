@@ -62,6 +62,8 @@ def build_auto_join(api, ns):
         "plan_snapshot": lambda _p=None: api._plan.snapshot() if api._plan else None,
         "append_plan": lambda items, source="rule": ns._plan_append.append_to_running_plan(api._plan_manager, items, source=source),
         "start_plan": lambda items, h, rp, rid, source="rule": api.start_plan(items, h, rp, rid, source),
+        # 规则场次进计划后补登录：auto_join 从端口表顶层取，别塞进 runtime_facts 的返回字典
+        "request_relogin": lambda: api._request_auto_relogin(),
         "runtime_facts": lambda: {"closing": api._closing, "listing": api._listing, "cancelling": api._cancelling,
             "checking": api._checking, "login_pending": bool((api._relay.state() or {}).get("live")),
             "login_result": str((api._last_check or {}).get("result") or ""),

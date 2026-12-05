@@ -394,3 +394,28 @@ def missed_text(name: str, reason: str) -> str:
 
 def entered_text(name: str, enter_text: str) -> str:
     return "规则已选的「%s」已放进报名计划，%s 开放" % (name, enter_text)
+
+
+def enter_login_action(login_result: str, relogin_ready: bool, relogin_paused: bool) -> str:
+    """进计划之后按登录状态决定补登录的动作（决策 019 的 2026-12-05 修订）。
+
+    "none"：登录还有效；"relogin"：失效但能自动重登，直接请求一次自动登录；
+    "manual"：失效且自动登录补不回（暂停、没存账号或没装验证码识别），只能提醒手动登录。
+    """
+    if str(login_result or "") == "valid":
+        return "none"
+    if relogin_ready and not relogin_paused:
+        return "relogin"
+    return "manual"
+
+
+def login_needed_text(name: str, open_text: str) -> str:
+    """规则场次已进计划、但登录补不回来时的提醒正文。
+
+    自动登录暂停、没存账号、没装验证码识别都会走到这里，正文只说电脑补不回自动登录；
+    没有开放时刻就不写「{open_text} 开放」。
+    """
+    if open_text:
+        return ("「%s」已放进报名计划，%s 开放。电脑现在没法自动登录，请在开放前打开工具重新登录。"
+                % (name, open_text))
+    return "「%s」已放进报名计划。电脑现在没法自动登录，请在开放前打开工具重新登录。" % (name,)

@@ -2297,5 +2297,196 @@ out.push({ timedOut, cleared: cleared.length, pending: { starts: pendingStarts, 
         self.assertIn("autoRefreshTick()", block)
 
 
+
+class AutoJoinLinkageBehaviorTests(unittest.TestCase):
+    """决策 019 的 2026-12-05 修订在界面上长什么样：不选的默认、到点取消勾选、草稿一次加进去。"""
+
+    PRELUDE = r'''
+S.terms.version = "v1"; S.terms.acceptedVersion = "v1"; S.terms.declined = false; S.terms.unknown = false;
+S.demo = false; S.online = true; S.editing = null; S.retryPolicy = { retry_for_s: 120, max_attempts: 0 };
+S.cancel = { busyId: null };
+/* 举办时间决定撞不撞：r1 与 m1 同一场次，n1 换一天 */
+const mk = (id, name, start, end, actStart, actEnd) => ({ id: id, name: name, place: "地点",
+  signed: false, checkin_required: false, checkout_required: false,
+  sign_start: start, sign_end: end, act_start: actStart, act_end: actEnd });
+S.items = [
+  mk("r1", "规则场", "2026-12-05 13:50:00", "2026-12-05 18:00:00", "2026-12-05 14:00:00", "2026-12-05 16:00:00"),
+  mk("m1", "我勾的场", "2026-12-05 13:50:00", "2026-12-05 18:00:00", "2026-12-05 14:00:00", "2026-12-05 16:00:00"),
+  mk("n1", "不撞的场", "2026-12-06 09:00:00", "2026-12-06 18:00:00", "2026-12-09 09:00:00", "2026-12-09 11:00:00"),
+];
+S.byId = new Map(S.items.map((i) => [String(i.id), i]));
+const AJ = () => ({ ok: true, demo: false,
+  settings: { enabled: true, types: [], skip_no_cancel: true, daily_limit: 0, min_points: 0, confirmed_at: "x" },
+  missing: [], picked: [{ id: "r1", name: "规则场", enter_text: "13:50", open_text: "", type: "思想成长" }],
+  notices: [], dismissedBanners: [], clashChoice: {}, ruleReplaced: {}, appendPendingId: "" });
+const runPlan = () => {
+  S.busy = true; S.stopping = false;
+  S.plan = { id: "p1", status: "running", gen: 1, tasks: new Map(), source: "desktop" };
+  S.plan.tasks.set("t1", { task_id: "t1", activity_id: "n1", name: "不撞的场",
+    status: "waiting", attempts: 0, origin: "user", sign_start: "2026-12-06 09:00:00" });
+};
+const flush = async () => { for (let i = 0; i < 8; i += 1) await Promise.resolve(); };
+'''
+
+    def test_layer4_states_when_the_rule_row_has_enter_time(self):
+        data = run_js(self.PRELUDE + r'''
+S.autoJoin = AJ();
+S.selected = new Set(["m1"]);
+const html = ruleLayer4Html(S.byId.get("m1"));
+out.push({ html, plain: ruleLayer4Html(S.byId.get("n1")) });
+''')[0]
+        self.assertIn("不选的话，13:50 按规则报它", data["html"])
+        self.assertIn('data-aj-clash="mine"', data["html"])
+        self.assertEqual(data["plain"], "")
+
+    def test_layer4_falls_back_when_enter_time_is_missing(self):
+        data = run_js(self.PRELUDE + r'''
+S.autoJoin = AJ();
+S.autoJoin.picked[0].enter_text = "";
+S.selected = new Set(["m1"]);
+out.push(ruleLayer4Html(S.byId.get("m1")));
+''')[0]
+        self.assertIn("不选的话，到点按规则报它", data)
+
+    def test_rule_arrival_unpicks_the_clashing_draft_and_marks_the_card(self):
+        data = run_js(self.PRELUDE + r'''
+S.autoJoin = AJ();
+S.selected = new Set(["m1", "n1"]);
+runPlan(); render();
+window.onBackend.plan({ plan_id: "p1", status: "running", source: "rule",
+  tasks: [{ task_id: "t2", activity_id: "r1", name: "规则场", status: "waiting",
+            origin: "rule", sign_start: "2026-12-05 13:50:00" }] });
+render();
+out.push({ selected: Array.from(S.selected).sort(),
+  replaced: S.autoJoin.ruleReplaced,
+  logs: S.recentLogs.join("|"),
+  card: ruleLayer4Html(S.byId.get("m1")) });
+''')[0]
+        self.assertEqual(data["selected"], ["n1"], "撞时间的那张被规则场次顶掉，不撞的照留")
+        self.assertEqual(data["replaced"]["m1"]["name"], "规则场")
+        self.assertIn("你勾的「我勾的场」和规则加入的「规则场」撞时间，已取消勾选", data["logs"])
+        self.assertIn("已按规则报「规则场」", data["card"])
+
+    def test_restore_snapshot_does_not_change_the_draft(self):
+        data = run_js(self.PRELUDE + r'''
+S.autoJoin = AJ();
+S.selected = new Set(["m1"]);
+S.plan = { id: "p1", status: "idle", gen: 0, tasks: new Map() };
+handlePlan({ plan_id: "p1", status: "running", source: "rule",
+  tasks: [{ task_id: "t2", activity_id: "r1", name: "规则场", status: "waiting", origin: "rule" }] },
+  { restore: true });
+out.push({ selected: Array.from(S.selected), replaced: S.autoJoin.ruleReplaced });
+''')[0]
+        self.assertEqual(data["selected"], ["m1"])
+        self.assertEqual(data["replaced"], {}, "恢复回放只显示，不动当前草稿")
+
+    def test_pending_append_stays_disabled_after_a_state_push(self):
+        data = run_js(self.PRELUDE + r'''
+let release = null;
+window.pywebview = { api: { append_many_to_plan: () => new Promise((done) => { release = done; }) } };
+S.autoJoin = AJ();
+S.selected = new Set(["n1"]);
+runPlan(); render();
+appendManyToPlan();
+const pending = $("#run-draft").innerHTML;
+window.onBackend.auto_join({ state: AJ() });
+out.push({ pending: pending, afterPush: $("#run-draft").innerHTML,
+  pendingId: String((S.autoJoin || {}).appendManyPending || "") });
+''')[0]
+        self.assertIn("正在加入…", data["pending"])
+        self.assertIn("正在加入…", data["afterPush"], "后端状态推送不能把在途按钮的字换回")
+        self.assertIn("disabled", data["afterPush"], "后端状态推送不能把在途按钮重新点亮")
+        self.assertEqual(data["pendingId"], "1")
+
+    def test_skipped_reason_survives_a_state_push(self):
+        data = run_js(self.PRELUDE + r'''
+window.pywebview = { api: { append_many_to_plan: () => Promise.resolve(
+  { ok: true, added: [], skipped: [{ id: "m1", text: "已经进过计划了" }] }) } };
+S.autoJoin = AJ();
+S.selected = new Set(["m1"]);
+runPlan(); render();
+appendManyToPlan();
+await flush();
+const afterAdd = $("#run-draft").innerHTML;
+window.onBackend.auto_join({ state: AJ() });
+out.push({ afterAdd: afterAdd, afterPush: $("#run-draft").innerHTML });
+''')[0]
+        self.assertIn("已经进过计划了", data["afterAdd"])
+        self.assertIn("已经进过计划了", data["afterPush"], "后端状态推送不能把草稿里的原因清掉")
+
+    def test_rule_arrival_does_not_treat_its_own_activity_as_a_clash(self):
+        data = run_js(self.PRELUDE + r'''
+S.autoJoin = AJ();
+S.selected = new Set(["r1", "m1"]);
+runPlan(); render();
+window.onBackend.plan({ plan_id: "p1", status: "running", source: "rule",
+  tasks: [{ task_id: "t2", activity_id: "r1", name: "规则场", status: "waiting",
+            origin: "rule", sign_start: "2026-12-05 13:50:00" }] });
+render();
+out.push({ selected: Array.from(S.selected).sort(),
+  replaced: Object.keys(S.autoJoin.ruleReplaced).sort(),
+  logs: S.recentLogs.join("|"),
+  ruleCard: ruleLayer4Html(S.byId.get("r1")),
+  mineCard: ruleLayer4Html(S.byId.get("m1")) });
+''')[0]
+        self.assertEqual(data["selected"], [], "规则场次自己已经在计划里，只从草稿里移掉")
+        self.assertEqual(data["replaced"], ["m1"], "只有真撞时间的那场记成被顶掉")
+        self.assertNotIn("你勾的「规则场」", data["logs"], "规则场次自己不算撞时间，不写那句记录")
+        self.assertIn("你勾的「我勾的场」和规则加入的「规则场」撞时间", data["logs"])
+        self.assertNotIn("已按规则报", data["ruleCard"])
+        self.assertIn("已按规则报「规则场」", data["mineCard"])
+
+    def test_running_draft_shows_button_and_adds_all(self):
+        data = run_js(self.PRELUDE + r'''
+let asked = null;
+window.pywebview = { api: { append_many_to_plan: (ids) => {
+  asked = ids.slice();
+  return Promise.resolve({ ok: true, added: ["n1"], skipped: [] });
+} } };
+S.autoJoin = AJ();
+S.selected = new Set(["n1"]);
+runPlan(); render();
+const box = $("#run-draft");
+const before = { hidden: !!box.hidden, html: box.innerHTML,
+  wired: box.listeners && box.listeners.click ? box.listeners.click.length : 0 };
+appendManyToPlan();
+out.push(Object.assign({}, before, { asked, pendingHtml: box.innerHTML }));
+await flush();
+out.push({ selected: Array.from(S.selected), logs: S.recentLogs.join("|"),
+  hiddenAfter: $("#run-draft").hidden });
+''')
+        before, after = data[0], data[1]
+        self.assertFalse(before["hidden"])
+        self.assertIn("你勾的 1 场 · 还没进计划", before["html"])
+        self.assertIn("把勾选的 1 场加进计划", before["html"])
+        self.assertIn("按正在跑的计划的尝试时长报，草稿里另设的不带过去", before["html"])
+        self.assertEqual(before["wired"], 1, "草稿区的点击要在 wireRowActions 里接上")
+        self.assertEqual(before["asked"], ["n1"])
+        self.assertIn("正在加入…", before["pendingHtml"])
+        self.assertIn("disabled", before["pendingHtml"])
+        self.assertEqual(after["selected"], [])
+        self.assertIn("加进计划「不撞的场」：预报名，等开放", after["logs"])
+        self.assertTrue(after["hiddenAfter"], "加完就没有草稿可显示了")
+
+    def test_running_draft_hides_without_selection_or_while_stopping(self):
+        data = run_js(self.PRELUDE + r'''
+S.autoJoin = AJ();
+S.selected = new Set();
+runPlan(); render();
+const empty = $("#run-draft").hidden;
+S.selected = new Set(["m1"]); render();
+const shown = $("#run-draft").hidden;
+S.stopping = true; render();
+const stopping = $("#run-draft").hidden;
+S.stopping = false; S.plan.status = "idle"; S.busy = false; render();
+const idle = $("#run-draft").hidden;
+out.push({ empty, shown, stopping, idle });
+''')[0]
+        self.assertTrue(data["empty"])
+        self.assertFalse(data["shown"])
+        self.assertTrue(data["stopping"], "停止中不再给加进计划的按钮")
+        self.assertTrue(data["idle"])
+
+
 if __name__ == "__main__":
     unittest.main()

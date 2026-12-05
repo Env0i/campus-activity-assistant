@@ -151,6 +151,46 @@ export function paintTickets() {
   }).join("");
 }
 
+/* 计划在跑时的草稿区（决策 019 的 2026-12-05 修订）：列出还没进计划的勾选，
+ * 点一次全加进去。票面与草稿态共用 groupSelected 与 activityTimeText，
+ * 没加进去的那场把原因写在票下。计划没在跑、没有勾选或在停止时整块收起。 */
+export function paintRunningDraft() {
+  const box = $("#run-draft");
+  if (!box) return;
+  const running = ["ready", "running"].indexOf(String(S.plan.status || "")) >= 0;
+  const items = running && !S.stopping && S.selected.size ? selectedItems() : [];
+  if (!items.length) {
+    box.hidden = true;
+    box.innerHTML = "";
+    return;
+  }
+  const aj = S.autoJoin || {};
+  const skipped = aj.appendSkipped && typeof aj.appendSkipped === "object" ? aj.appendSkipped : {};
+  const pending = !!aj.appendManyPending;
+  const count = items.length;
+  box.hidden = false;
+  box.innerHTML = '<p class="dtitle">你勾的 ' + count + ' 场 · 还没进计划<span>草稿</span></p>'
+    + '<div class="dtk">' + groupSelected(items).map((group) => {
+      const instant = modeOf(group.items[0]) === "instant_signup";
+      const at = toTs(group.key);
+      const note = instant ? "立即报名 " + group.items.length + " 场" : "预报名 " + group.items.length + " 场";
+      return '<div class="bh"><b>' + esc(instant ? "现在" : (at === null ? "待公布" : hmsDay(at))) + "</b><span>" + esc(note) + "</span></div>"
+        + group.items.map((item) => {
+          const id = String(item.id);
+          const why = String(skipped[id] || "");
+          return '<div class="tk"><div><b title="' + esc(item.name) + '">' + esc(item.name) + "</b>"
+            + "<small>" + esc(activityTimeText(item)) + "</small>"
+            + (why ? '<small class="dskip">' + esc(why) + "</small>" : "")
+            + '</div><button type="button" data-remove="' + esc(id) + '" aria-label="'
+            + esc("从草稿移除「" + item.name + "」") + '">'
+            + '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
+        }).join("");
+    }).join("") + "</div>"
+    + '<button type="button" class="bb bb-primary" data-append-many="1"' + (pending ? " disabled" : "") + ">"
+    + (pending ? "正在加入…" : "把勾选的 " + count + " 场加进计划") + "</button>"
+    + '<small class="dnote">按正在跑的计划的尝试时长报，草稿里另设的不带过去</small>';
+}
+
 /* 尝试设置一行概括：「尝试 2 分钟，不限次数」，点「修改」才展开三个控件；只在草稿态显示（原型 isDraft） */
 export function paintPolicyLine() {
   const line = $("#policy-line");

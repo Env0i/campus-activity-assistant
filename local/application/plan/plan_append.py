@@ -102,7 +102,7 @@ def append_to_running_plan(admission, items, source="rule") -> dict:
         return {"ok": False, "error": ERR_CLOSING, "text": "程序正在关闭，这次没有追加。"}
     if not clock_ready:
         return _clock_error()
-    login_error = admission._login_gate()
+    login_error = admission._login_gate(source)
     if login_error is not None:
         return dict(login_error)
     accepted_at, clock_err = _clock_now_or_error(admission)
@@ -137,3 +137,26 @@ def append_to_running_plan(admission, items, source="rule") -> dict:
             "added": [spec.task_id for spec in specs],
             "tasks": [{"task_id": spec.task_id, "activity_id": spec.activity_id}
                       for spec in specs]}
+
+
+def append_each(admission, activity_ids, source="user") -> dict:
+    """一次追加多场：按传入顺序逐场调 append_to_running_plan。
+
+    前一场加进计划后，后一场的冲突检查自然把它算进去；返回 {ok, added, skipped}，
+    added 是加进去的活动 id，skipped 里每场带 {id, error, text}，界面据此把没加进去的
+    留在草稿并写明原因。不改 append_to_running_plan 的整批语义：规则来源仍整批调用它。
+    """
+    ids = [str(aid) for aid in activity_ids] if isinstance(activity_ids, (list, tuple)) else []
+    if not ids:
+        return {"ok": False, "text": "先至少勾选一场活动", "added": [], "skipped": []}
+    added: list[str] = []
+    skipped: list[dict[str, str]] = []
+    for activity_id in ids:
+        result = append_to_running_plan(admission, [{"id": activity_id}], source=source)
+        if result.get("ok"):
+            added.append(activity_id)
+        else:
+            skipped.append({"id": activity_id,
+                            "error": str(result.get("error") or ""),
+                            "text": str(result.get("text") or "这一场没能加进计划")})
+    return {"ok": bool(added), "added": added, "skipped": skipped}

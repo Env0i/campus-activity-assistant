@@ -2592,8 +2592,8 @@ out.push({
         py = read("application/plan/plan_admission.py")
         start = py.index("def start_plan_inner")
         start_body = py[start:py.index("class PlanEvents", start)]
-        self.assertIn("self._login_gate()", start_body,
-                      "start_plan 必须调用登录态门禁")
+        self.assertIn("self._login_gate(source)", start_body,
+                      "start_plan 必须把计划来源传给登录态门禁")
         gate = py.index("def _login_gate")
         body = py[gate:py.index("def _prepare_items", gate)]
         self.assertIn('if result != "valid":\n            return {"ok": False', body,

@@ -23,7 +23,18 @@ _TRAY_TITLES = {
     "notify": "有一场符合规则的活动",
     "dropped": "规则已选的一场撤掉了",
     "missed": "规则已选的一场没报上",
+    "login_needed": "登录已失效，开放前请手动登录",
 }
+
+
+def copy_record(rec: dict) -> dict:
+    """落盘用的记录副本：只留 seen/picked/declined/daily，其余是运行时字段。"""
+    return {
+        "seen": list(rec.get("seen") or []),
+        "picked": [dict(x) for x in (rec.get("picked") or []) if isinstance(x, dict)],
+        "declined": list(rec.get("declined") or []),
+        "daily": dict(rec.get("daily") or {"date": "", "count": 0}),
+    }
 
 
 def parse_school_epoch(value: object) -> float | None:
@@ -281,6 +292,35 @@ def apply_enter_success(record: dict, last_errors: dict, enter: list[dict], acts
         ep = parse_school_epoch(entry.get("sign_start") or item.get("sign_start"))
         logs.append(auto_join_rules.entered_text(str(item.get("name") or aid), fmt_hhmm(ep)))
     return logs
+
+
+def after_enter_login(runtime: dict, enter: list[dict], acts: dict,
+                      now: float | None) -> tuple[list[str], list[dict], bool]:
+    """规则场次进计划成功后按登录状态补登录（决策 019 的 2026-12-05 修订）。
+
+    返回（要写的运行记录、要发的通知、是否请求自动登录）。顺序是先进的计划、再补登录：
+    自动登录在跑时开始计划会被忙碌门挡住，反过来才安全。登录还有效就什么都不做。
+    """
+    facts = runtime if isinstance(runtime, dict) else {}
+    action = auto_join_rules.enter_login_action(
+        str(facts.get("login_result") or ""), bool(facts.get("relogin_ready")),
+        bool(facts.get("relogin_paused")))
+    if action == "none":
+        return [], [], False
+    if action == "relogin":
+        return ["登录已失效，已发起自动登录"], [], True
+    notices: list[dict] = []
+    for entry in enter or []:
+        aid = str(entry.get("id") or "")
+        if not aid:
+            continue
+        item = acts.get(aid) or {"id": aid, "sign_start": entry.get("sign_start") or ""}
+        ep = parse_school_epoch(entry.get("sign_start") or item.get("sign_start"))
+        notices.append(make_item_notice(
+            "login_needed", aid, item, "login",
+            auto_join_rules.login_needed_text(str(item.get("name") or aid), fmt_hhmm(ep)),
+            float(now or 0.0)))
+    return [], notices, False
 
 
 def record_enter_errors(last_errors: dict, enter: list[dict], err: str) -> bool:

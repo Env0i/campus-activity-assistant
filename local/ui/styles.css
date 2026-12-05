@@ -349,6 +349,9 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .aj-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: var(--r-xs); background: var(--blue-tint); color: var(--blue); font-size: 11px; font-weight: 700; white-space: nowrap; }
 .aj-unpick, .aj-append { height: 22px; padding: 0 8px; font-size: 11px; }
 .aj-clash { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+/* 撞时间提问里的小字与两颗按钮同一行（原型 AutoJoin ⑤）：小字靠左，按钮跟在后头 */
+.aj-ask { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.aj-clash small { color: var(--amber); font-size: 11px; }
 /* 计划栏是深色底：这一块照原型 ⑥ 用一道分隔线加深色票，不用浅色卡片 */
 .aj-picked { margin: 10px 0 0; padding: 10px 0 0; border-top: 1px solid var(--board-line); background: none; }
 .aj-picked[hidden] { display: none; }
@@ -360,6 +363,14 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .aj-picked .aj-name { color: var(--on-board); font-weight: 700; }
 .aj-picked .aj-when { color: var(--on-board-2); font-size: 11px; }
 .aj-picked .aj-tag { background: rgba(255,176,32,.13); color: var(--amber); }
+/* 计划在跑时的草稿区：票面沿用草稿态那一套 .bh/.tk，只在外面加一圈分隔与标题 */
+.run-draft { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 0; padding: 10px 0 0; border-top: 1px solid var(--board-line); }
+.run-draft[hidden] { display: none; }
+.run-draft .dtitle { display: flex; align-items: baseline; gap: 8px; margin: 0; color: var(--on-board); font-size: 12px; font-weight: 700; }
+.run-draft .dtitle span { padding: 1px 6px; border-radius: var(--r-xs); background: rgba(255,176,32,.13); color: var(--amber); font-size: 11px; font-weight: 400; }
+.run-draft .dtk { display: flex; flex-direction: column; gap: 4px; }
+.run-draft .dnote { color: var(--on-board-3); font-size: 11px; }
+.run-draft .dskip { color: var(--amber); font-size: 11px; }
 .aj-picked .btn-line { background: transparent; box-shadow: inset 0 0 0 1px var(--board-line-2); color: var(--on-board); }
 .aj-picked .btn-line:hover:not(:disabled) { background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 1px var(--on-board-3); color: var(--on-board); }
 .aj-picked .aj-err { flex: 0 0 100%; color: var(--amber); font-size: 11px; }
@@ -559,6 +570,8 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .l4 { padding-left: 23px; display: flex; flex-direction: column; gap: 4px; }
 .note-w { padding: 4px 8px; border-radius: var(--r-sm); background: var(--warn-tint); color: var(--warn); font-size: 12px; }
 .note-m { padding: 4px 8px; border-radius: var(--r-sm); background: var(--bad-tint); color: #7e2119; font-size: 12px; }
+/* 规则已把这场报上：用信息色，和「不选会怎样」的警告色分开 */
+.note-b { padding: 4px 8px; border-radius: var(--r-sm); background: var(--blue-tint); color: var(--blue); font-size: 12px; }
 /* 报名已确认但学校列表还在同步：用状态色而不是警告色，避免看起来像失败 */
 .note-s { color: var(--ok); font-size: 12px; }
 .l4 .rx { padding: 4px 0 0; border-bottom: 0; }

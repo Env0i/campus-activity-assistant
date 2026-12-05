@@ -241,6 +241,10 @@ class ApiPlanMixin:
         ns = _app_mod()
         return ns._plan_append.append_to_running_plan(self._plan_manager, [{"id": str(activity_id or "")}], source="user")
 
+    def append_many_to_plan(self, activity_ids: list[str] | None = None) -> dict:
+        ns = _app_mod()
+        return ns._plan_append.append_each(self._plan_manager, list(activity_ids or []), source="user")
+
     def stop_plan(self, plan_id: str) -> dict:
         with self._lock:
             plan = self._plan

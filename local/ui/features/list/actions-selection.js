@@ -12,7 +12,7 @@ import { togglePlace } from "../plan/view-draft.js";
 import { render } from "../shell/actions-render.js";
 import { termsLocked } from "../terms/state.js";
 import { paintChips } from "./view-chips.js";
-import { autoJoinDismiss, autoJoinLocate, autoJoinUnpick, appendToPlan } from "../shell/actions-auto-join.js";
+import { autoJoinDismiss, autoJoinLocate, autoJoinUnpick, appendManyToPlan, appendToPlan } from "../shell/actions-auto-join.js";
 import { setPlanOpen } from "../shell/view-band.js";
 import { clashWithPicked } from "../plan/state-auto-join.js";
 
@@ -59,6 +59,8 @@ export function toggleSelection(id, checked) {
       return;
     }
     S.selected.add(String(id));
+    /* 重新勾上就清掉「已按规则报」的旧记录，之后照常按时间重叠规则处理 */
+    if (S.autoJoin && S.autoJoin.ruleReplaced) delete S.autoJoin.ruleReplaced[String(id)];
     S.selectionNotice = "";
   } else {
     S.selected.delete(String(id));
@@ -142,6 +144,15 @@ export function handleAutoJoinBannerClick(event) {
 }
 
 export function wireRowActions() {
+  /* 计划在跑时的草稿区：点「把勾选的 N 场加进计划」一次加完，票上的 × 只取消勾选 */
+  const runDraft = $("#run-draft");
+  if (runDraft) {
+    runDraft.addEventListener("click", (event) => {
+      if (event.target.closest("[data-append-many]")) { void appendManyToPlan(); return; }
+      const remove = event.target.closest("[data-remove]");
+      if (remove) toggleSelection(remove.dataset.remove, false);
+    });
+  }
   $("#rows").addEventListener("change", (event) => {
     const check = event.target.closest(".row-check");
     if (check) toggleSelection(check.dataset.id, check.checked);

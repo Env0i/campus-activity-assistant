@@ -9,6 +9,7 @@ import { loginBannerHtml } from "../login/view.js";
 import { termsLocked } from "../terms/state.js";
 import { runtimeErrorCopy } from "./state-runtime.js";
 import { unfinishedPlanBannerCandidate } from "./view-autostart.js";
+import { selectedClashWithNotice } from "../plan/state-auto-join.js";
 
 function withCollapseBtn(html, key, canCollapse) {
   if (!canCollapse) return html;
@@ -168,6 +169,7 @@ const AUTO_JOIN_BANNER_TITLES = {
   notify: "有一场符合规则的活动没有自动加入。",
   dropped: "规则已选的一场撤掉了。",
   missed: "规则已选的一场没报上。",
+  login_needed: "登录已失效，开放前请手动登录。",
 };
 
 /* 自动加入的最近一条通知：picked 给「撤掉 / 查看」，notify 给「加入计划 / 知道了」，
@@ -191,6 +193,10 @@ function autoJoinBannerCandidate() {
     acts = ghost("aj-unpick", aid, "撤掉") + ghost("aj-locate", aid, "查看");
   } else if (notice.kind === "notify") {
     acts = ghost("aj-join", aid, "加入计划") + ghost("aj-dismiss", nid, "知道了");
+  } else if (notice.kind === "login_needed") {
+    /* 登录已失效但规则场次已经进了计划：给出去登录的入口，别只让人看一行字 */
+    acts = '<button class="btn btn-ghost" type="button" data-act="login">去登录</button>'
+      + ghost("aj-dismiss", nid, "知道了");
   }
   const tone = notice.kind === "picked" || notice.kind === "dropped" || notice.kind === "missed" ? "note" : "warn";
   /* picked 的正文按活动名与开放时间拼，避免与加粗标题重复「已按规则选中」 */
@@ -200,6 +206,9 @@ function autoJoinBannerCandidate() {
     const open = String(notice.open_text || "");
     body = "「" + esc(name) + "」" + esc(open) + (open ? " 开放" : "开放")
       + "，开放前 10 分钟自动放进报名计划。不想报就点撤掉。";
+    /* 草稿里正好有和它撞时间的场次时补一句：不选的话按规则报（系统通知、飞书与手机页不加） */
+    const clash = selectedClashWithNotice(S.autoJoin, notice);
+    if (clash) body += "和你勾的「" + esc(String(clash.name || clash.id)) + "」撞时间，不选的话按规则报它。";
   }
   const title = AUTO_JOIN_BANNER_TITLES[notice.kind] || "";
   return {

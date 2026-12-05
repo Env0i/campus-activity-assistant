@@ -594,6 +594,17 @@
       return Promise.resolve({ cleared: true });
     },
     append_to_plan: (activityId) => { record("append_to_plan", [activityId]); return Promise.resolve({ ok: true }); },
+    /* 一次追加多场：默认全部加进；QA 用 window.__QA_STATE 的 appendMany 改成
+     * { added: [...], skipped: [{id, error, text}] } 看逐场结果与草稿里的原因行。 */
+    append_many_to_plan: (activityIds) => {
+      const ids = Array.isArray(activityIds) ? activityIds.map(String) : [];
+      record("append_many_to_plan", [ids]);
+      const answer = state.appendMany;
+      if (answer && typeof answer === "object") {
+        return Promise.resolve({ ok: true, added: (answer.added || []).map(String), skipped: answer.skipped || [] });
+      }
+      return Promise.resolve({ ok: true, added: ids, skipped: [] });
+    },
     start_plan: startPlan,
     start_request_state: startRequestState,
     stop_plan: stopPlan,

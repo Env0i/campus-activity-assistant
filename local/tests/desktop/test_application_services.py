@@ -3769,6 +3769,20 @@ class _FakeRunningPlan:
         return True
 
 
+class _GrowingPlan(_FakeRunningPlan):
+    """追加成功后快照跟着长：逐场追加时后一场的冲突检查要看得见前一场。"""
+
+    def add_tasks(self, specs):
+        ok = super().add_tasks(specs)
+        if ok:
+            for spec in specs:
+                self._tasks.append({"task_id": spec.task_id, "activity_id": spec.activity_id,
+                                    "name": spec.name, "sign_start": spec.sign_start,
+                                    "sign_end": spec.sign_end, "act_start": spec.act_start,
+                                    "act_end": spec.act_end, "status": "waiting"})
+        return ok
+
+
 class PlanAppendServiceTests(unittest.TestCase):
     """append_to_running_plan：七种结论，全部用假 ports，不起真实 worker。"""
 
@@ -3833,14 +3847,61 @@ class PlanAppendServiceTests(unittest.TestCase):
             self._admission(plan, clock_ready=False, activities=activities), [{"id": "a2"}])
         self.assertEqual(got["error"], "clock")
         got = plan_append.append_to_running_plan(
-            self._admission(plan, login="expired", activities=activities), [{"id": "a2"}])
+            self._admission(plan, login="expired", activities=activities), [{"id": "a2"}], source="user")
         self.assertFalse(got["ok"])
-        self.assertIn("登录", got["text"], "登录门的结论照搬")
+        self.assertIn("登录", got["text"], "登录门的结论照搬：用户自己追加仍看登录结果")
+        # 规则来源不进登录结果门（决策 019 的 2026-12-05 修订）：到点前登录失效时先让
+        # 规则场次进计划，报名进程启动时再补登录，失败了还能自动重登。
+        rule_plan = _FakeRunningPlan(tasks=[self._task("a1")])
+        got = plan_append.append_to_running_plan(
+            self._admission(rule_plan, login="expired", activities=activities), [{"id": "a2"}], source="rule")
+        self.assertTrue(got["ok"], got)
         demo_plan = _FakeRunningPlan(tasks=[self._task("a1")])
         got = plan_append.append_to_running_plan(
             self._admission(demo_plan, demo=True, clock_ready=False,
                             activities=activities), [{"id": "a2"}])
         self.assertTrue(got["ok"], "演示模式不因时钟没校准而拒绝")
+
+    def test_rule_source_still_blocked_by_worker_problem_and_checking(self):
+        from application.plan import plan_append
+        activities = {"a2": self._activity("a2")}
+        plan = _FakeRunningPlan(tasks=[self._task("a1")])
+        admission = self._admission(plan, login="expired", activities=activities)
+        admission._ports["worker_problem"] = lambda: "grab-missing"
+        admission._ports["worker_problem_text"] = lambda problem: "报名程序缺失"
+        got = plan_append.append_to_running_plan(admission, [{"id": "a2"}], source="rule")
+        self.assertFalse(got["ok"], "规则来源仍要先拦报名程序缺失")
+        self.assertEqual(got["error"], "grab-missing")
+
+        waiting = self._admission(_FakeRunningPlan(tasks=[self._task("a1")]), activities=activities)
+        waiting._coord.checking = True
+        got = plan_append.append_to_running_plan(waiting, [{"id": "a2"}], source="rule")
+        self.assertEqual(got["error"], "checking_login", "正在检查登录时任何来源都等一等")
+
+    def test_append_each_adds_in_order_and_reports_skipped(self):
+        from application.plan import plan_append
+        plan = _GrowingPlan(tasks=[self._task("a1")])
+        activities = {"a2": self._activity("a2"),
+                      "a3": self._activity("a3", "2026-10-23 14:30:00", "2026-10-23 15:30:00"),
+                      "a4": self._activity("a4", "2026-10-23 16:00:00", "2026-10-23 17:00:00")}
+        got = plan_append.append_each(self._admission(plan, activities=activities), ["a2", "a3", "a4"])
+        self.assertTrue(got["ok"])
+        self.assertEqual(got["added"], ["a2", "a4"],
+                         "a3 撞上前一场刚加进去的 a2，之后的 a4 照加")
+        self.assertEqual([row["id"] for row in got["skipped"]], ["a3"])
+        self.assertEqual(got["skipped"][0]["error"], "conflict")
+        self.assertIn("冲突", got["skipped"][0]["text"])
+
+    def test_append_each_empty_and_no_running_plan(self):
+        from application.plan import plan_append
+        admission = self._admission(_FakeRunningPlan(tasks=[self._task("a1")]),
+                                    activities={"a2": self._activity("a2")})
+        got = plan_append.append_each(admission, [])
+        self.assertEqual(got, {"ok": False, "text": "先至少勾选一场活动", "added": [], "skipped": []})
+        none = plan_append.append_each(
+            self._admission(None, activities={"a2": self._activity("a2")}), ["a2"])
+        self.assertFalse(none["ok"])
+        self.assertEqual([row["error"] for row in none["skipped"]], ["no_running_plan"])
 
     def test_duplicate_and_conflict(self):
         from application.plan import plan_append
@@ -4174,6 +4235,7 @@ class AutoJoinServiceTests(unittest.TestCase):
             "acts": dict(acts or {}), "now": self.NOW if now is None else now, "mono": 100.0,
             "events": [], "tray": [], "feishu": [], "list_calls": 0, "append_calls": [], "start_calls": [],
             "saves": 0, "runtime": dict(runtime or {"login_result": "valid", "relogin_ready": True, "relogin_paused": False}),
+            "relogin_calls": 0,
             "demo": demo, "cred": cred, "ocr": ocr, "clock_ok": clock_ok, "terms": terms, "feishu_url": feishu,
         }
         ka = _FakeKeepAwake()
@@ -4205,6 +4267,8 @@ class AutoJoinServiceTests(unittest.TestCase):
             "append_plan": wrap(lambda items, source="rule": state["append_calls"].append((items, source)) or (append_res if append_res is not None else {"ok": True})),
             "start_plan": wrap(lambda items, h, rp, rid, source="rule": state["start_calls"].append((items, h, rp, rid, source)) or (start_res if start_res is not None else {"ok": True, "plan_id": "p-rule"})),
             "runtime_facts": wrap(lambda: dict(state["runtime"])),
+            "request_relogin": wrap(lambda: state.__setitem__(
+                "relogin_calls", state["relogin_calls"] + 1) or True),
             "now_mono": wrap(lambda: state["mono"]),
         }
         svc = AutoJoinService(ports=ports)
@@ -4260,6 +4324,39 @@ class AutoJoinServiceTests(unittest.TestCase):
         svc.run_once()
         self.assertEqual([p["id"] for p in st["record"]["picked"]], ["a2"])
         self.assertEqual(st["start_calls"], [])
+
+    def test_enter_then_login_followup(self):
+        """规则场次先进计划、再按登录状态补登录（决策 019 的 2026-12-05 修订）。"""
+        cfg = {"enabled": True, "types": ["思想成长"], "confirmed_at": "2026-10-22"}
+        r1 = self._row("a1", sign_s="2026-10-23 10:00:00")
+        rec = {"seen": ["a1"], "picked": [{"id": "a1", "sign_start": r1["sign_start"]}],
+               "declined": [], "daily": {"date": "2026-10-23", "count": 1}}
+        snap = {"plan_id": "p1", "status": "running", "tasks": []}
+        cases = (
+            ("valid", {"login_result": "valid", "relogin_ready": True, "relogin_paused": False}, 0, 0),
+            ("relogin", {"login_result": "expired", "relogin_ready": True, "relogin_paused": False}, 1, 0),
+            ("paused", {"login_result": "expired", "relogin_ready": True, "relogin_paused": True}, 0, 1),
+            ("cannot", {"login_result": "expired", "relogin_ready": False, "relogin_paused": False}, 0, 1),
+        )
+        for label, runtime, relogin_calls, notice_count in cases:
+            with self.subTest(label=label):
+                svc, st, _ = self._harness(
+                    prefs={"auto_join": cfg}, record=rec, acts={"a1": r1}, now=self.NOW + 3000,
+                    runtime=dict(runtime, plan_snapshot=snap))
+                svc.run_once()
+                self.assertEqual(st["relogin_calls"], relogin_calls, label)
+                notices = svc.state()["notices"]
+                self.assertEqual(len(notices), notice_count, label)
+                if label == "relogin":
+                    logs = [p for k, p in st["events"] if k == "log"]
+                    self.assertIn("登录已失效，已发起自动登录", logs)
+                if notice_count:
+                    self.assertEqual(notices[0]["kind"], "login_needed")
+                    self.assertEqual(notices[0]["reason"], "login")
+                    self.assertIn("已放进报名计划", notices[0]["text"])
+                    self.assertEqual(len(st["tray"]), 1, "窗口隐藏时走系统通知")
+                    self.assertTrue(
+                        [p for k, p in st["events"] if k == "auto_join" and (p or {}).get("notice")])
 
     def test_t600_batch_start_append_retry_and_missed(self):
         cfg = {"enabled": True, "types": ["思想成长"], "confirmed_at": "2026-10-22"}

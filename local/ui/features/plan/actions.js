@@ -7,6 +7,8 @@ import { render } from "../shell/actions-render.js";
 /* 计划栏的编排层：写完状态统一重画、发起刷新。 */
 
 import { PLAN_TERMINAL, admitPlanEvent, closeResultPage, mergeTask, planEventOwns } from "./state.js";
+import { selectedClashesWith } from "./state-auto-join.js";
+import { addLog } from "../shell/view-log.js";
 import { noteStartedFromPhone, noteStartedFromRule } from "./actions-run.js";
 import { presentPlanDone, showTaskResult } from "./actions-events.js";
 /* 刷新回的 bootstrap 计划要复用 handlePlan，但刷新模块又被计划的事件处理引用；
@@ -55,7 +57,11 @@ export function handlePlan(payload, options) {
   /* 计划来源（desktop / phone）由后端写进计划事件：从手机开始的计划在计划栏底部注明 */
   if (data.source) S.plan.source = String(data.source);
   /* 晚到 plan 事件与恢复快照经 mergeTask 合并，不抹已收到的提交次数等 telemetry */
+  const beforeArrival = new Set(S.plan.tasks.keys());
   mergePlanTasks(data.tasks);
+  /* 规则场次新进计划：撞时间的勾选自动撤掉（决策 019 的 2026-12-05 修订）。
+   * 恢复快照只回放显示，不能拿历史快照改当前草稿 */
+  if (!restore) applyRuleArrival(data.tasks, beforeArrival);
   /* PB11：从手机开始的计划只记一句「开始了」。startNoted 记在计划对象上：同计划的后续 plan 事件不再写；
    * 恢复快照跳过这一步（重载前早写过了），页面重载后由 bootstrap 快照恢复的计划也不重写。
    * 恢复的成功场次只登记已消费身份：不以恢复时刻造 120 秒窗口，也不改列表与选择。 */
@@ -86,6 +92,32 @@ function mergePlanTasks(tasks) {
   });
 }
 
+/* 规则场次刚到计划里：把草稿里与它举办时间重叠的勾选撤掉，记下被哪一场顶掉，
+ * 再写一行运行记录。口径与卡片第四层的提问相同（半开区间重叠）。 */
+function applyRuleArrival(tasks, before) {
+  (tasks || []).forEach((task) => {
+    const tid = String((task && task.task_id) || "");
+    if (!tid || before.has(tid)) return;
+    if (String(task.origin || "") !== "rule") return;
+    const item = S.byId.get(String(task.activity_id || ""));
+    if (!item) return;
+    const lost = selectedClashesWith(item);
+    if (!lost.length) return;
+    if (!S.autoJoin) S.autoJoin = {};
+    const replaced = S.autoJoin.ruleReplaced || (S.autoJoin.ruleReplaced = {});
+    const ruleName = String(task.name || item.name || task.activity_id || "");
+    const ruleId = String(task.activity_id || "");
+    lost.forEach((picked) => {
+      const id = String(picked.id);
+      S.selected.delete(id);
+      /* 规则场次自己也在草稿里：它已经进计划了，只移出草稿，不算撞时间 */
+      if (id === ruleId) return;
+      replaced[id] = { ruleId: ruleId, name: ruleName };
+      addLog("你勾的「" + String(picked.name || id) + "」和规则加入的「" + ruleName + "」撞时间，已取消勾选");
+    });
+  });
+}
+
 export function handleTask(payload) {
   const data = payload || {};
   if (!planEventOwns(data)) return;           // 旧计划的场次事件：不改当前计划（P1）
@@ -97,8 +129,10 @@ export function handleTask(payload) {
     S.plan.gen = gen;
   }
   const prev = S.plan.tasks.get(String(data.task_id)) || null;
+  const beforeArrival = new Set(S.plan.tasks.keys());
   const task = mergeTask(prev, data);
   S.plan.tasks.set(String(data.task_id), task);
+  applyRuleArrival([task], beforeArrival);
   if (["success", "failed", "already_signed", "canceled"].indexOf(task.status) >= 0) {
     /* 报名成功是已确认事实：任务卡、列表、计数、选择门禁和冲突基线同一时刻更新 */
     if (noteSignedTasks([task])) scheduleSignedRefresh();

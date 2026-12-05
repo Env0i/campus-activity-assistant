@@ -2348,5 +2348,30 @@ class AutoJoinRulesTests(unittest.TestCase):
         self.assertEqual(entered_text("沙龙", "14:00"), "规则已选的「沙龙」已放进报名计划，14:00 开放")
 
 
+    def test_enter_login_action_and_login_needed_text(self):
+        """进计划后补登录的判定与文案（决策 019 的 2026-12-05 修订）。"""
+        from local.domain.plan.auto_join_rules import enter_login_action, login_needed_text
+        cases = (
+            ("valid", True, False, "none"),
+            ("valid", False, True, "none"),
+            ("expired", True, False, "relogin"),
+            ("pending", True, False, "relogin"),
+            ("expired", True, True, "manual"),
+            ("expired", False, False, "manual"),
+            ("unknown", False, True, "manual"),
+            ("none", True, True, "manual"),
+            ("", False, False, "manual"),
+        )
+        for login, ready, paused, expected in cases:
+            with self.subTest(login=login, ready=ready, paused=paused):
+                self.assertEqual(enter_login_action(login, ready, paused), expected)
+        self.assertEqual(
+            login_needed_text("沙龙", "14:00"),
+            "「沙龙」已放进报名计划，14:00 开放。电脑现在没法自动登录，请在开放前打开工具重新登录。")
+        self.assertEqual(
+            login_needed_text("沙龙", ""),
+            "「沙龙」已放进报名计划。电脑现在没法自动登录，请在开放前打开工具重新登录。")
+
+
 if __name__ == "__main__":
     unittest.main()

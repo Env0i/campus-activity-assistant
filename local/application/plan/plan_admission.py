@@ -248,7 +248,7 @@ class PlanAdmission:
             return {"ok": False, "text": "已有登录、报名或计划在运行，先停止后再开始"}
         return None
 
-    def _login_gate(self) -> ActionResult | None:
+    def _login_gate(self, source: str = "desktop") -> ActionResult | None:
         if self._ports["demo"]():
             return None
         problem = self._ports["worker_problem"]()
@@ -261,6 +261,10 @@ class PlanAdmission:
         if checking:
             return {"ok": False, "error": "checking_login",
                     "text": "正在检查登录态，等这次检查完成再开始"}
+        if source == "rule":
+            # 规则场次先进计划、进完再补登录（决策 019 的 2026-12-05 修订）：报名进程到
+            # 开放前才启动、自己查登录，入口按结果拦下会把本可自动补回的失效变成错过。
+            return None
         result = last.get("result") or "unknown"
         messages = {"none": "还没有登录：打开顶栏的登录状态，点「登录」先登录一次",
                     "expired": "登录态已失效：打开顶栏的登录状态，点「重新登录」后再开始"}
@@ -336,7 +340,7 @@ class PlanAdmission:
             error = self._busy_gate_locked()
         if error is not None:
             return dict(error)
-        error = self._login_gate()
+        error = self._login_gate(source)
         if error is not None:
             return dict(error)
         normalized, prep_error = self._prepare_items(items, accepted_at, source=source)

@@ -68,6 +68,12 @@ export function appendButtonHtml(item) {
 
 /* 第四层：与计划里场次重叠的提醒；与规则已选撞时间时由用户选报哪场 */
 export function ruleLayer4Html(item) {
+  /* 被规则场次顶掉勾选的那张卡：优先写「已按规则报」。规则任务本身也在计划里，
+   * 先判重叠会把它遮成「和计划重叠」，用户就看不出规则已经报了这场 */
+  const replaced = ((S.autoJoin || {}).ruleReplaced || {})[String(item.id)];
+  if (replaced && !S.selected.has(String(item.id))) {
+    return '<div class="note-b">已按规则报「' + esc(String(replaced.name || replaced.ruleId || "这一场")) + "」</div>";
+  }
   const overlap = planTaskOverlap(item);
   if (overlap) {
     return '<div class="note-w">与计划里的「' + esc(String(overlap.name || "这一场")) + "」时间重叠</div>";
@@ -77,11 +83,16 @@ export function ruleLayer4Html(item) {
   const id = String(item.id);
   const asked = S.selected.has(id) || String((S.autoJoin || {}).clashAskId || "") === id;
   if (!asked) return "";
+  /* 不选会怎样要写明（决策 019 的 2026-12-05 修订）：时刻取规则那一行的进计划时刻，
+   * 没有就退回「到点」，别让用户猜 */
+  const enter = String(row.enter_text || "");
+  const fallback = enter ? "不选的话，" + enter + " 按规则报它" : "不选的话，到点按规则报它";
   return '<div class="note-w aj-clash" role="alert">和规则已选的「' + esc(String(row.name || row.id))
-    + '」撞时间，报哪个？<button class="btn btn-line btn-mini" type="button" data-aj-clash="mine"'
+    + '」撞时间，报哪个？<span class="aj-ask"><small>' + esc(fallback) + '</small>'
+    + '<button class="btn btn-line btn-mini" type="button" data-aj-clash="mine"'
     + ' data-id="' + esc(id) + '" data-rule-id="' + esc(String(row.id)) + '">报这场</button>'
     + '<button class="btn btn-line btn-mini" type="button" data-aj-clash="rule"'
-    + ' data-id="' + esc(id) + '">报规则那场</button></div>';
+    + ' data-id="' + esc(id) + '">报规则那场</button></span></div>';
 }
 
 /* 计划栏的「规则已选 N 场 · 到点自动报」一块 */

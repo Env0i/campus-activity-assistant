@@ -20,6 +20,8 @@ import { paintOcrDownload } from "../components/view-ocr.js";
 import { paintBanners } from "./view-banners.js";
 import { render } from "./actions-render.js";
 import { setResult } from "./view-result.js";
+import { addLog } from "./view-log.js";
+import { toTs } from "./state-time.js";
 
 export function receiveAutoJoin(payload) {
   if (payload && payload.reload) return refreshPrereqStates();
@@ -177,6 +179,72 @@ export function autoJoinUnpick(activityId) {
     if (res && res.state) receiveAutoJoin({ state: res.state });
     return res;
   }).catch(() => null);
+}
+
+/* 计划在跑时把草稿里勾选的场次一次加进去：按开放时刻先后逐个送给后端，
+ * 加进去的移出草稿，没加进去的留在草稿并记住原因（决策 019 的 2026-12-05 修订）。
+ * 单场追加（appendToPlan）与它的按钮不变，这里是计划栏草稿区那一次按钮。 */
+export function appendManyToPlan() {
+  if (!hasBridge()) return Promise.resolve(null);
+  if (String((S.autoJoin || {}).appendManyPending || "")) return Promise.resolve(null);
+  const items = Array.from(S.selected).map((id) => S.byId.get(String(id))).filter(Boolean);
+  if (!items.length) return Promise.resolve(null);
+  items.sort((a, b) => (toTs(a.sign_start) || 0) - (toTs(b.sign_start) || 0));
+  const ids = items.map((item) => String(item.id));
+  const names = {};
+  items.forEach((item) => { names[String(item.id)] = String(item.name || item.id); });
+  /* 状态合并会重建 S.autoJoin，写这两个字段前先兜底成对象 */
+  if (!S.autoJoin || typeof S.autoJoin !== "object") S.autoJoin = {};
+  S.autoJoin.appendManyPending = "1";
+  S.autoJoin.appendSkipped = {};
+  render();
+  return api("append_many_to_plan", ids).then((res) => {
+    const out = res || {};
+    S.autoJoin.appendManyPending = "";
+    const added = Array.isArray(out.added) ? out.added.map(String) : [];
+    const skipped = Array.isArray(out.skipped) ? out.skipped : [];
+    const skippedMap = {};
+    added.forEach((aid) => { S.selected.delete(aid); });
+    skipped.forEach((row) => {
+      const aid = String((row && row.id) || "");
+      if (!aid) return;
+      const text = String((row && row.text) || "没能加进计划");
+      skippedMap[aid] = text;
+    });
+    S.autoJoin.appendSkipped = skippedMap;
+    if (added.length) logAppended(added, names);
+    skipped.forEach((row) => {
+      const aid = String((row && row.id) || "");
+      addLog("「" + (names[aid] || aid) + "」" + String((row && row.text) || "没能加进计划"));
+    });
+    if (!added.length && skipped.length) {
+      setResult({ ok: false, title: "没有加进计划", text: String(out.text || "这几场都没能加进去，原因写在草稿里。") });
+    }
+    render();
+    return res;
+  }).catch((err) => {
+    S.autoJoin.appendManyPending = "";
+    setResult({ ok: false, title: "没有加进计划", text: "加进计划失败：" + msg(err) });
+    render();
+    return null;
+  });
+}
+
+/* 一次加进去的场次写一行运行记录：立刻开放与等开放分开说 */
+function logAppended(added, names) {
+  const now = new Map();
+  (S.items || []).forEach((item) => now.set(String(item.id), item));
+  const instant = [];
+  const later = [];
+  added.forEach((aid) => {
+    const item = now.get(String(aid));
+    const mode = item ? String(item.signup_mode || "") : "";
+    if (mode === "instant_signup") instant.push(aid);
+    else later.push(aid);
+  });
+  const label = (list) => list.map((aid) => "「" + (names[aid] || aid) + "」").join("");
+  if (later.length) addLog("加进计划" + label(later) + "：预报名，等开放");
+  if (instant.length) addLog("加进计划" + label(instant) + "：已开放，马上提交");
 }
 
 /* 计划在跑时把一场加进计划；同一时刻只发一个 */

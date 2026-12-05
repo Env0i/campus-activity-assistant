@@ -12,7 +12,7 @@ import { RUNNING_STATUSES, executionView, taskDisplayDetail, taskDisplayLabel, t
 import { boardPlanState, boardTargetItem, editNoteText, resultCounts, resultMode, resultView, reselectableIds, runCaption, runTagText, runWarnView, selectionSummary, stopReasonText } from "./state-board.js";
 import { boardPhase } from "./state-machine.js";
 import { paintCountdown } from "./view-led.js";
-import { paintPolicyLine, paintTickets } from "./view-draft.js";
+import { paintPolicyLine, paintRunningDraft, paintTickets } from "./view-draft.js";
 import { paintPickedBlock } from "./view-rule.js";
 
 /* 计划栏标题区的样子表：一个阶段一项，键与 BOARD_PHASES 一一对应。
@@ -258,6 +258,7 @@ export function paintRunPanel() {
     warn.hidden = true;
     hint.hidden = true;
     if (why) why.hidden = true;
+    paintRunningDraft();
     return;
   }
   const warnView = runWarnView(bnowS());
@@ -277,6 +278,7 @@ export function paintRunPanel() {
     warn.innerHTML = html;
     warn.dataset.html = html;
   }
+  paintRunningDraft();
   const fromPhone = String(S.plan.source || "") === "phone";
   hint.hidden = false;
   hint.textContent = "可以最小化窗口，但不要关闭工具或让电脑睡眠。"
