@@ -51,14 +51,21 @@ window 的名单里。每项给出 file、name、line、defined_in。拼接式�
 拼接以后模块里的名字恰好进了全局作用域，调用照常返回；真加载下模块名不进全局，普通
 脚本一调用就是 ReferenceError，要等用户在真窗口点到那里才坏。
 
+`import_assignments` 量的是「给导入名赋值」：模块把 import 进来的名字当赋值目标（`x = …`、
+`x += …`、`x++` 这类，按文件给出 file、name、line）。ESM 的导入绑定只读，这么写在真窗口里抛
+`Assignment to constant variable`；拼接式测试看不见——夹具去掉 import 把模块拼成一个脚本，
+导入名成了普通全局变量，赋值照常成功。属性赋值（`S.busy = true`）与同名声明
+（`let x = …`）不算。已知局限：不分析作用域，函数里声明同名局部变量后再赋值也会被报；
+不查解构赋值。
+
 ```bash
 node tools/code_shape/ui_modules.mjs                                      # 只读报告
 node tools/code_shape/ui_modules.mjs --expect > tools/code_shape/ui_modules_expect.json
 ```
 
-期望值由 `--expect` 生成，不手写；`local/tests/architecture/test_ui_layers.py` 比对：五类问题
-（顶层循环、缺 import、普通脚本引用了没挂回的模块名字、违反层规则、挂出去没人用）
-必须为空，「模块用到的普通脚本全局
+期望值由 `--expect` 生成，不手写；`local/tests/architecture/test_ui_layers.py` 比对：六类问题
+（顶层循环、缺 import、普通脚本引用了没挂回的模块名字、违反层规则、挂出去没人用、
+给导入名赋值）必须为空，「模块用到的普通脚本全局
 名字」与「挂回名单」两份清单与实际逐项相等，多一项少一项都红。「模块用到的普通脚本
 全局名字」就是过渡期的迁移清单：迁完一块少几个名字，全部迁完时应当为空。
 

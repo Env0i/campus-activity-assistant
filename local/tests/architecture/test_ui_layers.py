@@ -90,8 +90,8 @@ class UiLayerAllowListTests(unittest.TestCase):
 """模块图守卫：tools/code_shape/ui_modules.mjs 的报告与期望值逐项比对。
 
 期望值 tools/code_shape/ui_modules_expect.json 由 ui_modules.mjs --expect 生成，不手写；
-五类问题（顶层循环、缺 import、普通脚本引用了没挂回的模块名字、违反层规则、挂出去没人用）
-必须为空，「模块用到的普通脚本全局名字」与「挂回 window 的名字」两份清单逐项相等，
+六类问题（顶层循环、缺 import、普通脚本引用了没挂回的模块名字、违反层规则、挂出去没人用、
+给导入名赋值）必须为空，「模块用到的普通脚本全局名字」与「挂回 window 的名字」两份清单逐项相等，
 多一项少一项都红。没有 node 时跳过并说明。"""
 
 
@@ -104,7 +104,7 @@ ROOT = LOCAL.parent
 UI_MODULES = ROOT / "tools" / "code_shape" / "ui_modules.mjs"
 EXPECT = ROOT / "tools" / "code_shape" / "ui_modules_expect.json"
 
-PROBLEM_KEYS = ("cycles", "missing_imports", "unattached_module_names",
+PROBLEM_KEYS = ("cycles", "missing_imports", "unattached_module_names", "import_assignments",
                 "layer_violations", "unused_legacy_globals")
 LIST_KEYS = ("plain_globals_used", "legacy_globals_attached")
 
@@ -121,7 +121,7 @@ def _expect() -> dict:
 
 @unittest.skipUnless(shutil.which("node"), "本机没有 node，模块图守卫跳过")
 class UiModulesReportTests(unittest.TestCase):
-    """五类问题段必须为空；两份清单必须与期望值逐项相等。"""
+    """六类问题段必须为空；两份清单必须与期望值逐项相等。"""
 
     def test_problem_sections_are_empty(self):
         report = _run_ui_modules()
@@ -140,7 +140,7 @@ class UiModulesReportTests(unittest.TestCase):
     def test_expect_file_covers_exactly_the_guarded_keys(self):
         expect = _expect()
         self.assertEqual(sorted(expect), sorted(PROBLEM_KEYS + LIST_KEYS),
-                         "ui_modules_expect.json 的键必须是五类问题加两份清单：%r" % (sorted(expect),))
+                         "ui_modules_expect.json 的键必须是六类问题加两份清单：%r" % (sorted(expect),))
 
 
 @unittest.skipUnless(shutil.which("node"), "本机没有 node，模块过渡行为测试跳过")

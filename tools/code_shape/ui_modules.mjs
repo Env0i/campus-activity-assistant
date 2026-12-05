@@ -17,10 +17,18 @@
 //   unattached_module_names  普通脚本引用了「只在模块里定义」的名字、这个名字又不在挂回
 //                            名单里。拼接成一个大文件时模块名恰好进了全局，这类缺陷测试
 //                            发现不了，真加载下是 ReferenceError，点到了才坏
+//   import_assignments  给导入名赋值的位置（file、name、line）。ESM 的导入绑定只读，赋值在
+//                       真窗口里抛 Assignment to constant variable；测试夹具把模块拼成一个
+//                       脚本并去掉 import，导入名成了普通全局变量，这类写法测试全绿、真窗口
+//                       一点才坏。认法：导入名作为独立标识符（前一个记号不是 .）、后面紧跟
+//                       赋值运算符（=、各种复合赋值、后缀 ++/--），或前面紧跟 ++/--；前一个
+//                       记号是 let/const/var/function/class 的（同名声明）不算。
+//                       已知局限：不分析作用域——函数里声明同名局部变量（含参数默认值）、
+//                       同名类字段再赋值也会被报（现有代码零处）；不查解构赋值
 //
 // 期望值 tools/code_shape/ui_modules_expect.json 由本脚本生成，不手写：
 //   node tools/code_shape/ui_modules.mjs --expect > tools/code_shape/ui_modules_expect.json
-// 五类问题必须为空；两份清单与实际逐项相等，多一项少一项都红（local/tests/architecture/test_ui_layers.py）。
+// 六类问题必须为空；两份清单与实际逐项相等，多一项少一项都红（local/tests/architecture/test_ui_layers.py）。
 // 词法复用同目录的 jslex.mjs 与 jsscan.mjs，名字分析复用 ui_refs.mjs 导出的函数。
 //
 // 从仓库根运行：node tools/code_shape/ui_modules.mjs [--expect]
@@ -217,6 +225,38 @@ function unattachedModuleNames(plainFiles, names, attached) {
   return out;
 }
 
+// 给导入名赋值的运算符：= 与各种复合赋值；++ / -- 前缀后缀都算。
+// jslex 把 ==、===、=> 各切成一个记号，所以「=」记号就是单独的赋值号。
+const ASSIGN_OPS = new Set(["=", "+=", "-=", "*=", "/=", "%=", "**=", "<<=", ">>=", ">>>=",
+  "&=", "|=", "^=", "&&=", "||=", "??="]);
+const STEP_OPS = new Set(["++", "--"]);
+const DECLARING = new Set(["let", "const", "var", "function", "class"]);
+const MEMBER_DOT = new Set(["."]);
+
+const isPunct = (tok, values) => !!tok && tok.type === "punct" && values.has(tok.value);
+const isWord = (tok, values) => !!tok && tok.type === "id" && values.has(tok.value);
+
+// 给导入名赋值的位置：按名字在记号流里找，不建语法树；每项给出 file、name、line。
+// 属性访问（a.name = …）与同名声明（let name = …）不算；认法与已知局限见文件头。
+function importAssignments(modules) {
+  const out = [];
+  for (const f of modules) {
+    const toks = f.tokens;
+    for (let k = 0; k < toks.length; k += 1) {
+      const t = toks[k];
+      if (t.type !== "id" || !f.imported.has(t.value)) continue;
+      const prev = toks[k - 1];
+      const next = toks[k + 1];
+      if (isPunct(prev, MEMBER_DOT) || isWord(prev, DECLARING)) continue;
+      if (isPunct(next, ASSIGN_OPS) || isPunct(next, STEP_OPS) || isPunct(prev, STEP_OPS)) {
+        out.push({ file: f.rel, name: t.value, line: t.line });
+      }
+    }
+  }
+  out.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.name.localeCompare(b.name));
+  return out;
+}
+
 function buildReport() {
   const { files, modules, plainFiles, names } = analyzeAll();
   const importInfo = collectModuleImports(modules, names);
@@ -235,16 +275,18 @@ function buildReport() {
     legacy_globals_attached: attached,
     unused_legacy_globals: unused,
     unattached_module_names: unattached,
+    import_assignments: importAssignments(modules),
   };
 }
 
-// 期望值文件只含守卫比对的七段：五类问题（必须为空）加两份清单（逐项相等）。
+// 期望值文件只含守卫比对的八段：六类问题（必须为空）加两份清单（逐项相等）。
 function expectSection(report) {
   return {
     cycles: report.cycles,
     missing_imports: report.missing_imports,
     layer_violations: report.layer_violations,
     unattached_module_names: report.unattached_module_names,
+    import_assignments: report.import_assignments,
     unused_legacy_globals: report.unused_legacy_globals,
     plain_globals_used: report.plain_globals_used,
     legacy_globals_attached: report.legacy_globals_attached,

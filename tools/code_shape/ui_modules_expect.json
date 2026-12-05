@@ -3,6 +3,7 @@
   "missing_imports": [],
   "layer_violations": [],
   "unattached_module_names": [],
+  "import_assignments": [],
   "unused_legacy_globals": [],
   "plain_globals_used": [],
   "legacy_globals_attached": []
