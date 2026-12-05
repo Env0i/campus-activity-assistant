@@ -11166,6 +11166,8 @@ class ScoreGapAutoJoinIntegrationTests(unittest.TestCase):
 
     def test_score_gaps_and_card_badge_only_show_for_open_or_waiting_shortfalls(self):
         res = run_js(r"""
+// 业务时钟固定在报名开放前：缺口徽章只在待开放/开放中显示，不随本机日期漂移
+setBusinessNow(Date.UTC(2026, 11, 3, 4, 0, 0));
 S.prefs = { score_goals: { by_term: { "2026-2027 第一学期": {
   school: { total: 60, categories: { sxcz: 10, sjxx: 10, jycy: 6 } }
 } } } };
