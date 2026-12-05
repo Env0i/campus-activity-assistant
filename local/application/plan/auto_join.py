@@ -11,10 +11,14 @@ from __future__ import annotations
 
 import threading
 import time
+from typing import TYPE_CHECKING, Any, Callable, Sequence
 
 from application.plan import auto_join_entry as _entry
 from domain.common.errors import ERR_DEMO
 from domain.plan import auto_join_rules
+
+if TYPE_CHECKING:
+    from application.plan.auto_join_types import AutoJoinMemory
 
 _MAX_NOTICES = 20
 _EDIT_PAUSE_S = 1800.0
@@ -40,7 +44,7 @@ class AutoJoinService:
         self._lock = threading.Lock()
         self._wake = threading.Event()
         self._ports = dict(ports or {})
-        self._mem = {
+        self._mem: AutoJoinMemory = {
             "loaded": False,
             "record": {"seen": [], "picked": [], "declined": [], "daily": {"date": "", "count": 0}},
             "recheck_items": None, "eval_items": None, "baseline_pending": False,
@@ -88,7 +92,7 @@ class AutoJoinService:
             ka.acquire("auto_join") if acquire else ka.release("auto_join")
 
     def _load_settings(self) -> dict:
-        prefs = (self._ports.get("load_prefs") or (lambda: {}))()
+        prefs: dict[str, object] = (self._ports.get("load_prefs") or (lambda: {}))()
         return auto_join_rules.normalize_settings(prefs.get("auto_join") if isinstance(prefs, dict) else None)
 
     def _prereq_facts(self) -> dict:
@@ -329,7 +333,7 @@ class AutoJoinService:
         self._process_entries()
         self._maybe_refresh()
 
-    def _push_notices(self, notices: list[dict], logs: list[str] = ()) -> None:
+    def _push_notices(self, notices: list[dict], logs: Sequence[str] = ()) -> None:
         emit = self._ports.get("emit") or (lambda *_a: None)
         for line in logs:
             emit("log", line)
@@ -362,6 +366,8 @@ class AutoJoinService:
         now = self._clock_epoch()
         if now is None:
             return
+        notices_out: list[dict]
+        logs_out: list[str]
         notices_out, logs_out = [], []
         if recheck_rows is not None:
             with self._lock:
@@ -390,7 +396,7 @@ class AutoJoinService:
 
     def _run_recheck(self, rows: list[dict], acts: dict, now: float,
                      notices_out: list[dict], logs_out: list[str]) -> None:
-        runtime = (self._ports.get("runtime_facts") or (lambda: {}))()
+        runtime: dict[str, Any] = (self._ports.get("runtime_facts") or (lambda: {}))()
         with self._lock:
             picked = [dict(x) for x in self._mem["record"]["picked"]]
         if not picked:
@@ -413,7 +419,7 @@ class AutoJoinService:
             logs_out.extend(logs)
 
     def _run_evaluate(self, rows: list[dict], cfg: dict, acts: dict, now: float, notices_out: list[dict]) -> None:
-        runtime = (self._ports.get("runtime_facts") or (lambda: {}))()
+        runtime: dict[str, Any] = (self._ports.get("runtime_facts") or (lambda: {}))()
         blocked = _entry.blocked_reason(self._prereq_facts(), runtime)
         with self._lock:
             rec, today_cnt = _copy_record(self._mem["record"]), self._roll_daily_locked(now)
@@ -455,12 +461,12 @@ class AutoJoinService:
             self._handle_enter(enter, acts)
 
     def _handle_enter(self, enter: list[dict], acts: dict) -> None:
-        runtime = (self._ports.get("runtime_facts") or (lambda: {}))()
+        runtime: dict[str, Any] = (self._ports.get("runtime_facts") or (lambda: {}))()
         prefs = (self._ports.get("load_prefs") or (lambda: {}))() or {}
         ok, err, started_new = _entry.submit_enter_batch(
             enter, plan_snapshot=runtime.get("plan_snapshot"), append_plan=self._ports["append_plan"],
             start_plan=self._ports["start_plan"], retry_policy=dict(prefs.get("retry_policy") or {}))
-        emit = self._ports.get("emit") or (lambda *_a: None)
+        emit: Callable[..., None] = self._ports.get("emit") or (lambda *_a: None)  # 下面直接 return 它的返回值，标明返回 None
         if ok:
             with self._lock:
                 logs = _entry.apply_enter_success(self._mem["record"], self._mem["last_errors"], enter, acts)
@@ -479,6 +485,7 @@ class AutoJoinService:
         cfg, demo = self._load_settings(), bool((self._ports.get("demo") or (lambda: False))())
         if not cfg["enabled"] or demo:
             return
+        runtime: dict[str, Any]
         runtime, facts_pr, now, now_m = (
             (self._ports.get("runtime_facts") or (lambda: {}))(), self._prereq_facts(),
             self._clock_epoch(), self._now_mono())

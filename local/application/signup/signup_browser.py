@@ -8,6 +8,8 @@
 """
 from __future__ import annotations
 
+from typing import Callable, cast
+
 from application.signup.signup_direct import (
     downgrade_to_click,
     new_direct_state,
@@ -417,7 +419,9 @@ def run_browser_phase(ctx):
                 return clock_stop(ctx)
             _init_watch_state(ctx, runtime_key, key_reason, now_entry)
             _run_dispatch_loop(ctx)
-            return ctx.finalize_fn(ctx.stop_reason)
+            # 回调是 _init_watch_state 设进来的；静态检查会把上面那句 = None 一路带到这一行，
+            # 不会因为中间的函数调用而作废，这里只断言它可调用
+            return cast(Callable[..., object], ctx.finalize_fn)(ctx.stop_reason)
         except ports.ClockUnavailable:
             if ctx.finalize_fn is None:
                 return clock_stop(ctx)

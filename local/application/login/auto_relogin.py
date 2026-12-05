@@ -93,7 +93,7 @@ class AutoReloginMonitor:
             handoff = self._handoff
             failures = self._failures
             retry_in_s = max(0, int(self._retry_at - self._now()))
-        relay = {}
+        relay: dict[str, object] = {}
         try:
             relay = self._state() or {}
         except Exception:

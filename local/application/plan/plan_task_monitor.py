@@ -11,6 +11,7 @@ from dataclasses import dataclass
 import queue
 import threading
 import time
+from typing import TYPE_CHECKING, Any
 
 from domain.common.time_text import task_deadline
 from domain.plan.plan_rules import classify_task_stop
@@ -22,14 +23,21 @@ from domain.signup.retry_window import (
 )
 from domain.worker.worker_lines import parse_checkpoint_line, worker_message
 
+if TYPE_CHECKING:
+    import subprocess
+    from application.plan.plan_types import (
+        ClockReader, EventReporter, LoginWaitNotifier, MonitoredTaskSpec,
+        ProcessTreePort, StatusReporter,
+    )
+
 
 @dataclass
 class TaskMonitorState:
     """单活动监督运行期的共享上下文。"""
 
-    spec: object
-    tree: object
-    proc: object
+    spec: MonitoredTaskSpec
+    tree: ProcessTreePort
+    proc: subprocess.Popen[str]
     auto_extend: bool
     extend_cap: float | None
     supervise: threading.Condition
@@ -39,11 +47,11 @@ class TaskMonitorState:
     lines: queue.Queue
     reader_done: threading.Event
     tail: list
-    clock_now: object
-    clock_unavailable: object
-    status: object
-    emit: object
-    on_login_wait: object
+    clock_now: ClockReader
+    clock_unavailable: type[Exception]
+    status: StatusReporter
+    emit: EventReporter
+    on_login_wait: LoginWaitNotifier | None
     reader: threading.Thread
     watchdog: threading.Thread | None
     canceled: bool = False
@@ -168,7 +176,7 @@ def _record_attempt(message: str, observed: dict, status) -> None:
 
 
 def _emit_retry_progress(state: TaskMonitorState, parsed: dict) -> None:
-    payload = {}
+    payload: dict[str, object] = {}
     if parsed.get("retry_deadline"):
         payload["retry_deadline"] = str(parsed["retry_deadline"])
     if parsed.get("attempts") and not parsed.get("stop_reason"):
@@ -191,7 +199,8 @@ def _emit_retry_progress(state: TaskMonitorState, parsed: dict) -> None:
 
 
 def _handle_parsed_retry(state: TaskMonitorState, parsed: dict) -> None:
-    raw_attempts = parsed.get("attempts")
+    # worker 输出行解析出的值本就是异构载荷；下面的 not in 判断静态检查缩不了类型
+    raw_attempts: Any = parsed.get("attempts")
     if raw_attempts not in (None, ""):
         try:
             state.observed["attempts"] = max(state.observed["attempts"],

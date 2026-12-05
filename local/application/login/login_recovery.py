@@ -232,6 +232,9 @@ class LoginRecovery:
 
 
 class LoginFields:
+    # 组合根在实例上挂 LoginRecovery；这里只声明类型、不带值，让静态检查认得下面的转发属性。
+    _login_recovery: LoginRecovery
+
     @property
     def _relay_proc_tree(self): return self._login_recovery.relay_proc_tree
     @_relay_proc_tree.setter

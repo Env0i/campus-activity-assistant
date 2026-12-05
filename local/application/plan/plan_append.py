@@ -8,6 +8,8 @@
 """
 from __future__ import annotations
 
+from typing import Any, cast
+
 from application.plan.plan_admission import annotate_reserved_conflict
 from domain.common.errors import ERR_CLOSING
 from domain.plan import plan_rules
@@ -110,14 +112,16 @@ def append_to_running_plan(admission, items, source="rule") -> dict:
         items, admission._activity_list.activities, accepted_at)
     if error is not None:
         return dict(error)
-    error = plan_rules.closed_items_error(normalized, accepted_at, admission._ports["classify"])
+    # normalize_plan_items 保证「没有错误载荷就一定有归一化列表」，但这层跨语句的约束
+    # 静态检查表达不出来，下面两处按它本来的类型断言
+    error = plan_rules.closed_items_error(cast(list[dict[str, Any]], normalized), accepted_at, admission._ports["classify"])
     if error is not None:
         return dict(error)
     with admission._lock:
         signed = [dict(item) for item in admission._activity_list.activities.values()
                   if item.get("signed")]
     reserved_fn = admission._ports.get("reserved_rows")
-    exclude_ids = {item["id"] for item in normalized} if source == "rule" else ()
+    exclude_ids = {item["id"] for item in cast(list[dict[str, Any]], normalized)} if source == "rule" else ()
     reserved = list(reserved_fn(exclude_ids) or []) if reserved_fn else []
     checked = plan_rules.append_check(
         normalized, plan_activity_rows(snapshot.get("tasks")), signed + reserved,

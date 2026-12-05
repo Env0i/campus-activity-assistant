@@ -13,6 +13,7 @@ from __future__ import annotations
 import subprocess
 import threading
 import time
+from typing import TYPE_CHECKING
 
 from application.plan.plan_admission import PlanAdmission as PlanAdmission
 from application.plan.plan_admission import PlanFields as PlanFields
@@ -24,6 +25,9 @@ from application.plan.plan_task_monitor import (
 )
 from domain.common.errors import ClosingError
 from domain.signup.retry_window import ADAPTIVE_RETRY, DEFAULT_RETRY_SECONDS
+
+if TYPE_CHECKING:
+    from application.plan.plan_types import StatusReporter
 
 
 def plan_done_notice(tasks) -> tuple:
@@ -149,7 +153,7 @@ def _run_monitor_loop(state, proc, cancel_event: threading.Event) -> int:
     return _wait_proc_exit(state, proc)
 
 
-def run_plan_task(spec, cancel_event: threading.Event, status: callable, *,
+def run_plan_task(spec, cancel_event: threading.Event, status: StatusReporter, *,
                   emit, lock, plan_procs: dict, clock_now, is_closing,
                   worker_command, env, spawn, cwd: str, grace_s: float,
                   epoch_of, time_text_of, clock_unavailable,
