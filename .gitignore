@@ -57,8 +57,12 @@ Thumbs.db
 # Trae 导出的原型分享包（本机生成，不入库）
 .trae-html-share-packages/
 
-# aoci MCP 的宿主配置：命令与仓库路径是本机绝对路径，换机器即失效，不入库
+# MCP 宿主配置：命令与仓库路径是本机绝对路径，换机器即失效，不入库
 /.mcp.json
+
+# 已停用的认知索引：本机运行残留与宿主机上的旧 MCP 可能重新生成这些文件，不入库
+/.aoci/
+/aoci*.txt
 
 # 测试与静态检查的工具缓存：pytest/ruff 会自写内层 ignore 兜底，这里显式声明防上游行为变化
 .pytest_cache/

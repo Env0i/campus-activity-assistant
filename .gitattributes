@@ -9,6 +9,3 @@
 
 # 例外：字体许可证要和上游逐字节一致，用例按 LF 内容钉了 sha256
 local/ui/fonts/*.txt text eol=lf
-
-# 例外：AOCI 索引必须是 LF——CRLF 会让索引服务读不出根清单，把仓库误当旧版单文件布局
-aoci*.txt text eol=lf
