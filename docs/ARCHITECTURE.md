@@ -271,6 +271,16 @@ controller/view DOM 分离不在本轮范围。
 - 守卫出错一律放行第一份（fail-open）；非 Windows 直接放行。窗口关闭后先停监听，收尾完成后再删 `instance.json`、放互斥量；进程崩溃时系统回收互斥量。
 - worker 子进程（`grab.py`、`grab-worker.exe`）不经过守卫，不受影响。
 
+### 进程、时钟、数据目录与站点地址（要点）
+
+- **两种 worker 形态**：源码态是 `python local/grab.py <子命令>`，冻结态是打进资源根的 `grab-worker.exe`（onefile 打包，每次启动先解包）。两者都由 `worker_command()` 用同一份参数表拉起；要联网的事（check、list、grab、login、score、cancel）都不在界面进程里做。
+- **worker 输出就是协议**：`list --json` 的 stdout 由 app 解析成 JSON；计划运行时的 `[retry]` 行由 `domain/worker/worker_lines` 与 `domain/signup/retry_rules` 解析；`score --json` 与 `cancel --json` 同样只有一行 JSON。往 `grab.py` 加打印之前，先查清这一路输出是谁在解析。
+- **业务时钟**：业务时刻一律走 `business_clock`（公共 NTP 锚点加单调时钟，不读也不改系统时间），换算走 `time_contract`；界面进程经 `CAMPUS_CLOCK_SNAPSHOT` 与 `CAMPUS_CLOCK_OWNER` 把时钟快照交给 worker；时钟不可用时不能开始报名，登录与活动列表照常可用（决策 012）。
+- **数据目录**：由 `runtime_paths` 决定——源码态在 `local/data/`，冻结态在 `%LOCALAPPDATA%\TianSoftActivityPreRegistration\data`，环境变量 `CAMPUS_DATA_DIR` 可以覆盖。登录态只经 `grab.save_session` 写入，它用进程内锁加跨进程文件锁。
+- **站点地址**：由 `site_target`（本机版在 `local/infrastructure/school/site_target.py`，服务器版在 `server/scripts/lib/site_target.py`）按 `SCHOOL_ORIGIN` → `config.json` 的 `site.base` → 构建时生成的 `_site_build.py` → 占位地址 的顺序取，取到即止；落到占位地址时 `CONFIGURED=False`，所有学校动作直接拒绝。
+- **前端入口**：过渡期最后两个脚本是 `boot-guard.js`（普通脚本，管后端事件排队重放与「界面没有加载完整」的兜底提示）与 `main.js`（模块入口，挂回过渡名单、执行原先 app.js 末尾的启动调用、置 `__modulesReady`、放出排队事件）；`legacy-globals.js` 负责把模块里的名字挂回 window，名单里每个名字没有普通脚本再用时必须删，全部迁完后连同该文件一起删。
+- **手机页**：`local/ui/m/` 由 `infrastructure/phone/phone_http` 在 8765 端口提供。
+
 ### 网络与发布物下载（G1）
 
 - **学校请求直连**：`local/grab.py` 的学校请求故意绕开系统代理（实测代理会把校内域名当外网转发，出现「浏览器能进、脚本 401」）；这一条写死，不开放配置。直连 opener、网关签名与 HTTP Date 粗校时实现在 `local/infrastructure/school/school_http.py`，`grab.py` 只在调用时注入端口作薄转发。
@@ -442,3 +452,11 @@ controller/view DOM 分离不在本轮范围。
 - **`--background` 与 `--demo` 同时给以演示为准**（演示模式不藏窗、不做学校动作）；条款没同意时不藏窗、也一律显示窗口。
 - **没跑完的计划记录**：计划运行中每次 `plan` 事件把「还没到开放时间、也不是终态」的场次（`id`、名称、开放时刻，最多 20 场）原子写进数据目录的 `plan_unfinished.json`；计划结束（`plan_done`）或工具正常退出时清掉。进程崩溃或断电时文件留着，下次后台启动在窗口藏起来之后再提醒：托盘通知一条，配了飞书再发一条（同一轮只提醒一次，`notified` 记在文件里）。记录里的场次到点后不再提醒，正常关闭（`close_quality` 为 `clean`）不提醒。编排在 `local/application/desktop/autostart_service.py`，规则在 `local/domain/plan/unfinished_plan.py`。
 - **客户端桥接**：`autostart_state`、`set_autostart`、`fix_autostart_entry`、`unfinished_plan_notice`、`dismiss_unfinished_plan` 都经 `AutostartFields` mixin 薄转发到 `AutostartService`（见 UI_SPEC §5.1、§5.26）；偏好键 `autostart` 存 `ui.json`（`{enabled, confirmed_at}`）。
+
+## 发版与更新
+
+- 版本号的真源是根目录的 `VERSION`。
+- `tools/release/release.py --prepare` 构建冻结 EXE 与版本目录：独立 EXE 与四成员 ZIP 来自同一份 EXE，安装版装版本目录，默认产增量与拆分组件。
+- `--publish` 要求三件事：在干净的 main 上、逐项核验资产、人工确认。
+- `--prepare` 与 `--publish` 动手前先跑发版守卫 `tools/release/release_guards.py`，任何一步不过就不构建、不发布；命令行上没有跳过守卫的开关。
+- 升级演练用 `tools/release/rehearse_upgrade.py`，用法见 `docs/DEVELOPMENT.md` 的「发版与落地页命令」。

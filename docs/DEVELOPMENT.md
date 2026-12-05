@@ -1,0 +1,81 @@
+# 开发与协作细则
+
+本文承接 `AGENTS.md` 下沉的细节：计划协议、收工净化、测试细则、前端模块分层细则与发版命令。
+规则以 `AGENTS.md` 为准，这里只写怎么做。
+
+## 计划协议
+
+多步骤任务先写计划：计划放 `.claude/plans/`，执行结果放 `.claude/results/`。`.claude/` 已被 gitignore，不入库。
+
+执行器用的脚本在共享桥接目录的 `plan-protocol/scripts/`，说明见同目录的 `plan-protocol/README.md`。四个子命令：
+
+- `plan_run.py start <plan.yaml>`：跑门禁、记基线、写守卫，一条命令。
+- `plan_run.py task <任务 id>`：把守卫收窄到当前任务。
+- `plan_run.py verify <任务 id>`：按计划里的 verify 执行检查并写报告。
+- `plan_run.py finish --result <result.yaml>`：出审计、校验 result、通过后关闭守卫。
+
+门禁需要 PyYAML。本机 Python 3.12（3.12.9）已带 6.0.3，不用另装。
+
+## 收工净化
+
+`.claude/` 下的计划、结果和交接记录对共享工作区可见，收工前提醒提交端净化。脚本是共享桥接目录里的 `scrub-share.ps1`，写法随 PowerShell 版本不同，两种环境不通用：
+
+- PowerShell 7：`pwsh -NoProfile -File <bridge 目录>/scrub-share.ps1 -Repo <当前项目路径>`
+- PowerShell 5.1：不能 `-File` 直跑。它按 ANSI 解码无 BOM 的脚本，中文串里的 `}` 会被吞掉，报「Try 语句缺少 Catch 或 Finally」，改用加载器：
+
+  ```powershell
+  $B = '<bridge 目录>'
+  $T = [IO.File]::ReadAllText("$B\scrub-share.ps1", [Text.Encoding]::UTF8) -replace '(?m)(param\([^)]*\)\r?\n)', ('$1' + "`$PSScriptRoot = '$B'`r`n")
+  & ([scriptblock]::Create($T)) -Repo '<当前项目路径>'
+  ```
+
+  不写 `-Repo` 就用当前目录；第二行补的是 `$PSScriptRoot`，它在 scriptblock 里是空串，缺了会在 `Split-Path` 上报空路径。
+
+交接用 `git bundle create ../handover.bundle --all`。
+
+## 测试细则
+
+### 界面测试
+
+- 契约测试：按 `index.html` 的加载顺序把脚本拼起来（`read_ui_scripts()`，不含 led.js），在拼接结果上做文本断言。过渡期模块与普通脚本并存（ESM 地基批）：清单是普通脚本在前、模块入口的引用图随后（被引用的在前），拼接时模块去掉 import 语句与 export 关键字后排在后面。
+- 行为测试：用 node 沙箱按同一顺序回放（沙箱里是同一口径的另一份清单实现）。本机没有 node 时会跳过，跳过要如实报告。
+- 界面契约测试按功能分在 `local/tests/screens/test_ui_contracts.py`，公共的读取函数和 node 沙箱在 `local/tests/fixtures/ui_harness.py`。
+- 新测试文件先把测试目录放进 `sys.path` 再 import fixtures，文件尾带 `unittest.main()` 入口。
+
+### 脚本式的 server 测试
+
+`server/tests/` 里的 `test_dedup.py`、`test_endpoints.py`、`test_notify.py` 没有 `test_` 函数，pytest 收集不到。其中 `test_dedup.py` 会临时改写 `server/data/state.json`，不要跑。
+
+### 临时目录
+
+一律放在 `tempfile.gettempdir()` 下面；server 测试也可以用环境变量 `CAMPUS_TEST_ROOT` 指定。夹具里出现占位符字面量就是缺陷，改成 `tempfile.gettempdir()` 不算「改测试路径凑绿」（用户 2026-11-06 定）。
+
+## 前端模块分层细则
+
+迁成模块的文件放在 `local/ui/features/<功能>/` 下（十个功能目录：login、components、phone-access、plan、list、clock、terms、update、shell、score），公共件在 `local/ui/shared/`；模块按文件名认层——`state.js` 或 `state-` 开头是状态层，`view.js` 或 `view-` 开头是视图层，`actions.js` 或 `actions-` 开头是编排层，`shared/` 下是公共层。
+
+模块的层规则：公共层只引公共层；状态层只引公共层和状态层；视图层可引公共层、状态层、视图层；编排层、入口 `main.js` 和过渡名单 `legacy-globals.js` 不限。跨功能引用允许，受同一条层规则约束。
+
+存量例外记在 `tools/code_shape/ui_layer_allow.json`；模块的层规则由 `tools/code_shape/ui_modules.mjs` 守着（见 `tools/code_shape/README.md`）。
+
+## 发版与落地页命令
+
+落地页：组装到 `dist/site/` 并本机预览。
+
+```bash
+py -3.12 tools/site/build_site.py
+py -3.12 -m http.server 8792 --bind 127.0.0.1 --directory dist/site
+```
+
+发版：不带参数时只读检查；`--prepare` 只在本地构建，不打 tag、不上传；`--publish` 是对外发布，必须用户授权；拉取历史增量基线需联网，执行前须用户授权。
+
+```bash
+python tools/release/release.py --fetch-base <上一版本号>
+python tools/release/release.py --prepare
+```
+
+发布前升级演练（publish 之前）：对「上一已发布版本客户端 + 本次增量包」与「当前代码 + 本次构建两次之间的增量」各跑一次（用户名长度 20）；前者允许按预算失败但要把判定与最长路径写进发版记录，后者必须通过。脚本量实际触碰到的最长路径，不依赖系统报错。用法与参数见 `tools/release/rehearse_upgrade.py --help`。
+
+```bash
+python tools/release/rehearse_upgrade.py --client-ref v<上一版本号> --base-dir dist/delta-bases/<上一版本号>/onedir --base-version <上一版本号> --delta <增量 zip> --target-dir <本次构建的版本目录> --target-version <本次版本号> --username-length 20
+```
