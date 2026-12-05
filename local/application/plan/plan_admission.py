@@ -7,7 +7,7 @@ import time
 import uuid
 from typing import Any
 
-from application.ports import ActivityListPort, CoordinationPort, LockPort, LoginRecoveryPort, PlanCoordinatorPort
+from application.ports import ActivityListPort, CoordinationPort, LockPort, LoginRecoveryPort, PlanAdmissionPorts, PlanCoordinatorPort
 from domain.common.contracts import ActionResult, PlanSnapshot
 from domain.plan import plan_rules
 from domain.signup import retry_rules
@@ -68,7 +68,7 @@ class PlanAdmission:
 
     def __init__(self, *, lock: LockPort, coordination: CoordinationPort,
                  activity_list: ActivityListPort, login: LoginRecoveryPort,
-                 ports: dict[str, Any]) -> None:
+                 ports: PlanAdmissionPorts) -> None:
         self._lock = lock
         self._coord = coordination
         self._activity_list = activity_list

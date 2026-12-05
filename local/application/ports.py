@@ -8,7 +8,7 @@ infrastructure 或具体实现模块，供组合根注入与静态类型检查�
 """
 from __future__ import annotations
 
-from typing import Any, Protocol
+from typing import Any, Callable, Protocol, TypedDict
 
 from domain.common.contracts import PlanSnapshot, RelayState, ReloginResult
 
@@ -100,3 +100,27 @@ class ActivityListPort(Protocol):
     """活动列表缓存端口。"""
 
     activities: dict[str, dict[str, Any]]
+
+
+class PlanAdmissionPorts(TypedDict):
+    """计划准入端口表（build_plan_manager 提供）。"""
+
+    terms_gate: Callable[..., dict[str, Any] | None]
+    start_inner: Callable[..., dict[str, Any]]
+    demo: Callable[[], bool]
+    clock_ready: Callable[[], bool]
+    clock_now: Callable[[], Any]
+    worker_problem: Callable[[], str]
+    worker_problem_text: Callable[[str], str]
+    classify: Callable[[str, str, float], str]
+    validate: Callable[..., dict[str, Any]]
+    task_spec: Callable[..., Any]
+    coordinator: Callable[..., Any]
+    run_task: Callable[..., Any]
+    spawn_failure: type[BaseException]
+    closing_error: type[BaseException]
+    confirm_signed: Callable[[str, Any], Any]
+    emit: Callable[[str, Any], None]
+    keep_awake: Callable[[], Any]
+    reserved_rows: Callable[..., list[dict[str, Any]]]
+    notify_done: Callable[[Any], Any]

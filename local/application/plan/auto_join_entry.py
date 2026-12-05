@@ -14,6 +14,7 @@ import secrets
 import threading
 import uuid
 
+from application.plan.auto_join_types import AutoJoinRuntimeFacts
 from domain.plan import auto_join_rules
 
 SCHOOL_TZ = timezone(timedelta(hours=8))
@@ -137,7 +138,7 @@ def dispatch_notice(*, notice: dict, state_fn, emit, notify_if_hidden,
         send_feishu_async(feishu_url, notice, post_json=post_json, emit=emit)
 
 
-def blocked_reason(facts: dict, runtime: dict) -> str:
+def blocked_reason(facts: dict, runtime: AutoJoinRuntimeFacts) -> str:
     if not facts["terms"]:
         return "prereq_terms"
     if not facts["credentials"]:
@@ -294,7 +295,7 @@ def apply_enter_success(record: dict, last_errors: dict, enter: list[dict], acts
     return logs
 
 
-def after_enter_login(runtime: dict, enter: list[dict], acts: dict,
+def after_enter_login(runtime: AutoJoinRuntimeFacts, enter: list[dict], acts: dict,
                       now: float | None) -> tuple[list[str], list[dict], bool]:
     """规则场次进计划成功后按登录状态补登录（决策 019 的 2026-12-05 修订）。
 
@@ -333,7 +334,7 @@ def record_enter_errors(last_errors: dict, enter: list[dict], err: str) -> bool:
     return changed
 
 
-def refresh_facts(cfg: dict, demo: bool, facts_pr: dict, runtime: dict, editing: bool,
+def refresh_facts(cfg: dict, demo: bool, facts_pr: dict, runtime: AutoJoinRuntimeFacts, editing: bool,
                   effective_m: float | None, now_m: float, now: float | None) -> dict:
     snap = runtime.get("plan_snapshot")
     return {

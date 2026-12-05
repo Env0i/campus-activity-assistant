@@ -11,7 +11,7 @@ notices 是本目录函数产出的通知，值只原样转发，按 object 记�
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, TypedDict
+from typing import TYPE_CHECKING, Any, Callable, TypedDict
 
 if TYPE_CHECKING:
     import threading
@@ -34,3 +34,59 @@ class AutoJoinMemory(TypedDict):
     started: bool
     closed: bool
     thread: threading.Thread | None
+
+
+class AutoJoinRuntimeFacts(TypedDict, total=False):
+    """自动加入看到的运行时事实（组合根 runtime_facts 端口的返回值）。
+
+    全部可选：服务里用 .get 读，测试与部分调用方用空字典表示「还不知道」。
+    这里只放事实，不放端口——request_relogin 这类要动作的必须留在端口表顶层，
+    塞进事实字典会让真实接线静默收不到。
+    """
+
+    closing: bool
+    listing: bool
+    cancelling: bool
+    checking: bool
+    login_pending: bool
+    relogin_ready: bool
+    relogin_paused: bool
+    login_result: str
+    plan_snapshot: dict[str, Any] | None
+
+
+class _AutoJoinPortsBase(TypedDict):
+    """真实接线（build_auto_join）提供的端口，全部必填。"""
+
+    load_prefs: Callable[[], dict[str, Any]]
+    update_prefs: Callable[[dict[str, Any]], Any]
+    load_record: Callable[[], dict[str, Any]]
+    save_record: Callable[[dict[str, Any]], Any]
+    demo: Callable[[], bool]
+    terms_ok: Callable[[], bool]
+    ocr_ready: Callable[[], bool]
+    credentials_saved: Callable[[], bool]
+    keep_awake: Callable[[], Any]
+    clock_ready: Callable[[], bool]
+    clock_now: Callable[[], Any]
+    feishu_webhook: Callable[[], str]
+    validate: Callable[..., dict[str, Any]]
+    activities: Callable[[], Any]
+    emit: Callable[[str, Any], None]
+    notify_if_hidden: Callable[[str, str], Any]
+    post_json: Callable[[str, bytes], Any]
+    list_now: Callable[[], Any]
+    # 接线里的 plan_snapshot 带默认参数，固定参数个数的 Callable 会让 mypy 推不出 lambda 类型
+    plan_snapshot: Callable[..., dict[str, Any] | None]
+    append_plan: Callable[..., Any]
+    start_plan: Callable[..., Any]
+    request_relogin: Callable[[], None]
+    runtime_facts: Callable[[], AutoJoinRuntimeFacts]
+
+
+class AutoJoinPorts(_AutoJoinPortsBase, total=False):
+    """自动加入端口表：必填键来自真实接线，可选键只有测试注入用的那几个。"""
+
+    now_mono: Callable[[], float]
+    wake: Callable[[], None]
+    wait: Callable[[float], Any]

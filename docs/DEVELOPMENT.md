@@ -33,6 +33,10 @@
 
 交接用 `git bundle create ../handover.bundle --all`。
 
+## 端口表的类型
+
+服务的端口表用 `TypedDict` 声明（自动加入是 `AutoJoinPorts`，计划准入是 `PlanAdmissionPorts`），组合根把端口表字面量先赋给带类型的局部变量再传给构造函数；`local/composition/wiring_plan.py` 因此在 mypy 范围内。新增或改名端口要同时改 `TypedDict` 和接线，少一处、多一个键或 lambda 形状不对，mypy 都会报错。
+
 ## 测试细则
 
 ### 界面测试

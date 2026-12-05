@@ -13,6 +13,7 @@ files = [
     "local/application/login",
     "local/application/phone",
     "local/application/coordination.py",
+    "local/composition/wiring_plan.py",
 ]
 warn_unused_ignores = true
 warn_redundant_casts = true
@@ -34,6 +35,10 @@ module = [
     "application.login.relogin_entry",
     "local.application.plan.plan_admission",
     "application.plan.plan_admission",
+    # 组合根只纳管 wiring_plan：端口表字面量在这里拼，接错键、少必填键、lambda 形状不对
+    # 只有把它放进 mypy 才查得出来，所以这一个文件也按 disallow_untyped_defs 查。
+    "local.composition.wiring_plan",
+    "composition.wiring_plan",
 ]
 disallow_untyped_defs = true
 check_untyped_defs = true

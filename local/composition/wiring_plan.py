@@ -8,9 +8,16 @@ application / infrastructure 都不许导入 composition。每个 build_xxx(api,
 
 @author Env0i
 """
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from application.plan.auto_join_types import AutoJoinPorts
+    from application.ports import PlanAdmissionPorts
 
 
-def build_signup_cancellation(api, ns):
+def build_signup_cancellation(api: Any, ns: Any) -> Any:
     return ns._signup_cancellation.SignupCancellation(
         lock=api._lock, coordination=api._coord, activity_list=api._activity_list,
         busy_text=api.CANCEL_BUSY_TEXT,
@@ -29,7 +36,7 @@ def build_signup_cancellation(api, ns):
                "closing_error": ns._ClosingError})
 
 
-def build_worker_service(api, ns):
+def build_worker_service(api: Any, ns: Any) -> Any:
     return ns._worker_service.WorkerService(
         lock=api._lock, coordination=api._coord, login=api._login_recovery,
         ports={"spawn": lambda args, **kwargs: ns.spawn_owned(args, cwd=str(ns.HERE), env=ns._env(), **kwargs),
@@ -49,8 +56,8 @@ def build_worker_service(api, ns):
                "anchor_login": lambda: api._anchor_login_success()})
 
 
-def build_auto_join(api, ns):
-    svc = ns._auto_join_service.AutoJoinService(ports={
+def build_auto_join(api: Any, ns: Any) -> Any:
+    ports: AutoJoinPorts = {
         "load_prefs": lambda: ns.load_prefs(), "update_prefs": lambda p: ns.update_prefs(p),
         "load_record": lambda: ns._auto_join_store.load(ns.AUTO_JOIN_FILE), "save_record": lambda r: ns._auto_join_store.save(ns.AUTO_JOIN_FILE, r),
         "demo": lambda: ns.DEMO, "terms_ok": lambda: api._terms_gate() is None, "ocr_ready": lambda: api._relogin_ocr_ready(),
@@ -68,17 +75,17 @@ def build_auto_join(api, ns):
             "checking": api._checking, "login_pending": bool((api._relay.state() or {}).get("live")),
             "login_result": str((api._last_check or {}).get("result") or ""),
             "relogin_ready": bool(api._silent_relogin_ready()[0]), "relogin_paused": bool(api._auto_relogin_paused()),
-            "plan_snapshot": api._plan.snapshot() if api._plan else None}})
+            "plan_snapshot": api._plan.snapshot() if api._plan else None}}
+    # 端口表先落成带类型的局部变量再传：接错键、少必填键、lambda 形状不对都会在 mypy 里红。
+    svc = ns._auto_join_service.AutoJoinService(ports=ports)
     if not ns.DEMO and isinstance((raw := (ns.load_prefs() or {}).get("auto_join")), dict) and raw.get("enabled") is True:
         svc.start()
     return svc
 
 
-def build_plan_manager(api, ns):
-    return ns._plan_service.PlanAdmission(
-        lock=api._lock, coordination=api._coord,
-        activity_list=api._activity_list, login=api._login_recovery,
-        ports={"terms_gate": lambda: api._terms_gate(),
+def build_plan_manager(api: Any, ns: Any) -> Any:
+    ports: PlanAdmissionPorts = {
+               "terms_gate": lambda: api._terms_gate(),
                "start_inner": lambda *args: api._start_plan_inner(*args),
                "demo": lambda: ns.DEMO, "clock_ready": lambda: api._clock_ready(),
                "clock_now": lambda: api._clock_now(),
@@ -95,4 +102,8 @@ def build_plan_manager(api, ns):
                    api, kind, payload),
                "keep_awake": lambda: ns.KEEP_AWAKE,
                "reserved_rows": lambda exclude=(): api._auto_join.reserved_rows(exclude),
-               "notify_done": lambda snapshot: api._notify_plan_done(snapshot)})
+               "notify_done": lambda snapshot: api._notify_plan_done(snapshot)}
+    return ns._plan_service.PlanAdmission(
+        lock=api._lock, coordination=api._coord,
+        activity_list=api._activity_list, login=api._login_recovery,
+        ports=ports)
