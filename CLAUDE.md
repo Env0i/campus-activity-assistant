@@ -12,3 +12,4 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **测试与重构铁律（最高优先级）**：
   - `local/tests/` 测试文件总数硬上限为 **39 个**，严禁新建 `test_*.py`（包括禁止新建 `test_prerefactor_*`、`test_*_wiring.py`、`test_*_patch_targets.py`、`test_ui_exit_paths_*` 等过渡或接线守卫）。
   - 拆分 `local/app.py` (`Api`) 时只改业务委派与已有测试，只守 `domain/` 纯函数与最外层 UI 契约，不守中间层私有状态与 monkeypatch 落点。
+- **发布计划**：publish 任务前，要求用户在对话里按验收清单逐节给出结论（至少写明「只有真窗口能验」的几项），执行方把结论写进发版记录；用户只说「发布」不算验收结论。
