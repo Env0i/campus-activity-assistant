@@ -4,8 +4,9 @@
 只保留规则设置管理、对外状态与公开方法；共享状态、锁与学校时间文本在
 auto_join_context，列表核对与筛选在 auto_join_select，到点进计划与补登录在
 auto_join_enter，通知投递在 auto_join_notify，后台线程与刷新调度在
-auto_join_schedule。五个协作模块与外观类共用同一把锁；
-持锁期间只读写内存状态，绝不持锁调端口、做 IO 或发事件。
+auto_join_schedule。五个协作模块与外观类共用同一把状态锁，落盘另有一把保存锁，
+加锁顺序固定为先保存锁、后状态锁；持有状态锁期间只读写内存状态，
+绝不持锁调端口、做 IO、发事件或取保存锁。
 
 @author Env0i
 """
@@ -13,7 +14,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from application.plan.auto_join_context import AutoJoinContext, copy_record, format_picked, school_datetime
+from application.plan.auto_join_context import AutoJoinContext, format_picked, school_datetime
 from application.plan.auto_join_enter import AutoJoinEnterer
 from application.plan.auto_join_notify import AutoJoinNotifier
 from application.plan.auto_join_schedule import AutoJoinScheduler
@@ -36,7 +37,7 @@ class AutoJoinService:
         self._selector = AutoJoinSelector(self._ctx, self._notifier)
         self._enterer = AutoJoinEnterer(self._ctx, self._notifier, state_fn=self.state)
         self._scheduler = AutoJoinScheduler(self._ctx, tick=self.run_once)
-        # 测试替身靠 _lock 判断是否持锁：它就是六个模块共用的那把锁
+        # 测试替身靠 _lock 判断是否持锁：它就是六个模块共用的那把状态锁
         self._lock = self._ctx.lock
 
     def start(self) -> None:
@@ -47,8 +48,10 @@ class AutoJoinService:
         self._scheduler.start_worker()
 
     def close(self) -> None:
-        self._scheduler.close()
-        self._ctx.keep_awake(False)
+        try:
+            self._scheduler.close()
+        finally:
+            self._ctx.keep_awake(False)
 
     def on_list(self, items) -> None:
         self._ctx.ensure_loaded()
@@ -108,13 +111,13 @@ class AutoJoinService:
 
     def _apply_settings(self, cur_cfg: dict, saved_cfg: dict, raw_dict: dict) -> dict:
         (self._ctx.ports.get("update_prefs") or (lambda _p: True))({"auto_join": saved_cfg})
-        to_save = None
+        need_save = False
         if cur_cfg["enabled"] and not saved_cfg["enabled"] and raw_dict.get("confirm_drop"):
             with self._ctx.lock:
                 self._ctx.mem["record"]["picked"] = []
                 self._ctx.mem["last_errors"].clear()
                 self._ctx.mem["baseline_pending"] = False
-                to_save = copy_record(self._ctx.mem["record"])
+            need_save = True
         elif not cur_cfg["enabled"] and saved_cfg["enabled"]:
             acts = (self._ctx.ports.get("activities") or (lambda: {}))() or {}
             with self._ctx.lock:
@@ -125,11 +128,11 @@ class AutoJoinService:
                             self._ctx.mem["record"]["seen"].append(str(aid))
                             seen_set.add(str(aid))
                     self._ctx.mem["baseline_pending"] = False
-                    to_save = copy_record(self._ctx.mem["record"])
+                    need_save = True
                 else:
                     self._ctx.mem["baseline_pending"] = True
-        if to_save is not None:
-            self._ctx.save_record_copy(to_save)
+        if need_save:
+            self._ctx.save_latest()
         self._ctx.keep_awake(bool(saved_cfg["enabled"]))
         if saved_cfg["enabled"]:
             self._scheduler.start_worker()
@@ -140,7 +143,7 @@ class AutoJoinService:
 
     def unpick(self, activity_id: str) -> dict:
         self._ctx.ensure_loaded()
-        aid, removed, to_save = str(activity_id or ""), False, None
+        aid, removed = str(activity_id or ""), False
         with self._ctx.lock:
             kept = [row for row in self._ctx.mem["record"]["picked"] if str(row.get("id") or "") != aid]
             if len(kept) != len(self._ctx.mem["record"]["picked"]):
@@ -149,9 +152,8 @@ class AutoJoinService:
                 self._ctx.mem["last_errors"].pop(aid, None)
                 if aid and aid not in self._ctx.mem["record"]["declined"]:
                     self._ctx.mem["record"]["declined"].append(aid)
-                to_save = copy_record(self._ctx.mem["record"])
-        if to_save is not None:
-            self._ctx.save_record_copy(to_save)
+        if removed:
+            self._ctx.save_latest()
         st = self.state()
         if removed:
             (self._ctx.ports.get("emit") or (lambda *_a: None))("auto_join", {"notice": None, "state": st})
@@ -170,8 +172,7 @@ class AutoJoinService:
         with self._ctx.lock:
             if aid not in self._ctx.mem["record"]["declined"]:
                 self._ctx.mem["record"]["declined"].append(aid)
-            to_save = copy_record(self._ctx.mem["record"])
-        self._ctx.save_record_copy(to_save)
+        self._ctx.save_latest()
 
     def reserved_rows(self, exclude_ids=()) -> list[dict]:
         self._ctx.ensure_loaded()

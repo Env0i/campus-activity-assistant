@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
-"""自动加入服务的共享状态包：唯一的锁、唤醒事件、端口与内存记录。
+"""自动加入服务的共享状态包：状态锁、保存锁、唤醒事件、端口与内存记录。
 
 外观类与各协作模块都直接读写这里的 mem 与 ports——这是只搬家不改行为的
 取舍，状态封装留给后续批次。本模块还承接学校时间文本与落盘记录副本，
 外观类的对外状态与各协作模块共用这些函数。
-持锁期间只读写内存状态，绝不持锁调端口、做 IO 或发事件。
+持有状态锁期间只读写内存状态，绝不调端口、做 IO、发事件或取保存锁；
+保存锁只在 save_latest 里使用，加锁顺序固定为先保存锁、后状态锁。
 
 @author Env0i
 """
@@ -83,10 +84,12 @@ def format_picked(entry: dict, item: dict | None, last_errors: dict) -> dict:
 
 
 class AutoJoinContext:
-    """自动加入的共享状态：一把锁、唤醒事件、端口表与整份内存记录。"""
+    """自动加入的共享状态：状态锁、保存锁、唤醒事件、端口表与整份内存记录。"""
 
     def __init__(self, ports: AutoJoinPorts):
         self.lock = threading.Lock()
+        # 专用于串行化落盘，顺序固定为先保存锁后状态锁，防止并发保存乱序覆盖
+        self.save_lock = threading.Lock()
         self.wake = threading.Event()
         # ports.copy() 保留 TypedDict 的类型；dict(...) 会把它退化成 dict[str, object]
         self.ports: AutoJoinPorts = ports.copy()
@@ -126,10 +129,15 @@ class AutoJoinContext:
                 self.mem["record"] = loaded
                 self.mem["loaded"] = True
 
-    def save_record_copy(self, rec: dict) -> None:
+    def save_latest(self) -> None:
+        """在保存锁内读取最新内存记录后落盘，避免并发修改导致旧快照覆盖新记录。"""
         saver = self.ports.get("save_record")
-        if callable(saver):
-            saver(copy_record(rec))
+        if not callable(saver):
+            return
+        with self.save_lock:
+            with self.lock:
+                latest = copy_record(self.mem["record"])
+            saver(latest)
 
     def keep_awake(self, acquire: bool) -> None:
         fn = self.ports.get("keep_awake")

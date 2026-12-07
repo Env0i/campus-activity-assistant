@@ -4227,7 +4227,7 @@ class AutoJoinServiceTests(unittest.TestCase):
 
     def _harness(self, *, prefs=None, record=None, acts=None, feishu="", now=None, demo=False,
                  cred=True, ocr=True, clock_ok=True, terms=True, runtime=None,
-                 append_res=None, start_res=None):
+                 append_res=None, start_res=None, hooks=None, check_lock=True):
         from application.plan.auto_join import AutoJoinService
         from signup_plan import validate_plan
         state = {
@@ -4240,37 +4240,42 @@ class AutoJoinServiceTests(unittest.TestCase):
         }
         ka = _FakeKeepAwake()
         svc_ref = {}
+        hook_map = dict(hooks or {})
 
-        def wrap(fn):
+        def wrap(name, fn):
             def _inner(*a, **kw):
                 svc = svc_ref.get("svc")
-                if svc is not None and svc._lock.locked():
+                if check_lock and svc is not None and svc._lock.locked():
                     raise AssertionError("持有 AutoJoinService._lock 期间调用了端口")
+                hook = hook_map.get(name)
+                if callable(hook):
+                    hook()
                 return fn(*a, **kw)
             return _inner
 
-        ports = {
-            "load_prefs": wrap(lambda: dict(state["prefs"])),
-            "update_prefs": wrap(lambda p: state["prefs"].update(p) or True),
-            "load_record": wrap(lambda: dict(state["record"])),
-            "save_record": wrap(lambda r: (state["record"].clear(), state["record"].update(r), state.__setitem__("saves", state["saves"] + 1))),
-            "demo": wrap(lambda: state["demo"]), "terms_ok": wrap(lambda: state["terms"]),
-            "credentials_saved": wrap(lambda: state["cred"]), "ocr_ready": wrap(lambda: state["ocr"]),
-            "clock_ready": wrap(lambda: state["clock_ok"]), "clock_now": wrap(lambda: state["now"]),
-            "feishu_webhook": wrap(lambda: state["feishu_url"]), "keep_awake": wrap(lambda: ka),
-            "validate": validate_plan, "activities": wrap(lambda: {k: dict(v) for k, v in state["acts"].items()}),
-            "emit": wrap(lambda k, p: state["events"].append((k, p))),
-            "notify_if_hidden": wrap(lambda t, x: state["tray"].append((t, x))),
-            "post_json": wrap(lambda u, b: state["feishu"].append((u, b, threading.get_ident())) or "{}"),
-            "list_now": wrap(lambda: state.__setitem__("list_calls", state["list_calls"] + 1)),
-            "plan_snapshot": wrap(lambda _p=None: state["runtime"].get("plan_snapshot")),
-            "append_plan": wrap(lambda items, source="rule": state["append_calls"].append((items, source)) or (append_res if append_res is not None else {"ok": True})),
-            "start_plan": wrap(lambda items, h, rp, rid, source="rule": state["start_calls"].append((items, h, rp, rid, source)) or (start_res if start_res is not None else {"ok": True, "plan_id": "p-rule"})),
-            "runtime_facts": wrap(lambda: dict(state["runtime"])),
-            "request_relogin": wrap(lambda: state.__setitem__(
-                "relogin_calls", state["relogin_calls"] + 1) or True),
-            "now_mono": wrap(lambda: state["mono"]),
+        raw_ports = {
+            "load_prefs": lambda: dict(state["prefs"]),
+            "update_prefs": lambda p: state["prefs"].update(p) or True,
+            "load_record": lambda: dict(state["record"]),
+            "save_record": lambda r: (state["record"].clear(), state["record"].update(r), state.__setitem__("saves", state["saves"] + 1)),
+            "demo": lambda: state["demo"], "terms_ok": lambda: state["terms"],
+            "credentials_saved": lambda: state["cred"], "ocr_ready": lambda: state["ocr"],
+            "clock_ready": lambda: state["clock_ok"], "clock_now": lambda: state["now"],
+            "feishu_webhook": lambda: state["feishu_url"], "keep_awake": lambda: ka,
+            "validate": validate_plan, "activities": lambda: {k: dict(v) for k, v in state["acts"].items()},
+            "emit": lambda k, p: state["events"].append((k, p)),
+            "notify_if_hidden": lambda t, x: state["tray"].append((t, x)),
+            "post_json": lambda u, b: state["feishu"].append((u, b, threading.get_ident())) or "{}",
+            "list_now": lambda: state.__setitem__("list_calls", state["list_calls"] + 1),
+            "plan_snapshot": lambda _p=None: state["runtime"].get("plan_snapshot"),
+            "append_plan": lambda items, source="rule": state["append_calls"].append((items, source)) or (append_res if append_res is not None else {"ok": True}),
+            "start_plan": lambda items, h, rp, rid, source="rule": state["start_calls"].append((items, h, rp, rid, source)) or (start_res if start_res is not None else {"ok": True, "plan_id": "p-rule"}),
+            "runtime_facts": lambda: dict(state["runtime"]),
+            "request_relogin": lambda: state.__setitem__(
+                "relogin_calls", state["relogin_calls"] + 1) or True,
+            "now_mono": lambda: state["mono"],
         }
+        ports = {k: (v if k == "validate" else wrap(k, v)) for k, v in raw_ports.items()}
         svc = AutoJoinService(ports=ports)
         self.addCleanup(svc.close)
         svc_ref["svc"] = svc
@@ -4509,6 +4514,116 @@ class AutoJoinServiceTests(unittest.TestCase):
             time.sleep(0.02)
         self.assertEqual(len(st["feishu"]), 1)
         self.assertNotEqual(st["feishu"][0][2], caller_tid)
+
+    def test_new_list_arriving_mid_run_is_not_dropped(self):
+        """处理上一份列表期间新到达的列表不得被无条件清空。"""
+        cfg = {"enabled": True, "types": ["思想成长"], "confirmed_at": "2026-10-22"}
+        old = self._row("old", type="就业创业")
+        fresh = self._row("n1")
+        fired = [0]
+        svc_box = {}
+
+        def on_activities():
+            if fired[0] == 0:
+                fired[0] = 1
+                svc_box["svc"].on_list([old, fresh])
+
+        svc, _, _ = self._harness(
+            prefs={"auto_join": cfg}, acts={"old": old, "n1": fresh},
+            hooks={"activities": on_activities})
+        svc_box["svc"] = svc
+        svc.on_list([old])
+        svc.run_once()
+        svc.run_once()
+        self.assertEqual([p["id"] for p in svc.state()["picked"]], ["n1"])
+
+    def test_disabled_rule_does_not_enter_plan(self):
+        """规则开关关闭后，已到进计划时刻的残留已选不得进计划；开着时照常进。"""
+        r1 = self._row("a1", sign_s="2026-10-23 10:00:00")
+        rec_off = {"seen": ["a1"], "picked": [{"id": "a1", "sign_start": r1["sign_start"]}],
+                   "declined": [], "daily": {"date": "2026-10-23", "count": 1}}
+        cfg_off = {"enabled": False, "types": ["思想成长"], "confirmed_at": "2026-10-22"}
+        svc_off, st_off, _ = self._harness(
+            prefs={"auto_join": cfg_off}, record=rec_off, acts={"a1": r1}, now=self.NOW + 3000)
+        svc_off.run_once()
+        self.assertEqual(st_off["append_calls"], [])
+        self.assertEqual(st_off["start_calls"], [])
+
+        rec_on = {"seen": ["a1"], "picked": [{"id": "a1", "sign_start": r1["sign_start"]}],
+                  "declined": [], "daily": {"date": "2026-10-23", "count": 1}}
+        cfg_on = {"enabled": True, "types": ["思想成长"], "confirmed_at": "2026-10-22"}
+        svc_on, st_on, _ = self._harness(
+            prefs={"auto_join": cfg_on}, record=rec_on, acts={"a1": r1}, now=self.NOW + 3000)
+        svc_on.run_once()
+        self.assertEqual(len(st_on["start_calls"]), 1)
+
+    def test_unpicked_before_submit_is_not_submitted(self):
+        """到点准备提交前被用户撤掉的场次，不得继续提交进计划。"""
+        cfg = {"enabled": True, "types": ["思想成长"], "confirmed_at": "2026-10-22"}
+        r1 = self._row("a1", sign_s="2026-10-23 10:00:00")
+        rec = {"seen": ["a1"], "picked": [{"id": "a1", "sign_start": r1["sign_start"]}],
+               "declined": [], "daily": {"date": "2026-10-23", "count": 1}}
+        fired = [0]
+        svc_box = {}
+
+        def on_runtime_facts():
+            if fired[0] == 0:
+                fired[0] = 1
+                svc_box["svc"].unpick("a1")
+
+        svc, st, _ = self._harness(
+            prefs={"auto_join": cfg}, record=rec, acts={"a1": r1}, now=self.NOW + 3000,
+            hooks={"runtime_facts": on_runtime_facts})
+        svc_box["svc"] = svc
+        svc.run_once()
+        self.assertEqual(fired[0], 1)
+        self.assertEqual(st["start_calls"], [])
+        self.assertEqual(st["append_calls"], [])
+
+    def test_concurrent_unpick_saves_do_not_overwrite_newer_record(self):
+        """并发撤掉不同场次时，较早开始的落盘不得覆盖后一次修改后的记录。"""
+        cfg = {"enabled": True, "types": ["思想成长"], "confirmed_at": "2026-10-22"}
+        rx, ry = self._row("x"), self._row("y")
+        rec = {"seen": ["x", "y"],
+               "picked": [{"id": "x", "sign_start": rx["sign_start"]},
+                          {"id": "y", "sign_start": ry["sign_start"]}],
+               "declined": [], "daily": {"date": "2026-10-23", "count": 2}}
+        a_saving, release_a = threading.Event(), threading.Event()
+        save_calls = [0]
+
+        def on_save():
+            if save_calls[0] == 0:
+                save_calls[0] = 1
+                a_saving.set()
+                release_a.wait(5.0)
+
+        svc, st, _ = self._harness(
+            prefs={"auto_join": cfg}, record=rec, acts={"x": rx, "y": ry},
+            hooks={"save_record": on_save}, check_lock=False)
+        errors = []
+
+        def run(aid):
+            try:
+                svc.unpick(aid)
+            except BaseException as exc:
+                errors.append(exc)
+
+        ta = threading.Thread(target=run, args=("x",))
+        tb = threading.Thread(target=run, args=("y",))
+        ta.start()
+        try:
+            self.assertTrue(a_saving.wait(5.0), "线程 A 未进入保存端口")
+            tb.start()
+            tb.join(0.5)
+        finally:
+            release_a.set()
+        ta.join(5.0)
+        tb.join(5.0)
+        self.assertEqual(errors, [])
+        self.assertFalse(ta.is_alive() or tb.is_alive())
+        picked_ids = {p["id"] for p in st["record"]["picked"]}
+        self.assertNotIn("x", picked_ids)
+        self.assertNotIn("y", picked_ids)
 
 
 

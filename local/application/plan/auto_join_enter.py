@@ -12,7 +12,7 @@ from __future__ import annotations
 import secrets
 from typing import TYPE_CHECKING, Callable
 
-from application.plan.auto_join_context import AutoJoinContext, copy_record, fmt_hhmm, parse_school_epoch
+from application.plan.auto_join_context import AutoJoinContext, fmt_hhmm, parse_school_epoch
 from application.plan.auto_join_notify import AutoJoinNotifier, make_item_notice
 from application.plan.auto_join_types import AppendPlanPort, StartPlanPort
 from domain.plan import auto_join_rules
@@ -133,6 +133,10 @@ class AutoJoinEnterer:
     def process_entries(self) -> None:
         if (self.ctx.ports.get("demo") or (lambda: False))() or (now := self.ctx.clock_epoch()) is None:
             return
+        # 规则开关关着时不进计划、也不发错过通知；端口调用在锁外完成
+        settings = self.ctx.load_settings()
+        if not settings["enabled"]:
+            return
         now_m = self.ctx.now_mono()
         with self.ctx.lock:
             picked, paused = [dict(x) for x in self.ctx.mem["record"]["picked"]], self.ctx.is_paused_locked(now_m)
@@ -144,8 +148,7 @@ class AutoJoinEnterer:
             with self.ctx.lock:
                 notices = apply_missed_entries(self.ctx.mem["record"], self.ctx.mem["last_errors"], missed, acts, now)
                 self.notifier.record_locked(notices)
-                to_save = copy_record(self.ctx.mem["record"])
-            self.ctx.save_record_copy(to_save)
+            self.ctx.save_latest()
             self.notifier.push(notices)
         if enter:
             self.handle_enter(enter, acts)
@@ -153,6 +156,16 @@ class AutoJoinEnterer:
     def handle_enter(self, enter: list[dict], acts: dict) -> None:
         runtime: AutoJoinRuntimeFacts = (self.ctx.ports.get("runtime_facts") or (lambda: {}))()
         prefs = (self.ctx.ports.get("load_prefs") or (lambda: {}))() or {}
+        # 提交前再复核一次开关与仍在已选里的场次，盖住分拣后关开关或用户撤掉的情况；
+        # 因不能持锁调端口，核对到提交之间仍有极短窗口无法关上，但此前的撤掉与关开关已生效。
+        if not self.ctx.load_settings()["enabled"]:
+            return
+        with self.ctx.lock:
+            picked_ids = {str(p.get("id") or "") for p in self.ctx.mem["record"]["picked"]}
+            closed = self.ctx.mem["closed"]
+        enter = [e for e in enter if str(e.get("id") or "") in picked_ids]
+        if closed or not enter:
+            return
         ok, err, started_new = submit_enter_batch(
             enter, plan_snapshot=runtime.get("plan_snapshot"), append_plan=self.ctx.ports["append_plan"],
             start_plan=self.ctx.ports["start_plan"], retry_policy=dict(prefs.get("retry_policy") or {}))
@@ -162,8 +175,7 @@ class AutoJoinEnterer:
                 logs = apply_enter_success(self.ctx.mem["record"], self.ctx.mem["last_errors"], enter, acts)
                 if started_new:
                     self.ctx.mem["editing_until"] = None
-                to_save = copy_record(self.ctx.mem["record"])
-            self.ctx.save_record_copy(to_save)
+            self.ctx.save_latest()
             # 先进计划、再补登录：自动登录在跑时开始计划会被忙碌门挡住，反过来才安全。
             facts: AutoJoinRuntimeFacts = (self.ctx.ports.get("runtime_facts") or (lambda: {}))()
             extra, notices, relogin = after_enter_login(facts, enter, acts, self.ctx.clock_epoch())

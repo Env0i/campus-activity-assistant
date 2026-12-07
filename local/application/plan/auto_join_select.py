@@ -85,26 +85,35 @@ def apply_recheck_drops(record: dict, last_errors: dict, verdicts: list[dict],
 def apply_evaluate_result(record: dict, res: dict, cfg: dict, now: float) -> tuple[bool, list[dict]]:
     if not (res["seen_add"] or res["pick"] or res["notify"]):
         return False, []
+    changed = False
     seen_set = set(record["seen"])
     for aid in res["seen_add"]:
         if aid not in seen_set:
             record["seen"].append(aid)
             seen_set.add(aid)
+            changed = True
+    # 与 seen 同理去重：后台线程与外部并发调用 run_once 时不得把同一场重复写进 picked
+    picked_set = {str(p.get("id") or "") for p in record["picked"]}
     notices: list[dict] = []
     for item in res["pick"]:
         aid = str(item["id"])
+        if aid in picked_set:
+            continue
+        picked_set.add(aid)
         record["picked"].append({"id": aid, "sign_start": str(item.get("sign_start") or "")})
         record["daily"]["count"] = int(record["daily"].get("count") or 0) + 1
         ep = parse_school_epoch(item.get("sign_start"))
         msg = auto_join_rules.picked_text(str(item.get("name") or aid), fmt_mmdd_hhmm(ep))
         notices.append(make_item_notice("picked", aid, item, "", msg, now))
+        changed = True
     for info in res["notify"]:
         item = info["item"]
         ep = parse_school_epoch(item.get("sign_start"))
         why = auto_join_rules.reason_text(info["reason"], info.get("detail") or "", cfg)
         msg = auto_join_rules.notify_text(str(item.get("name") or item["id"]), fmt_mmdd_hhmm(ep), why)
         notices.append(make_item_notice("notify", str(item["id"]), item, info["reason"], msg, now))
-    return True, notices
+        changed = True
+    return changed, notices
 
 
 def apply_baseline(record: dict, rows: list[dict]) -> None:
@@ -132,7 +141,7 @@ class AutoJoinSelector:
         cfg = self.ctx.load_settings()
         demo = bool((self.ctx.ports.get("demo") or (lambda: False))())
         if pending_base and recheck_rows is not None and cfg["enabled"]:
-            return self.consume_baseline(recheck_rows)
+            return self.consume_baseline(recheck_rows, eval_rows)
         acts = (self.ctx.ports.get("activities") or (lambda: {}))() or {}
         for row in eval_rows or ():
             if row.get("id"):
@@ -145,7 +154,9 @@ class AutoJoinSelector:
         notices_out, logs_out = [], []
         if recheck_rows is not None:
             with self.ctx.lock:
-                self.ctx.mem["recheck_items"] = None
+                # 只清本轮认领的那份列表，避免清空处理期间新到达的列表
+                if self.ctx.mem["recheck_items"] is recheck_rows:
+                    self.ctx.mem["recheck_items"] = None
             self.run_recheck(recheck_rows, acts, now, notices_out, logs_out)
         if cfg["enabled"] and not demo and eval_rows is not None:
             now_m = self.ctx.now_mono()
@@ -153,20 +164,24 @@ class AutoJoinSelector:
                 paused = self.ctx.is_paused_locked(now_m)
             if not paused:
                 with self.ctx.lock:
-                    self.ctx.mem["eval_items"] = None
+                    if self.ctx.mem["eval_items"] is eval_rows:
+                        self.ctx.mem["eval_items"] = None
                 self.run_evaluate(eval_rows, cfg, acts, now, notices_out)
         else:
             with self.ctx.lock:
-                self.ctx.mem["eval_items"] = None
+                if self.ctx.mem["eval_items"] is eval_rows:
+                    self.ctx.mem["eval_items"] = None
         self.notifier.push(notices_out, logs_out)
 
-    def consume_baseline(self, rows: list[dict]) -> None:
+    def consume_baseline(self, rows: list[dict], eval_rows: list[dict] | None) -> None:
         with self.ctx.lock:
             apply_baseline(self.ctx.mem["record"], rows)
             self.ctx.mem["baseline_pending"] = False
-            self.ctx.mem["recheck_items"] = self.ctx.mem["eval_items"] = None
-            to_save = copy_record(self.ctx.mem["record"])
-        self.ctx.save_record_copy(to_save)
+            if self.ctx.mem["recheck_items"] is rows:
+                self.ctx.mem["recheck_items"] = None
+            if self.ctx.mem["eval_items"] is eval_rows:
+                self.ctx.mem["eval_items"] = None
+        self.ctx.save_latest()
 
     def run_recheck(self, rows: list[dict], acts: dict, now: float,
                     notices_out: list[dict], logs_out: list[str]) -> None:
@@ -186,9 +201,8 @@ class AutoJoinSelector:
                 self.ctx.mem["record"], self.ctx.mem["last_errors"], verdicts, acts, by_id, now)
             if changed:
                 self.notifier.record_locked(notices)
-                to_save = copy_record(self.ctx.mem["record"])
         if changed:
-            self.ctx.save_record_copy(to_save)
+            self.ctx.save_latest()
             notices_out.extend(notices)
             logs_out.extend(logs)
 
@@ -209,7 +223,6 @@ class AutoJoinSelector:
             changed, notices = apply_evaluate_result(self.ctx.mem["record"], res, cfg, now)
             if changed:
                 self.notifier.record_locked(notices)
-                to_save = copy_record(self.ctx.mem["record"])
         if changed:
-            self.ctx.save_record_copy(to_save)
+            self.ctx.save_latest()
             notices_out.extend(notices)

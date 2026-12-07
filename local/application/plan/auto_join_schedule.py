@@ -57,10 +57,12 @@ class AutoJoinScheduler:
         with self.ctx.lock:
             if self.ctx.mem["closed"] or self.ctx.mem["started"]:
                 return
-            self.ctx.mem["started"] = True
             t = threading.Thread(target=self.worker_loop, daemon=True, name="auto-join")
+            # 在状态锁内先启动线程、成功后再登记，避免 close() 读到未启动的线程而 join 报错；
+            # worker_loop 第一步取同一把状态锁，会等这里出锁后才继续，不会死锁。
+            t.start()
+            self.ctx.mem["started"] = True
             self.ctx.mem["thread"] = t
-        t.start()
 
     def close(self) -> None:
         with self.ctx.lock:
