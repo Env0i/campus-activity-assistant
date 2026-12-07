@@ -385,7 +385,7 @@ controller/view DOM 分离不在本轮范围。
 ### 计划运行中追加场次与防睡眠（第一批，决策 019）
 
 - **追加场次**：`PlanCoordinator.add_tasks(specs)` 在计划还在跑的时候整批接纳（已停止、已收尾、编号重复一律拒绝）。调度循环每轮重取还没启动的场次，按准备时刻取最早的一批启动，所以运行中追加的更早场次能插到前面；只有「没有未启动场次」且「已启动线程都已结束」才收尾，收尾判断与追加检查在同一把锁里，收尾之后追加一律拒绝。追加的立即报名场次以追加时刻为准备时刻，其余场次照原准备时刻规则；计划快照、`next_prepare_epoch`、汇总与 `plan_done` 都自然包含追加场次。
-- **追加校验与策略**：`domain.plan.plan_rules.append_check` 只报告与要追加的活动有关的重复、时间冲突与错误（计划里原有场次自身的问题不算追加失败）；`application.plan.plan_append.append_to_running_plan` 依次过条款门、运行中计划、关闭、北京时间、登录、归一化与截止，再用计划快照第一场冻结的 `retry_for_s` / `max_attempts` / `headed` 造 `TaskSpec`，编号接着现有场次数。本能力供决策 019 的自动加入规则在后端调用；界面上暂时没有手动追加入口（第二批）。
+- **追加校验与策略**：`domain.plan.plan_rules.append_check` 只报告与要追加的活动有关的重复、时间冲突与错误（计划里原有场次自身的问题不算追加失败）；`application.plan.plan_append.append_to_running_plan` 依次过条款门、运行中计划、关闭、北京时间、登录、归一化与截止，再用计划快照第一场冻结的 `retry_for_s` / `max_attempts` / `headed` 造 `TaskSpec`，编号接着现有场次数。追加用例 `plan_append` 只经 `PlanAdmission` 的公开方法取端口、活动与运行中计划，持锁只读引用，状态与端口在锁外调用；冲突时的占位注释在 `domain.plan.plan_rules`。本能力供决策 019 的自动加入规则在后端调用；界面上暂时没有手动追加入口（第二批）。
 - **防睡眠**：`infrastructure.desktop.keep_awake.KeepAwake` 按 reason 声明「系统需要保持运行」，只阻止空闲自动睡眠、不要求屏幕常亮；声明与撤销都由同一个守护线程执行（`SetThreadExecutionState` 跟调用线程走），非 Windows 或调用失败只记 `last_error`。计划开始成功后申请 `plan`，本计划第一次收尾时撤销；演示模式与开始失败不申请。自动加入的 `auto_join` reason 在第二批接上。
 
 ### 登录失效与静默自动登录（2026-11-11）

@@ -161,6 +161,102 @@ class PlanRulesTests(unittest.TestCase):
             epoch_of=lambda text: 0.0)
         self.assertEqual(result["attempts"], 2)
 
+    def test_annotate_reserved_conflict_passthrough_returns_same_object(self):
+        """无有效占位、非 dict 载荷或错误未命中占位时，必须原样返回同一个对象。"""
+        unmatched = {
+            "ok": False, "text": "原提示",
+            "errors": [
+                "non-dict",
+                {"kind": "signed_activity_overlap",
+                 "signed": {"activity_id": "s1", "name": "已报活动"},
+                 "overlaps": [{"signed": {"activity_id": "s2", "name": "另一已报"}}]},
+                {"kind": "signed_activity_time_unknown",
+                 "activities": [{"activity_id": "s3", "name": "缺时间"}]},
+            ],
+        }
+        cases = [
+            ("空占位列表", {"ok": False, "errors": []}, []),
+            ("占位行仅含空编号与非dict", unmatched, ["bad", {}, {"id": ""}, {"activity_id": ""}]),
+            ("载荷不是dict_None", None, [{"id": "r1"}]),
+            ("载荷不是dict_列表", ["raw"], [{"id": "r1"}]),
+            ("错误均未命中占位", unmatched, [{"id": "r9"}, {"activity_id": "r10"}]),
+        ]
+        for label, payload, reserved in cases:
+            with self.subTest(case=label):
+                got = plan_rules.annotate_reserved_conflict(payload, reserved)
+                self.assertIs(got, payload)
+
+    def test_annotate_reserved_conflict_marks_hits_without_mutating_input(self):
+        """命中占位时按错误类型打 reserved=True、改写提示句，且不原地修改入参。"""
+        cases = [
+            ("signed命中且缺overlaps补空列表",
+             {"ok": False, "text": "原提示",
+              "errors": [{"kind": "signed_activity_overlap",
+                          "signed": {"activity_id": "r1", "name": "占位甲"}}]},
+             [{"id": "r1"}],
+             "和规则已选的「占位甲」撞时间：先在列表或计划栏里撤掉它",
+             lambda out: (
+                 self.assertTrue(out["errors"][0]["signed"]["reserved"]),
+                 self.assertEqual(out["errors"][0]["overlaps"], []))),
+            ("overlaps里的signed命中",
+             {"ok": False, "text": "原提示",
+              "errors": [{"kind": "signed_activity_overlap",
+                          "signed": {"activity_id": "s1", "name": "普通已报"},
+                          "overlaps": ["keep-raw",
+                                       {"signed": {"activity_id": "s1", "name": "普通已报"}},
+                                       {"signed": {"activity_id": "r2", "name": "占位乙"}}]}]},
+             [{"activity_id": "r2"}],
+             "和规则已选的「占位乙」撞时间：先在列表或计划栏里撤掉它",
+             lambda out: (
+                 self.assertNotIn("reserved", out["errors"][0]["signed"]),
+                 self.assertEqual(out["errors"][0]["overlaps"][0], "keep-raw"),
+                 self.assertNotIn("reserved", out["errors"][0]["overlaps"][1]["signed"]),
+                 self.assertTrue(out["errors"][0]["overlaps"][2]["signed"]["reserved"]))),
+            ("time_unknown的activities命中",
+             {"ok": False, "text": "原提示",
+              "errors": [{"kind": "signed_activity_time_unknown",
+                          "activities": [{"activity_id": "s1", "name": "普通"},
+                                         {"activity_id": "r3", "name": "占位丙"}]}]},
+             [{"id": "r3"}],
+             "和规则已选的「占位丙」撞时间：先在列表或计划栏里撤掉它",
+             lambda out: (
+                 self.assertNotIn("reserved", out["errors"][0]["activities"][0]),
+                 self.assertTrue(out["errors"][0]["activities"][1]["reserved"]))),
+        ]
+        for label, payload, reserved, expect_text, check in cases:
+            with self.subTest(case=label):
+                before = json.dumps(payload, sort_keys=True, ensure_ascii=False)
+                out = plan_rules.annotate_reserved_conflict(payload, reserved)
+                self.assertIsNot(out, payload)
+                self.assertEqual(out["text"], expect_text)
+                check(out)
+                self.assertEqual(json.dumps(payload, sort_keys=True, ensure_ascii=False), before)
+
+    def test_annotate_reserved_conflict_first_hit_name_and_empty_name_fallback(self):
+        """多处命中只取首个名称、名称为空回退「活动」，且忽略空编号与非 dict 占位行。"""
+        cases = [
+            ("多处命中只取第一个名字",
+             {"ok": False, "text": "原提示",
+              "errors": [
+                  {"kind": "signed_activity_overlap",
+                   "signed": {"activity_id": "r1", "name": "首场"},
+                   "overlaps": [{"signed": {"activity_id": "r2", "name": "次场"}}]},
+                  {"kind": "signed_activity_time_unknown",
+                   "activities": [{"activity_id": "r3", "name": "第三场"}]}]},
+             ["bad", {"id": ""}, {"id": "r1"}, {"activity_id": "r2"}, {"id": "r3"}],
+             "和规则已选的「首场」撞时间：先在列表或计划栏里撤掉它"),
+            ("命中名字为空回退活动",
+             {"ok": False, "text": "原提示",
+              "errors": [{"kind": "signed_activity_time_unknown",
+                          "activities": [{"activity_id": "r4", "name": ""}]}]},
+             [None, {"activity_id": ""}, {"activity_id": "r4"}],
+             "和规则已选的「活动」撞时间：先在列表或计划栏里撤掉它"),
+        ]
+        for label, payload, reserved, expect_text in cases:
+            with self.subTest(case=label):
+                out = plan_rules.annotate_reserved_conflict(payload, reserved)
+                self.assertEqual(out["text"], expect_text)
+
 
 class FakePhoneService:
     """手机监听的内存替身：只记「用什么参数开、用什么语义关」。"""

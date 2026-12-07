@@ -8,7 +8,7 @@ infrastructure 或具体实现模块，供组合根注入与静态类型检查�
 """
 from __future__ import annotations
 
-from typing import Any, Callable, Protocol, TypedDict
+from typing import Any, Callable, Iterable, Protocol, TypedDict
 
 from domain.common.contracts import PlanSnapshot, RelayState, ReloginResult
 
@@ -94,6 +94,8 @@ class PlanCoordinatorPort(Protocol):
 
     def start(self) -> None: ...
     def snapshot(self) -> PlanSnapshot: ...
+    def published_status(self) -> str: ...
+    def add_tasks(self, specs: Iterable[Any]) -> bool: ...
 
 
 class ActivityListPort(Protocol):

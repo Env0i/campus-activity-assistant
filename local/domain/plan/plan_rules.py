@@ -302,3 +302,52 @@ def append_check(new_rows: Iterable[dict[str, Any]] | None,
     if not conflicts and not errors:
         return {"ok": True}
     return {"ok": False, "error": "conflict", "conflicts": conflicts, "errors": errors}
+
+
+def annotate_reserved_conflict(payload: dict[str, Any], reserved_rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """冲突基线命中规则已选占位时，给对方条目打上 reserved=True 并改写提示句。"""
+    reserved_ids = {str(row.get("id") or row.get("activity_id") or "")
+                    for row in (reserved_rows or ()) if isinstance(row, dict)}
+    reserved_ids.discard("")
+    if not reserved_ids or not isinstance(payload, dict):
+        return payload
+    hit_name = ""
+    errors = []
+    for err in payload.get("errors") or []:
+        if not isinstance(err, dict):
+            errors.append(err)
+            continue
+        item = dict(err)
+        kind = str(item.get("kind") or "")
+        if kind == "signed_activity_overlap":
+            signed = item.get("signed")
+            if isinstance(signed, dict) and str(signed.get("activity_id") or "") in reserved_ids:
+                item["signed"] = dict(signed, reserved=True)
+                hit_name = hit_name or str(signed.get("name") or "活动")
+            overlaps = []
+            for ov in item.get("overlaps") or []:
+                if not isinstance(ov, dict):
+                    overlaps.append(ov)
+                    continue
+                ov_copy = dict(ov)
+                ov_signed = ov_copy.get("signed")
+                if isinstance(ov_signed, dict) and str(ov_signed.get("activity_id") or "") in reserved_ids:
+                    ov_copy["signed"] = dict(ov_signed, reserved=True)
+                    hit_name = hit_name or str(ov_signed.get("name") or "活动")
+                overlaps.append(ov_copy)
+            item["overlaps"] = overlaps
+        elif kind == "signed_activity_time_unknown":
+            acts = []
+            for act in item.get("activities") or []:
+                if isinstance(act, dict) and str(act.get("activity_id") or "") in reserved_ids:
+                    acts.append(dict(act, reserved=True))
+                    hit_name = hit_name or str(act.get("name") or "活动")
+                else:
+                    acts.append(act)
+            item["activities"] = acts
+        errors.append(item)
+    if not hit_name:
+        return payload
+    out = dict(payload, errors=errors)
+    out["text"] = "和规则已选的「%s」撞时间：先在列表或计划栏里撤掉它" % hit_name
+    return out

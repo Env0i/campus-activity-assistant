@@ -13,55 +13,6 @@ from domain.plan import plan_rules
 from domain.signup import retry_rules
 
 
-def annotate_reserved_conflict(payload: dict[str, Any], reserved_rows: list[dict[str, Any]]) -> dict[str, Any]:
-    """冲突基线命中规则已选占位时，给对方条目打上 reserved=True 并改写提示句。"""
-    reserved_ids = {str(row.get("id") or row.get("activity_id") or "")
-                    for row in (reserved_rows or ()) if isinstance(row, dict)}
-    reserved_ids.discard("")
-    if not reserved_ids or not isinstance(payload, dict):
-        return payload
-    hit_name = ""
-    errors = []
-    for err in payload.get("errors") or []:
-        if not isinstance(err, dict):
-            errors.append(err)
-            continue
-        item = dict(err)
-        kind = str(item.get("kind") or "")
-        if kind == "signed_activity_overlap":
-            signed = item.get("signed")
-            if isinstance(signed, dict) and str(signed.get("activity_id") or "") in reserved_ids:
-                item["signed"] = dict(signed, reserved=True)
-                hit_name = hit_name or str(signed.get("name") or "活动")
-            overlaps = []
-            for ov in item.get("overlaps") or []:
-                if not isinstance(ov, dict):
-                    overlaps.append(ov)
-                    continue
-                ov_copy = dict(ov)
-                ov_signed = ov_copy.get("signed")
-                if isinstance(ov_signed, dict) and str(ov_signed.get("activity_id") or "") in reserved_ids:
-                    ov_copy["signed"] = dict(ov_signed, reserved=True)
-                    hit_name = hit_name or str(ov_signed.get("name") or "活动")
-                overlaps.append(ov_copy)
-            item["overlaps"] = overlaps
-        elif kind == "signed_activity_time_unknown":
-            acts = []
-            for act in item.get("activities") or []:
-                if isinstance(act, dict) and str(act.get("activity_id") or "") in reserved_ids:
-                    acts.append(dict(act, reserved=True))
-                    hit_name = hit_name or str(act.get("name") or "活动")
-                else:
-                    acts.append(act)
-            item["activities"] = acts
-        errors.append(item)
-    if not hit_name:
-        return payload
-    out = dict(payload, errors=errors)
-    out["text"] = "和规则已选的「%s」撞时间：先在列表或计划栏里撤掉它" % hit_name
-    return out
-
-
 class PlanAdmission:
     START_KEEP = 32
     FINISHED_PLAN_KEEP = 32
@@ -84,6 +35,36 @@ class PlanAdmission:
         self.finished_plan_ids: dict[str, bool] = {}
         self.next_plan_source = "desktop"
         self.plan_sources: dict[str, str] = {}
+
+    @property
+    def ports(self) -> PlanAdmissionPorts:
+        """只读端口表：按 TypedDict 公开给追加用例按键名取端口，调用方只读不写。"""
+        # 端口表已按 TypedDict 声明，公开它比逐个包转发更省行也受 mypy 检查；
+        # 每次返回同一个字典，测试在构造后改写 _ports 照旧有效。
+        return self._ports
+
+    def login_gate(self, source: str) -> dict[str, Any] | None:
+        """检查登录态门禁；未通过时返回错误载荷，放行返回 None。"""
+        error = self._login_gate(source)
+        return dict(error) if error is not None else None
+
+    def activities(self) -> dict[str, dict[str, Any]]:
+        """返回活动列表缓存引用（不拷贝、不加锁）。"""
+        return self._activity_list.activities
+
+    def signed_rows(self) -> list[dict[str, Any]]:
+        """在协调锁内返回已报名活动的字典副本列表。"""
+        with self._lock:
+            return [dict(item) for item in self._activity_list.activities.values()
+                    if item.get("signed")]
+
+    def running_plan(self) -> tuple[PlanCoordinatorPort, bool] | None:
+        """在协调锁内只读运行中计划引用与关闭标志，锁内不调协调器方法与端口。"""
+        with self._lock:
+            plan = self.plan
+            if plan is None:
+                return None
+            return plan, self._coord.closing
 
     def prune_finished_plans_locked(self) -> None:
         if len(self.finished_plan_ids) > self.FINISHED_PLAN_KEEP:
@@ -289,7 +270,7 @@ class PlanAdmission:
         checked = plan_rules.check_conflicts(normalized, accepted_at, signed + reserved, self._ports["validate"])
         if checked["ok"]:
             return normalized, None
-        return None, annotate_reserved_conflict(checked, reserved)
+        return None, plan_rules.annotate_reserved_conflict(checked, reserved)
 
     def _reserve(self, plan: PlanCoordinatorPort, plan_id: str,
                  request_id: str, events: PlanEvents) -> dict[str, Any] | None:
