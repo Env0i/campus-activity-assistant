@@ -11,7 +11,7 @@ notices 是本目录函数产出的通知，值只原样转发，按 object 记�
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Callable, TypedDict
+from typing import TYPE_CHECKING, Any, Callable, Mapping, Protocol, Sequence, TypedDict
 
 if TYPE_CHECKING:
     import threading
@@ -55,6 +55,25 @@ class AutoJoinRuntimeFacts(TypedDict, total=False):
     plan_snapshot: dict[str, Any] | None
 
 
+class AppendPlanPort(Protocol):
+    """把场次追加进正在跑的计划。source 只能按关键字传。"""
+
+    def __call__(self, items: Sequence[Mapping[str, Any]], /, *, source: str = ...) -> dict[str, Any]: ...
+
+
+class StartPlanPort(Protocol):
+    """新开一份报名计划。前四个参数只能按位置传，source 只能按关键字传。"""
+
+    def __call__(self, items: Sequence[Mapping[str, Any]], headed: bool, retry_policy: dict[str, Any],
+                 request_id: str, /, *, source: str = ...) -> Any: ...
+
+
+class PlanSnapshotPort(Protocol):
+    """取当前计划快照；没有计划时给 None。"""
+
+    def __call__(self, plan_id: str | None = ..., /) -> dict[str, Any] | None: ...
+
+
 class _AutoJoinPortsBase(TypedDict):
     """真实接线（build_auto_join）提供的端口，全部必填。"""
 
@@ -77,9 +96,9 @@ class _AutoJoinPortsBase(TypedDict):
     post_json: Callable[[str, bytes], Any]
     list_now: Callable[[], Any]
     # 接线里的 plan_snapshot 带默认参数，固定参数个数的 Callable 会让 mypy 推不出 lambda 类型
-    plan_snapshot: Callable[..., dict[str, Any] | None]
-    append_plan: Callable[..., Any]
-    start_plan: Callable[..., Any]
+    plan_snapshot: PlanSnapshotPort
+    append_plan: AppendPlanPort
+    start_plan: StartPlanPort
     request_relogin: Callable[[], None]
     runtime_facts: Callable[[], AutoJoinRuntimeFacts]
 
