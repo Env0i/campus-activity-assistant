@@ -152,10 +152,31 @@ fi
 js_files=$(printf '%s\n' "$changed" | grep -E '\.(js|mjs)$' || true)
 if [ -n "$js_files" ]; then
     if command -v node >/dev/null 2>&1; then
+        # 仓库在网络共享盘上时，node --check 沿上层找 package.json 碰到盘根会误报；
+        # 参照 ui_harness.py：拷到本机临时目录并放空的 package.json 截断向上查找，
+        # 不声明 type 字段以保持 .js / .mjs 原有的模块类型判定。查的是暂存区里要提交的内容
+        #（git show ":路径"），不是工作区：只暂存了一部分改动时两者不同。
+        # 建不了临时目录就拒绝提交：空路径会让下面的文件写到根目录，也不能悄悄跳过检查。
+        js_tmp=$(mktemp -d) && [ -n "$js_tmp" ] || {
+            echo "[pre-commit] 建不了本机临时目录，没法做前端语法检查，这次提交先拒绝。"
+            exit 1
+        }
+        trap 'rm -rf "${js_tmp:-}"' EXIT INT TERM
+        printf '{}\n' > "$js_tmp/package.json"
         bad_js=$(printf '%s\n' "$js_files" | while IFS= read -r f; do
             [ -n "$f" ] || continue
-            node --check "$f" >/dev/null 2>&1 || printf '%s\n' "$f"
+            case "$f" in
+                *.mjs) tmp_js="$js_tmp/check.mjs" ;;
+                *)     tmp_js="$js_tmp/check.js" ;;
+            esac
+            if git show ":$f" > "$tmp_js" 2>/dev/null && node --check "$tmp_js" >/dev/null 2>&1; then
+                :
+            else
+                printf '%s\n' "$f"
+            fi
         done)
+        rm -rf "$js_tmp"
+        trap - EXIT INT TERM
         if [ -n "$bad_js" ]; then
             echo ""
             echo "提交被拒绝：这些 .js / .mjs 没通过 node --check："
