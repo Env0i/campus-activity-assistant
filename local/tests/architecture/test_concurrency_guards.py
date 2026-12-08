@@ -1156,6 +1156,43 @@ def _factory_body(graph: _LockGraph, factory_name: str) -> ast.AST | None:
     return factory
 
 
+def _resolve_port_table(graph: _LockGraph, factory: ast.AST, value: ast.AST | None,
+                        depth: int = 0) -> ast.Dict | None:
+    """把构造调用的端口表实参还原成字典字面量；还原不了返回 None。
+
+    端口表可能写在构造调用里、先赋给局部变量、或由 Api 辅助方法与 wiring 模块级函数返回，
+    三种都要还原；depth 限制 5 层防自引用死循环。还原不了时追踪结果是空集，所以有一道
+    用例逐组核对被追踪的端口组都能还原。
+    """
+    if depth > 5:
+        return None
+    if isinstance(value, ast.Dict):
+        return value
+    if isinstance(value, ast.Name):
+        for node in ast.walk(factory):
+            if (isinstance(node, ast.Assign) and len(node.targets) == 1
+                    and isinstance(node.targets[0], ast.Name) and node.targets[0].id == value.id):
+                return _resolve_port_table(graph, factory, node.value, depth + 1)
+            if (isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name)
+                    and node.target.id == value.id and node.value is not None):
+                return _resolve_port_table(graph, factory, node.value, depth + 1)
+        return None
+    if isinstance(value, ast.Call):
+        dotted = _dotted(value.func)
+        helper = None
+        if dotted.startswith("self.") or dotted.startswith("api."):
+            helper = graph.methods(graph.api_key).get(dotted.split(".", 1)[1])
+        elif isinstance(value.func, ast.Name):
+            found = [node for module in graph.composition.values() for node in module.body
+                     if isinstance(node, ast.FunctionDef) and node.name == value.func.id]
+            helper = found[0] if len(found) == 1 else None
+        if helper is None:
+            return None
+        returned = next((node.value for node in helper.body if isinstance(node, ast.Return)), None)
+        return _resolve_port_table(graph, helper, returned, depth + 1)
+    return None
+
+
 def _component_port_locks(graph: _LockGraph, call: ast.Call,
                           factory_name="_make_component_actions", class_name="ComponentActions") -> set[str]:
     """沿组合根注入的组件回调追踪锁，保留调用方已持有的物理锁。"""
@@ -1177,10 +1214,8 @@ def _component_port_locks(graph: _LockGraph, call: ast.Call,
             continue
         for keyword in constructor.keywords:
             value = keyword.value
-            if group and keyword.arg == group and isinstance(value, ast.Call):
-                method = _dotted(value.func).removeprefix("self.")
-                helper = graph.methods(graph.api_key).get(method)
-                value = next((n.value for n in helper.body if isinstance(n, ast.Return)), None) if helper else None
+            if group and keyword.arg == group:
+                value = _resolve_port_table(graph, factory, value)
             if keyword.arg == group and isinstance(value, ast.Dict):
                 value = next((v for k, v in zip(value.keys, value.values)
                               if isinstance(k, ast.Constant) and k.value == name), None)
@@ -1625,6 +1660,108 @@ class PhoneAccessService:
                             body=[ast.Pass(lineno=fn.lineno)], lineno=fn.lineno)]
         self.assertTrue(any(outer == inner == "Api._phone_access_lock"
                             for _, _, outer, inner in _rule_one_services(graph)["equal"]))
+
+    def test_tracked_port_groups_resolve_to_tables(self):
+        graph = _load_graph()
+        cases = (
+            ("_make_component_actions", "ComponentActions", ("phone", "login", "component")),
+            ("_make_phone_controller", "PhoneAccessController", ("ports",)),
+            ("_make_worker_service", "WorkerService", ("ports",)),
+        )
+        for factory_name, class_name, groups in cases:
+            factory = _factory_body(graph, factory_name)
+            self.assertIsNotNone(factory, factory_name)
+            constructors = [call for call in _calls_in(factory) if _last_name(call.func) == class_name]
+            self.assertEqual(1, len(constructors), "%s 里构造 %s 的次数不对" % (factory_name, class_name))
+            constructor = constructors[0]
+            for group in groups:
+                with self.subTest(factory=factory_name, group=group):
+                    keyword = next((kw for kw in constructor.keywords if kw.arg == group), None)
+                    self.assertIsNotNone(keyword, "构造 %s 没找到 %s 端口组" % (class_name, group))
+                    table = _resolve_port_table(graph, factory, keyword.value)
+                    self.assertIsInstance(
+                        table, ast.Dict,
+                        "端口表换了写法，追踪会静默变成空集，要先让 _resolve_port_table 认得新写法")
+                    self.assertGreaterEqual(len(table.keys), 1)
+
+    def test_component_login_ports_are_traced(self):
+        graph = _load_graph()
+        key = graph._known("ComponentActions")
+        self.assertIsNotNone(key)
+        call = None
+        for fn in graph.methods(key).values():
+            for candidate in _calls_in(fn):
+                target = candidate.func
+                if (isinstance(target, ast.Subscript) and isinstance(target.value, ast.Attribute)
+                        and isinstance(target.value.value, ast.Name) and target.value.value.id == "self"
+                        and target.value.attr == "_login"
+                        and isinstance(target.slice, ast.Constant) and target.slice.value == "cancel_auto"):
+                    call = candidate
+                    break
+            if call is not None:
+                break
+        self.assertIsNotNone(call, "没找到 self._login[\"cancel_auto\"] 调用")
+        self.assertIn("LoginRelayService._lock", _component_port_locks(graph, call))
+
+    def test_local_port_table_is_traced_like_inline(self):
+        def locks_for(graph):
+            key = graph._known("PhoneAccessController")
+            found = {}
+            for fn in graph.methods(key).values():
+                for call in _calls_in(fn):
+                    target = call.func
+                    if (isinstance(target, ast.Subscript) and isinstance(target.value, ast.Attribute)
+                            and isinstance(target.value.value, ast.Name)
+                            and target.value.value.id == "self" and target.value.attr == "_ports"):
+                        found[ast.unparse(call.func)] = _component_port_locks(
+                            graph, call, "_make_phone_controller", "PhoneAccessController")
+            return found
+        inline = locks_for(_load_graph())
+        self.assertTrue(inline, "没找到 self._ports[...] 调用")
+        self.assertTrue(any(inline.values()), "内联写法的端口锁一个都没追到")
+        graph = _load_graph()
+        factory = _factory_body(graph, "_make_phone_controller")
+        constructor = next(call for call in _calls_in(factory)
+                           if _last_name(call.func) == "PhoneAccessController")
+        keyword = next(kw for kw in constructor.keywords if kw.arg == "ports")
+        table = keyword.value
+        keyword.value = ast.Name(id="table", ctx=ast.Load())
+        assign = ast.AnnAssign(target=ast.Name(id="table", ctx=ast.Store()),
+                               annotation=ast.Name(id="dict", ctx=ast.Load()),
+                               value=table, simple=1)
+        factory.body.insert(0, assign)
+        ast.fix_missing_locations(factory)
+        self.assertEqual(inline, locks_for(graph))
+
+    def test_resolve_port_table_follows_names_helpers_and_stops_on_cycles(self):
+        graph = _LockGraph({"app.py": _parse_text(
+            "class Api:\n"
+            "    def _helper(self):\n"
+            "        return {\"x\": 1}\n")})
+        graph.composition.update({
+            "wiring_a": _parse_text(
+                "def helper_x(api, ns):\n"
+                "    t = {\"y\": 2}\n"
+                "    return t\n"
+                "def dup():\n"
+                "    return {\"d\": 1}\n"),
+            "wiring_b": _parse_text(
+                "def dup():\n"
+                "    return {\"d\": 2}\n"),
+        })
+        build = _parse_text(
+            "def build(api, ns):\n"
+            "    declared: dict\n"
+            "    declared = {\"a\": 1}\n"
+            "    loop = loop\n"
+            "    return Svc(a=declared, b=helper_x(api, ns), c=api._helper(), d=loop,\n"
+            "               e=dup(), f={\"f\": 1}, g=missing)\n").body[0]
+        values = {kw.arg: kw.value for kw in next(
+            node for node in build.body if isinstance(node, ast.Return)).value.keywords}
+        for name in ("a", "b", "c", "f"):
+            self.assertIsInstance(_resolve_port_table(graph, build, values[name]), ast.Dict, name)
+        for name in ("d", "e", "g"):
+            self.assertIsNone(_resolve_port_table(graph, build, values[name]), name)
 
     def test_flags_an_unleveled_new_lock(self):
         self.assertEqual(_unknown_locks(self.graph),

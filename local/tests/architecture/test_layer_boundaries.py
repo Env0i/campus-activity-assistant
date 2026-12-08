@@ -351,6 +351,157 @@ def _ns_attributes(sources):
     return found
 
 
+def _api_member_index(class_sources):
+    """Api 的成员索引：类名元组、成员名集合与可查参数的方法字典。
+
+    class_sources 是 (相对路径, 源码文本) 的列表，函数本身不读文件。只做静态解析、
+    不 import app；成员集合来自类体与 self 赋值，在 Api 类内部写错的 self 赋值、
+    以及只有注解没有赋值的声明都会被当成成员，这是已知局限。
+    """
+
+    def base_name(node):
+        if isinstance(node, ast.Name):
+            return node.id
+        if isinstance(node, ast.Attribute):
+            return node.attr
+        raise AssertionError("不认识的基类写法：%r" % ast.dump(node))
+
+    classes = {}
+    for _rel, source in class_sources:
+        for node in ast.parse(source).body:
+            if isinstance(node, ast.ClassDef):
+                classes.setdefault(node.name, []).append(node)
+    api_defs = classes.get("Api", [])
+    assert len(api_defs) == 1, "class Api 必须恰好一个，找到 %d 个" % len(api_defs)
+
+    order = []
+    visited = set()
+
+    def visit(cls):
+        if cls.name in visited:
+            return
+        visited.add(cls.name)
+        order.append(cls)
+        for base in cls.bases:
+            name = base_name(base)
+            if name == "object":
+                continue
+            found = classes.get(name, [])
+            assert len(found) == 1, "基类 %s 找到 %d 个定义" % (name, len(found))
+            visit(found[0])
+
+    visit(api_defs[0])
+    members = set()
+    callables = {}
+    first_seen = set()
+    for cls in order:
+        for node in cls.body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                members.add(node.name)
+                if node.name not in first_seen:
+                    first_seen.add(node.name)
+                    if not node.decorator_list:
+                        callables[node.name] = node
+            elif isinstance(node, ast.Assign):
+                for target in node.targets:
+                    if isinstance(target, ast.Name):
+                        members.add(target.id)
+                        # 子类的同名类属性也要遮住基类方法，基类的同名方法不再核对参数
+                        first_seen.add(target.id)
+            elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+                members.add(node.target.id)
+                first_seen.add(node.target.id)
+        for sub in ast.walk(cls):
+            if (isinstance(sub, ast.Attribute) and isinstance(sub.ctx, ast.Store)
+                    and isinstance(sub.value, ast.Name) and sub.value.id == "self"):
+                members.add(sub.attr)
+    return tuple(cls.name for cls in order), members, callables
+
+
+def _call_arity_problems(call, fn):
+    """直接调用 api.<方法>(...) 的参数个数与关键字名核对，返回问题字符串列表。"""
+    args = fn.args
+    positional = (list(args.posonlyargs) + list(args.args))[1:]
+    posonly_names = {arg.arg for arg in args.posonlyargs if arg.arg != "self"}
+    defaults = list(args.defaults)
+    required_count = len(positional) - len(defaults)
+    kwonly_required = [arg.arg for arg, default in zip(args.kwonlyargs, args.kw_defaults)
+                       if default is None]
+    kw_capable = {arg.arg for arg in positional if arg.arg not in posonly_names}
+    kw_capable.update(arg.arg for arg in args.kwonlyargs)
+    problems = []
+    if not any(isinstance(a, ast.Starred) for a in call.args) and args.vararg is None \
+            and len(call.args) > len(positional):
+        problems.append("位置参数过多")
+    given = {kw.arg for kw in call.keywords if kw.arg is not None}
+    has_kwargs = args.kwarg is not None or any(kw.arg is None for kw in call.keywords)
+    filled = {arg.arg for arg in positional[:len(call.args)]}
+    for kw in call.keywords:
+        if kw.arg is None:
+            continue
+        if kw.arg not in kw_capable:
+            if not has_kwargs:
+                problems.append("未知关键字 %s" % kw.arg)
+            continue
+        if kw.arg in filled:
+            problems.append("重复传参 %s" % kw.arg)
+    for index, arg in enumerate(positional):
+        if index >= required_count:
+            continue
+        if index < len(call.args):
+            continue
+        if arg.arg in kw_capable and arg.arg in given:
+            continue
+        problems.append("缺少参数 %s" % arg.arg)
+    for name in kwonly_required:
+        if name not in given:
+            problems.append("缺少关键字参数 %s" % name)
+    return problems
+
+
+def _api_reference_problems(sources, members, callables):
+    """组装层经 api 引用 Api 成员的问题列表与统计。
+
+    只核对 api 的第一层，api._relay.cancel() 里的 cancel 不核对（服务对象的方法不在
+    Api 成员索引里）；靠「组装层里名字 api 就是 Api 实例」的约定，形参改名会逃过扫描，
+    别的变量起名 api 会误报。
+    """
+    problems = []
+    refs = 0
+    calls = 0
+    for rel, source in sources:
+        for node in ast.walk(ast.parse(source)):
+            if (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+                    and node.value.id == "api"):
+                refs += 1
+                if node.attr not in members:
+                    problems.append((rel, node.lineno, "api.%s 不是 Api 的成员" % node.attr))
+            elif isinstance(node, ast.Call):
+                fn = node.func
+                if (isinstance(fn, ast.Name) and fn.id in ("getattr", "setattr", "hasattr", "delattr")
+                        and node.args and isinstance(node.args[0], ast.Name)
+                        and node.args[0].id == "api"):
+                    refs += 1
+                    name = None
+                    if (len(node.args) >= 2 and isinstance(node.args[1], ast.Constant)
+                            and isinstance(node.args[1].value, str)):
+                        name = node.args[1].value
+                    if name is None:
+                        problems.append((rel, node.lineno, "名字不是字符串常量，静态核对不了"))
+                    elif name not in members:
+                        problems.append((rel, node.lineno, "%s(api, %r) 不是 Api 的成员" % (fn.id, name)))
+                elif (isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name)
+                        and fn.value.id == "api" and fn.attr in callables):
+                    if any(isinstance(a, ast.Starred) for a in node.args) \
+                            or any(kw.arg is None for kw in node.keywords):
+                        continue
+                    calls += 1
+                    for detail in _call_arity_problems(node, callables[fn.attr]):
+                        problems.append((rel, node.lineno, "api.%s 调用%s" % (fn.attr, detail)))
+    problems.sort(key=lambda item: (item[0], item[1], item[2]))
+    return ["%s:%d: %s" % item for item in problems], {"refs": refs, "calls": calls}
+
+
 class LayerDirectionTests(unittest.TestCase):
     """三条内层包只许向下依赖：domain → application → infrastructure 不许反向或跨层。"""
 
@@ -426,7 +577,108 @@ class CompositionWiringNameTests(unittest.TestCase):
     2026-11-30 的「快开抢」判定就这样失效过：wiring_score 取了一个不存在的
     ns.business_now，取名字那一步被 except 兜住，查询时刻与快开抢永远判不出来。
     这里静态核对 composition 取的每个名字都在 app.py 顶层绑定过，把拼写错误挡在提交前。
+
+    组装层还经 api 引用 Api 的成员与方法，名字写错或少传参数同样要到运行时才炸
+    （常被 lambda 推迟到某个后台路径），这里静态核对成员存在与直接调用的参数个数；
+    不查值的类型，不查服务对象上的方法。
     """
+
+    FAKE_API_SOURCE = (
+        "class Base:\n"
+        "    def _emit(self, kind, payload):\n"
+        "        pass\n"
+        "    def shadow(self, a):\n"
+        "        pass\n"
+        "    def masked(self, a):\n"
+        "        pass\n"
+        "    @property\n"
+        "    def _plan(self):\n"
+        "        return None\n"
+        "class Api(Base):\n"
+        "    LIMIT = 3\n"
+        "    masked = None\n"
+        "    def __init__(self):\n"
+        "        self._relay = object()\n"
+        "    def start(self, a, b=1, *, c, d=2):\n"
+        "        pass\n"
+        "    def anything(self, *args, **kwargs):\n"
+        "        pass\n"
+        "    def pos(self, x, /, **kw):\n"
+        "        pass\n"
+        "    @property\n"
+        "    def shadow(self):\n"
+        "        return None\n"
+    )
+    BAD_API_SAMPLES = (
+        ('api._emti("k", {})', "不是 Api 的成员"),
+        ('setattr(api, "_relya", None)', "不是 Api 的成员"),
+        ('hasattr(api, "_relya")', "不是 Api 的成员"),
+        ('delattr(api, "_relya")', "不是 Api 的成员"),
+        ("api._bad = 1", "不是 Api 的成员"),
+        ("getattr(api, name)", "不是字符串常量"),
+        ("getattr(api)", "不是字符串常量"),
+        ('api._emit("k")', "缺少参数 payload"),
+        ("api.start(1, 2, 3, c=1)", "位置参数过多"),
+        ("api.start(1, c=1, e=2)", "未知关键字 e"),
+        ("api.start(1)", "缺少关键字参数 c"),
+        ("api.start(1, a=2, c=1)", "重复传参 a"),
+        ("api.pos()", "缺少参数 x"),
+    )
+    GOOD_API_SAMPLES = (
+        'api._emit("k", {})',
+        'api._emit(kind="k", payload=1)',
+        "api._emit(*args)",
+        "api._emit(**kw)",
+        "api._plan",
+        "api.LIMIT",
+        "api._relay.cancel()",
+        "api.start(1, c=2)",
+        "api.start(a=1, c=2, d=3)",
+        "api.anything(1, 2, x=3)",
+        "api.pos(1, x=2)",
+        "api.shadow(1, 2, 3)",
+        "api.masked(1, 2, 3)",
+        'setattr(api, "_relay", None)',
+        'getattr(api, "_plan", None)',
+    )
+
+    def _api_index_sources(self):
+        paths = [LOCAL / "app.py"]
+        paths += sorted((LOCAL / "composition").glob("api_*.py"))
+        paths += sorted((LOCAL / "application").rglob("*.py"))
+        return [(p.relative_to(LOCAL).as_posix(), p.read_text(encoding="utf-8")) for p in paths]
+
+    def test_composition_uses_only_existing_api_members(self):
+        class_names, members, callables = _api_member_index(self._api_index_sources())
+        paths = sorted(p for p in (LOCAL / "composition").glob("*.py")
+                       if not p.name.startswith("api_"))
+        sources = [(p.relative_to(LOCAL).as_posix(), p.read_text(encoding="utf-8")) for p in paths]
+        problems, stats = _api_reference_problems(sources, members, callables)
+        self.assertEqual([], problems, "组装层引用了 Api 不存在的成员或参数传错：%r" % (problems,))
+        self.assertGreaterEqual(len(class_names), 6, "成员索引只解析到 %d 个类" % len(class_names))
+        for name in ("Api", "ApiLoginMixin", "CoordinatorFields"):
+            self.assertIn(name, class_names)
+        self.assertGreaterEqual(stats["refs"], 100, "引用统计只有 %d 处" % stats["refs"])
+        self.assertGreaterEqual(stats["calls"], 50, "调用核对只有 %d 处" % stats["calls"])
+
+    def test_api_reference_checker_flags_typos_and_bad_arity(self):
+        _names, members, callables = _api_member_index([("fake_api.py", self.FAKE_API_SOURCE)])
+        for sample, expected in self.BAD_API_SAMPLES:
+            with self.subTest(sample=sample):
+                problems, _stats = _api_reference_problems(
+                    [("wiring_fake.py", "def build(api, ns): " + sample)], members, callables)
+                self.assertTrue(any(expected in item for item in problems),
+                                "%r 应当报出含 %r 的问题，实际 %r" % (sample, expected, problems))
+        for sample in self.GOOD_API_SAMPLES:
+            with self.subTest(sample=sample):
+                problems, _stats = _api_reference_problems(
+                    [("wiring_fake.py", "def build(api, ns): " + sample)], members, callables)
+                self.assertEqual([], problems)
+        with self.assertRaises(AssertionError):
+            _api_member_index([("fake_api.py", "class Api(Missing):\n    pass\n")])
+        with self.assertRaises(AssertionError):
+            _api_member_index([("a.py", "class Base:\n    pass\nclass Api(Base):\n    pass\n"),
+                               ("b.py", "class Base:\n    pass\n")])
 
     def test_composition_takes_only_names_bound_in_app(self):
         sources = [
