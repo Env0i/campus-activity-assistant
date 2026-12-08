@@ -2429,6 +2429,20 @@ out.push({ failedId: String(S.autoJoin.appendPendingId || "") });
         self.assertEqual(ok["today"], 3, "后端状态照常合并")
         self.assertEqual(failed["failedId"], "", "失败后也清掉在途标记")
 
+    def test_clash_question_survives_a_state_push(self):
+        data = run_js(self.PRELUDE + r'''
+S.autoJoin = AJ();
+S.selected = new Set();
+S.autoJoin.clashAskId = "m1";
+const before = buildCardHtml(S.byId.get("m1"));
+window.onBackend.auto_join({ state: AJ() });
+out.push({ before: before, after: buildCardHtml(S.byId.get("m1")),
+  askId: String(S.autoJoin.clashAskId || "") });
+''')[0]
+        self.assertIn("撞时间，报哪个", data["before"])
+        self.assertIn("撞时间，报哪个", data["after"], "后端推送状态不能把撞时间提问收起")
+        self.assertEqual(data["askId"], "m1")
+
     def test_skipped_reason_survives_a_state_push(self):
         data = run_js(self.PRELUDE + r'''
 window.pywebview = { api: { append_many_to_plan: () => Promise.resolve(

@@ -55,6 +55,9 @@ export function mergeAutoJoinState(prev, incoming) {
     /* 被规则场次顶掉勾选的卡片：activityId → {ruleId, name}，用户重新勾上才清 */
     ruleReplaced: base.ruleReplaced && typeof base.ruleReplaced === "object" ? Object.assign({}, base.ruleReplaced) : {},
     appendPendingId: String(base.appendPendingId || ""),
+    /* 撞时间的提问也只存在界面侧：推送不带它，合并时保留，否则后端一推送提问就收起；
+     * 推送后已经不撞了也无妨，卡片会先重算是否撞时间再决定问不问 */
+    clashAskId: String(base.clashAskId || ""),
     /* 一次加入在途与没加进去的原因只存在界面侧，后端状态推送不带，不能随合并丢掉 */
     appendManyPending: String(base.appendManyPending || ""),
     appendSkipped: base.appendSkipped && typeof base.appendSkipped === "object" ? Object.assign({}, base.appendSkipped) : {},
@@ -62,9 +65,7 @@ export function mergeAutoJoinState(prev, incoming) {
 }
 
 /* 界面侧只存在内存里的五个字段：在途标记、撞时间提问、一次加入的在途与跳过原因。
- * 新加界面侧字段要同时加进 mergeAutoJoinState 与这份名单，否则一次后端推送就会冲掉；
- * clashAskId 是已知例外，mergeAutoJoinState 现在不保留它，后端一推送提问就收起，
- * 这是现状不是这里的疏漏。 */
+ * 新加界面侧字段要同时加进 mergeAutoJoinState 与这份名单，否则一次后端推送就会冲掉。 */
 const AUTO_JOIN_UI_KEYS = ["askDropOpen", "clashAskId", "appendPendingId", "appendManyPending", "appendSkipped"];
 
 /* 取一个可写的自动加入对象：状态缺失或不是对象时先兜底成空对象。 */
