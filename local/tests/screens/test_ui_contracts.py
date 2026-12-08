@@ -7029,15 +7029,12 @@ class TermsConsentContractTests(unittest.TestCase):
         """terms_state 只读 ui.json 的 terms_version / terms_accepted_at。"""
         import ast
 
-        tree = ast.parse(read("app.py"))
-        node = next(item for item in ast.walk(tree)
-                    if isinstance(item, ast.FunctionDef) and item.name == "terms_state"
-                    and [arg.arg for arg in item.args.args][:1] == ["prefs"])
-        module = ast.Module(body=[node], type_ignores=[])
-        ast.fix_missing_locations(module)
-        namespace = {"TERMS_VERSION": "9.9.9-test"}
-        exec(compile(module, "<terms_state>", "exec"), namespace)  # noqa: S102
-        terms_state = namespace["terms_state"]
+        if str(LOCAL) not in sys.path:
+            sys.path.insert(0, str(LOCAL))
+        from domain.login import terms_rules
+
+        def terms_state(prefs):
+            return terms_rules.terms_state(prefs, "9.9.9-test")
 
         self.assertEqual(terms_state({}),
                          {"version": "9.9.9-test", "accepted_version": "", "accepted_at": ""})
@@ -7048,7 +7045,9 @@ class TermsConsentContractTests(unittest.TestCase):
         self.assertEqual(terms_state(None)["accepted_version"], "", "None 偏好必须回退为未同意")
 
         # 只碰声明的两个键：不读 session/storage，也不写日志
-        source = ast.unparse(node)
+        tree = ast.parse((LOCAL / "domain/login/terms_rules.py").read_text(encoding="utf-8"))
+        source = ast.unparse(next(item for item in tree.body
+                                  if isinstance(item, ast.FunctionDef) and item.name == "terms_state"))
         self.assertIn("terms_version", source)
         self.assertIn("terms_accepted_at", source)
         for banned in ("SESSION_FILE", "STORAGE_STATE", "storage_state", "grab.log", "log"):
@@ -7066,52 +7065,35 @@ class TermsConsentContractTests(unittest.TestCase):
     def test_accept_terms_writes_prefs_transaction_only(self):
         """accept_terms：经 update_prefs 原子事务写两个键；不碰登录文件与日志。"""
         import ast
+        if str(LOCAL) not in sys.path:
+            sys.path.insert(0, str(LOCAL))
+        from application.login.terms_service import TermsService
 
-        node = _api_function_node("accept_terms")
-        tree = ast.parse(read("app.py"))
-        # accept_terms 的返回载荷复用 terms_state：一起编译，保持与真实实现同源
-        state_node = next(item for item in ast.walk(tree)
-                          if isinstance(item, ast.FunctionDef) and item.name == "terms_state"
-                          and [arg.arg for arg in item.args.args][:1] == ["prefs"])
-        module = ast.Module(body=[node, state_node], type_ignores=[])
-        ast.fix_missing_locations(module)
-
-        source = ast.unparse(node)
+        tree = ast.parse((LOCAL / "application/login/terms_service.py").read_text(encoding="utf-8"))
+        source = ast.unparse(next(item for item in ast.walk(tree)
+                                  if isinstance(item, ast.FunctionDef) and item.name == "accept"))
         self.assertIn("update_prefs", source, "必须走 ui.json 原子偏好事务")
         for banned in ("SESSION_FILE", "STORAGE_STATE", "storage_state",
                        "read_text", "_trace", "addLog"):
             self.assertNotIn(banned, source, "同意状态不得读写登录文件或写日志")
 
         stamp = "2026-10-27 12:00:00"
-
-        class FakeTime:
-            @staticmethod
-            def strftime(fmt, value):
-                return stamp
-
-            @staticmethod
-            def localtime():
-                return ()
-
         written = []
+        attempts = []
+        store = {"terms_version": "9.9.9-test", "terms_accepted_at": stamp}
+        update = {"ok": True}
 
         def fake_update(patch):
-            written.append(dict(patch))
-            return True
+            attempts.append(dict(patch))
+            if update["ok"]:
+                written.append(dict(patch))
+            return update["ok"]
 
-        namespace = _app_namespace(
-            {"time": FakeTime, "TERMS_VERSION": "9.9.9-test",
-             "update_prefs": fake_update,
-             "load_prefs": lambda: {"terms_version": "9.9.9-test",
-                                    "terms_accepted_at": stamp}})
-        exec(compile(module, "<accept_terms>", "exec"), namespace)  # noqa: S102
-        accept_terms = namespace["accept_terms"]
-
-        # AST 抽出的真实签名是 accept_terms(self, document_version="")：首参
-        # 会绑定 self，document_version 必须用关键字（或第二实参）传入；单传
-        # 一个字符串会把版本绑进 self、让 document_version 退回默认空串，
-        # 在写前被版本校验拒绝——那测不到成功事务本身。
-        got = accept_terms(None, document_version="9.9.9-test")
+        service = TermsService(ports={
+            "demo": lambda: False, "version": lambda: "9.9.9-test",
+            "load_prefs": lambda: dict(store), "update_prefs": fake_update,
+            "now_text": lambda: stamp, "plan_active": lambda: False})
+        got = service.accept("9.9.9-test")
         self.assertEqual(got["ok"], True)
         self.assertEqual(got["terms"], {"version": "9.9.9-test",
                                         "accepted_version": "9.9.9-test",
@@ -7119,71 +7101,44 @@ class TermsConsentContractTests(unittest.TestCase):
         self.assertEqual(written, [{"terms_version": "9.9.9-test",
                                     "terms_accepted_at": stamp}])
 
-        # 拿不到跨进程锁：如实失败，不落盘也不谎报成功。
-        # 「尝试过写入」与「真正持久化」必须用两个容器区分：busy_attempts 记录
-        # 每次尝试的 patch（期望恰为正确两键一次），written 只记真正落盘的键
-        # （忙锁分支必须仍为空）——不能用一个从未被写入的列表冒充"未持久化"。
-        written.clear()  # 先清空成功持久化容器：本分支只观察忙锁轮次
-        busy_attempts = []
-
-        def busy_update(patch):
-            busy_attempts.append(dict(patch))
-            return False
-
-        namespace["update_prefs"] = busy_update
-        busy = accept_terms(None, document_version="9.9.9-test")
+        # 拿不到跨进程锁：如实失败，不落盘也不谎报成功；尝试与落盘分两个容器记
+        written.clear()
+        attempts.clear()
+        update["ok"] = False
+        busy = service.accept("9.9.9-test")
         self.assertEqual(busy["ok"], False)
         self.assertEqual(busy["error"], "prefs_busy")
-        self.assertEqual(busy_attempts,
-                         [{"terms_version": "9.9.9-test",
-                           "terms_accepted_at": stamp}],
+        self.assertEqual(attempts, [{"terms_version": "9.9.9-test", "terms_accepted_at": stamp}],
                          "忙锁分支仍必须恰好尝试一次正确的两键")
         self.assertEqual(written, [], "成功持久化容器在忙锁分支保持为空")
 
     def test_accept_terms_rejects_mismatched_version_before_write(self):
-        """版本不匹配（缺参/旧版/非法类型）必须在写前拒绝：零 update_prefs。"""
-        import ast
-        import time
-
-        node = _api_function_node("accept_terms")
-        tree = ast.parse(read("app.py"))
-        source = ast.unparse(node)
-        # 判定必须先于任何写入与时间戳生成（顺序即证据）
-        self.assertLess(source.index("document_version == TERMS_VERSION"),
-                        source.index("update_prefs"),
-                        "版本判定必须位于原子写之前")
-        self.assertLess(source.index("document_version == TERMS_VERSION"),
-                        source.index("strftime"),
-                        "版本判定必须位于时间戳生成之前")
-
-        state_node = next(item for item in ast.walk(tree)
-                          if isinstance(item, ast.FunctionDef) and item.name == "terms_state"
-                          and [arg.arg for arg in item.args.args][:1] == ["prefs"])
-        module = ast.Module(body=[node, state_node], type_ignores=[])
-        ast.fix_missing_locations(module)
+        """版本不匹配（缺参/旧版/非法类型）必须在写前拒绝：不取时间，零 update_prefs。"""
+        if str(LOCAL) not in sys.path:
+            sys.path.insert(0, str(LOCAL))
+        from application.login.terms_service import TermsService
 
         written = []
+        stamps = []
         store = {"terms_version": "9.9.9-test", "terms_accepted_at": "2026-10-27 12:00:00"}
-        namespace = _app_namespace(
-            {"time": time, "TERMS_VERSION": "9.9.9-test",
-             "update_prefs": lambda patch: (written.append(dict(patch)), True)[1],
-             "load_prefs": lambda: dict(store)})
-        exec(compile(module, "<accept_terms>", "exec"), namespace)  # noqa: S102
-        accept_terms = namespace["accept_terms"]
+        service = TermsService(ports={
+            "demo": lambda: False, "version": lambda: "9.9.9-test",
+            "load_prefs": lambda: dict(store),
+            "update_prefs": lambda patch: (written.append(dict(patch)), True)[1],
+            "now_text": lambda: (stamps.append(1), "2026-10-27 13:00:00")[1],
+            "plan_active": lambda: False})
 
-        # 非法 document_version 全集逐项拒绝（subTest 便于定位到具体输入）；
-        # self 传 None 只是给首参占位——被检对象始终是 document_version。
         for bad in ("", "9.9.8-old", "9.9.10-new", None, 999, {"v": "9.9.9-test"}):
             with self.subTest(document_version=bad):
-                got = accept_terms(None, document_version=bad)
+                got = service.accept(bad)
                 self.assertEqual(got["ok"], False, "非法输入 %r 必须拒绝" % (bad,))
                 self.assertEqual(got["error"], "terms_version_mismatch")
                 self.assertIn("terms", got, "拒绝时可带只读 terms 快照供界面比对")
-        # 缺 document_version 是独立场景：签名默认空串，不能拿空串冒充缺参表达
-        got_missing = accept_terms(None)
+        got_missing = service.accept()
         self.assertEqual(got_missing["ok"], False, "缺 document_version 必须拒绝")
         self.assertEqual(got_missing["error"], "terms_version_mismatch")
         self.assertIn("terms", got_missing)
+        self.assertEqual(stamps, [], "版本判定必须先于时间戳生成：被拒输入不得取时间")
         self.assertEqual(written, [], "任何被拒输入都不得触发 update_prefs")
         self.assertEqual(store, {"terms_version": "9.9.9-test",
                                  "terms_accepted_at": "2026-10-27 12:00:00"},

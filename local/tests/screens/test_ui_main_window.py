@@ -2270,6 +2270,48 @@ class _FakeApi:
         return dict(self.inner_result)
 
 
+def _terms_modules():
+    """真实的条款服务与规则；本文件默认只把 tests 目录放进 sys.path，导入前补上 local/。"""
+    if str(LOCAL) not in sys.path:
+        sys.path.insert(0, str(LOCAL))
+    from application.login import terms_service
+    from domain.login import terms_rules
+    return terms_service, terms_rules
+
+
+def _terms_service(load_prefs, *, demo=False, update_prefs=None, plan_running=False, calls=None):
+    """经真实组装函数 build_terms_service 装出的 TermsService，ns 与 api 换成内存替身。
+
+    calls 按先后记下取时间与原子写两种副作用。
+    """
+    _terms_modules()
+    from composition import wiring_login
+    seen = calls if calls is not None else []
+
+    def strftime(fmt, value):
+        seen.append("now_text")
+        return time.strftime(fmt, value)
+
+    def update(patch):
+        seen.append("update_prefs")
+        return bool(update_prefs and update_prefs(patch))
+
+    ns = types.SimpleNamespace(
+        DEMO=demo, TERMS_VERSION=TEST_TERMS, load_prefs=load_prefs, update_prefs=update,
+        time=types.SimpleNamespace(strftime=strftime, localtime=time.localtime))
+    return wiring_login.build_terms_service(
+        types.SimpleNamespace(plan_active_for_close=lambda: plan_running), ns)
+
+
+def _terms_method_source(name: str) -> str:
+    """application/login/terms_service.py 里 TermsService.<name> 的源码，供禁用名单检查。"""
+    tree = ast.parse((LOCAL / "application/login/terms_service.py").read_text(encoding="utf-8"))
+    owner = next(item for item in tree.body
+                 if isinstance(item, ast.ClassDef) and item.name == "TermsService")
+    return ast.unparse(next(item for item in owner.body
+                            if isinstance(item, ast.FunctionDef) and item.name == name))
+
+
 def build_api(prefs: dict, demo: bool = False) -> _FakeApi:
     """按给定 ui.json 偏好构造一个装好真实方法的 Api 替身。"""
     namespace = {
@@ -2284,13 +2326,6 @@ def build_api(prefs: dict, demo: bool = False) -> _FakeApi:
         # 快照，中途改注入项（比如换 update_prefs）也要立刻生效，不能提前固化。
         "_app_mod": lambda: types.SimpleNamespace(**namespace),
     }
-    # terms_state / terms_unknown_payload 是模块级纯函数：直接取真实实现
-    helpers = ast.Module(body=[_function_node("terms_state"),
-                               _function_node("terms_unknown_payload")],
-                         type_ignores=[])
-    ast.fix_missing_locations(helpers)
-    exec(compile(helpers, "<terms-helpers>", "exec"), namespace)  # noqa: S102
-
     methods = ast.Module(body=[_function_node(name)
                                for name in HELPER_METHODS + SCHOOL_METHODS],
                          type_ignores=[])
@@ -2298,6 +2333,7 @@ def build_api(prefs: dict, demo: bool = False) -> _FakeApi:
     exec(compile(methods, "<terms-gate>", "exec"), namespace)  # noqa: S102
 
     api = _FakeApi()
+    api._terms = _terms_service(lambda: dict(prefs or {}), demo=demo)
     for name in HELPER_METHODS + SCHOOL_METHODS:
         setattr(api, name, types.MethodType(namespace[name], api))
     services = ast.Module(body=[_school_action_node("check"), _school_action_node("list_activities")],
@@ -2356,7 +2392,13 @@ class TermsGateHelperTests(unittest.TestCase):
                           "演示模式完全离线，不受条款门禁限制")
 
     def test_gate_never_touches_login_files_or_logs(self):
-        source = ast.unparse(_function_node("_terms_gate"))
+        terms_service, _rules = _terms_modules()
+        self.assertEqual(
+            set(terms_service.TermsPorts.__required_keys__),
+            {"demo", "version", "load_prefs", "update_prefs", "now_text", "plan_active"},
+            "条款服务只拿得到偏好、版本、演示模式、时间与计划状态，碰不到登录文件、凭据、日志与线程")
+        self.assertEqual(set(terms_service.TermsPorts.__optional_keys__), set(), "不许经可选键多塞端口")
+        source = _terms_method_source("gate")
         self.assertIn("load_prefs", source)
         for banned in ("SESSION_FILE", "STORAGE_STATE", "storage_state",
                        "session_path", "addLog", "_trace", "grab.log"):
@@ -2486,12 +2528,11 @@ class NonSchoolActionContractTests(unittest.TestCase):
                       _factory_source("_make_phone_controller"))
 
 
-def build_accept_api(prefs: dict, *, update_ok: bool = True):
-    """抽出真实 accept_terms：注入内存偏好与 update_prefs spy。
+def build_accept_api(prefs: dict, *, update_ok: bool = True, calls=None):
+    """真实 accept_terms 转发加真实 TermsService：内存偏好与 update_prefs spy。
 
-    返回 (api, store, writes, terms_state_fn)：store 是内存偏好（可乱改来模拟
-    旧 HTML/混合资源），writes 记录每次真实落盘的补丁，terms_state_fn 用于在
-    拒绝后重读快照、确认没有伪造出当前版本的同意。
+    返回 (api, store, writes, terms_state_fn)：store 是内存偏好（可乱改来模拟旧 HTML 或
+    混合资源），writes 只记真正落盘的补丁，terms_state_fn 用于拒绝后重读快照。
     """
     store = dict(prefs or {})
     writes: list = []
@@ -2504,25 +2545,15 @@ def build_accept_api(prefs: dict, *, update_ok: bool = True):
         store.update(patch)
         return True
 
-    namespace = {
-        "TERMS_VERSION": TEST_TERMS,
-        "load_prefs": lambda: dict(store),
-        "update_prefs": update_prefs,
-        "time": time,
-        # 方法体经 _app_mod() 现取本命名空间，update_prefs 等注入项中途替换也生效
-        "_app_mod": lambda: types.SimpleNamespace(**namespace),
-    }
-    helpers = ast.Module(body=[_function_node("terms_state")], type_ignores=[])
-    ast.fix_missing_locations(helpers)
-    exec(compile(helpers, "<terms-helpers>", "exec"), namespace)  # noqa: S102
-
+    _service, rules = _terms_modules()
+    namespace: dict = {}
     method = ast.Module(body=[_function_node("accept_terms")], type_ignores=[])
     ast.fix_missing_locations(method)
     exec(compile(method, "<accept-terms>", "exec"), namespace)  # noqa: S102
-
     api = _FakeApi()
+    api._terms = _terms_service(lambda: dict(store), update_prefs=update_prefs, calls=calls)
     api.accept_terms = types.MethodType(namespace["accept_terms"], api)
-    return api, store, writes, namespace["terms_state"]
+    return api, store, writes, lambda value: rules.terms_state(value, TEST_TERMS)
 
 
 class AcceptTermsWriteTests(unittest.TestCase):
@@ -2585,12 +2616,16 @@ class AcceptTermsWriteTests(unittest.TestCase):
         self.assertEqual(store, self.OLD, "偏好保持原样，界面留在弹窗重试")
 
     def test_rejection_path_has_no_side_effect_calls(self):
-        source = ast.unparse(_function_node("accept_terms"))
-        # 版本判定先于时间戳与原子写（顺序即证据）
-        self.assertLess(source.index("document_version == TERMS_VERSION"),
-                        source.index("strftime"), "判定必须先于时间戳生成")
-        self.assertLess(source.index("document_version == TERMS_VERSION"),
-                        source.index("update_prefs"), "判定必须先于原子写")
+        calls: list = []
+        api, store, writes, _ = build_accept_api(dict(self.OLD), calls=calls)
+        api.accept_terms("2026-10-27-r1")
+        self.assertEqual(calls, [], "版本判定不过时不得取时间戳，也不得发原子写")
+        self.assertEqual(writes, [])
+        api.accept_terms(TEST_TERMS)
+        self.assertEqual(calls, ["now_text", "update_prefs"], "判定通过后才取时间，再写")
+        self.assertRegex(store["terms_accepted_at"], r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$",
+                         "同意时间按本机时间写成「年-月-日 时:分:秒」")
+        source = _terms_method_source("accept")
         for banned in ("SESSION_FILE", "STORAGE_STATE", "storage_state",
                        "read_text", "_trace", "addLog", "threading", "log"):
             self.assertNotIn(banned, source,
@@ -2598,7 +2633,7 @@ class AcceptTermsWriteTests(unittest.TestCase):
 
 
 def build_withdraw_api(prefs: dict, *, plan_running: bool = False, update_ok: bool = True):
-    """抽出真实 withdraw_terms / accept_terms：内存偏好 + update_prefs spy。"""
+    """真实 withdraw_terms / accept_terms 转发加真实 TermsService：内存偏好与 update_prefs spy。"""
     store = dict(prefs or {})
     writes: list = []
 
@@ -2609,27 +2644,18 @@ def build_withdraw_api(prefs: dict, *, plan_running: bool = False, update_ok: bo
         store.update(patch)
         return True
 
-    namespace = {
-        "TERMS_VERSION": TEST_TERMS,
-        "load_prefs": lambda: dict(store),
-        "update_prefs": update_prefs,
-        "time": time,
-        # 方法体经 _app_mod() 现取本命名空间，update_prefs 等注入项中途替换也生效
-        "_app_mod": lambda: types.SimpleNamespace(**namespace),
-    }
-    helpers = ast.Module(body=[_function_node("terms_state")], type_ignores=[])
-    ast.fix_missing_locations(helpers)
-    exec(compile(helpers, "<terms-helpers>", "exec"), namespace)  # noqa: S102
+    _service, rules = _terms_modules()
+    namespace: dict = {}
     methods = ast.Module(body=[_function_node("withdraw_terms"), _function_node("accept_terms")],
                          type_ignores=[])
     ast.fix_missing_locations(methods)
     exec(compile(methods, "<withdraw-terms>", "exec"), namespace)  # noqa: S102
-
     api = _FakeApi()
-    api.plan_active_for_close = lambda: plan_running
+    api._terms = _terms_service(lambda: dict(store), update_prefs=update_prefs,
+                                plan_running=plan_running)
     api.withdraw_terms = types.MethodType(namespace["withdraw_terms"], api)
     api.accept_terms = types.MethodType(namespace["accept_terms"], api)
-    return api, store, writes, namespace["terms_state"]
+    return api, store, writes, lambda value: rules.terms_state(value, TEST_TERMS)
 
 
 class WithdrawTermsTests(unittest.TestCase):
@@ -2670,7 +2696,7 @@ class WithdrawTermsTests(unittest.TestCase):
         api, store, _, _ = build_withdraw_api(dict(self.ACCEPTED))
         api.withdraw_terms()
         self.assertEqual(store["relogin"], {"keep": True}, "其他偏好原样保留")
-        source = ast.unparse(_function_node("withdraw_terms"))
+        source = _terms_method_source("withdraw")
         for banned in ("_credential_store", "CREDENTIAL_FILE", "SESSION_FILE", "clear_relogin",
                        "unlink", "threading", "_log_event", "_trace"):
             self.assertNotIn(banned, source, "撤回不得碰账号密码、登录文件、线程或日志")

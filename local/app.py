@@ -64,6 +64,7 @@ from domain.common import demo_data as _demo_data
 from domain.desktop import lifecycle_rules as _lifecycle_rules
 from domain.worker import log_events as _log_events
 from domain.login import login_rules as _login_rules
+from domain.login import terms_rules as _terms_rules
 from domain.plan import plan_rules as _plan_rules
 from domain.signup import retry_rules as _retry_rules
 from domain.common import time_text as _time_text
@@ -237,24 +238,9 @@ APP_VERSION = read_version()
 TERMS_VERSION = "2026-11-30-r8"
 
 
-def terms_unknown_payload() -> dict:
-    """条款状态不可知时的统一拒绝载荷（界面据此提示重试，不猜）。"""
-    return {"ok": False, "error": "terms_required",
-            "text": "还没确认当前版本的使用条款；点「查看条款」阅读后再继续。"}
-
-
 def terms_state(prefs: dict) -> dict:
-    """条款同意快照（纯函数，供契约测试隔离求值）。
-
-    只读 ui.json 偏好里的 terms_version / terms_accepted_at 两个键：不碰
-    任何登录文件，也不把同意状态写进运行日志。bootstrap 把这份快照
-    带给界面，界面按「已同意版本 != 当前版本」判定门禁。
-    """
-    return {
-        "version": TERMS_VERSION,
-        "accepted_version": str((prefs or {}).get("terms_version") or ""),
-        "accepted_at": str((prefs or {}).get("terms_accepted_at") or ""),
-    }
+    """条款同意快照：规则在 domain.login.terms_rules，版本取本文件的 TERMS_VERSION。"""
+    return _terms_rules.terms_state(prefs, TERMS_VERSION)
 
 
 # 主程序升级后自动补装组件：先验证码识别（决定登录失效能不能自己恢复），
@@ -441,6 +427,8 @@ class Api(ApiPlanMixin, ApiLoginMixin, ApiPhoneMixin, ApiComponentsMixin, ApiDes
         # 都由它持有；_lock 只是同一对象的本地别名，旧字段名见下方 property。
         self._coord = _coordination.Coordinator(plan_state=self._published_plan_state)
         self._lock = self._coord.lock
+        # 条款门禁：别的服务都经 _terms_gate 的晚绑定 lambda 调它，所以最先装好
+        self._terms = self._make_terms_service()
         self._login_recovery = self._make_login_recovery()
         self._init_runtime_fields("login")
         self._activity_list = self._make_activity_list()

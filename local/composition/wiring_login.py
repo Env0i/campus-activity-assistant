@@ -11,8 +11,23 @@ application / infrastructure 都不许导入 composition。每个 build_xxx(api,
 
 
 import threading
+from typing import Any
 
 from application.login.login_recovery import LoginRecovery
+from application.login.terms_service import TermsPorts, TermsService
+
+
+def build_terms_service(api: Any, ns: Any) -> TermsService:
+    # 条款授权：版本、演示模式、偏好读写与时间都经 ns 现取，测试按 app.X 打的补丁照常生效
+    ports: TermsPorts = {
+        "demo": lambda: ns.DEMO,
+        "version": lambda: ns.TERMS_VERSION,
+        "load_prefs": lambda: ns.load_prefs(),
+        "update_prefs": lambda values: ns.update_prefs(values),
+        "now_text": lambda: ns.time.strftime("%Y-%m-%d %H:%M:%S", ns.time.localtime()),
+        "plan_active": lambda: api.plan_active_for_close(),
+    }
+    return TermsService(ports=ports)
 
 
 def build_relay_service(api, ns):
