@@ -193,6 +193,7 @@ ui/（WebView 界面）→ app.py（Api 外观/组合根入口）→ application
 | infrastructure | `components/component_packages`（及 `component_manifest`/`component_storage`/`component_transactions`/`component_artifacts`/`component_cloudflared`） | 高级组件清单校验、事务锁与回收、旧单体换位、schema2 资产缓存与组提交、`cloudflared` 自检与存储；`component_packages` 为对外门面 | app、advanced_features、tunnel_manager、发版脚本 | domain + infrastructure |
 | infrastructure | `desktop/webview_mime` | 把 .js 显式登记为 text/javascript（标准库 mimetypes），压过 Windows 注册表可能记下的 text/plain——模块脚本严格要求 JavaScript 类型，类型不对整张模块图都不加载 | infrastructure 包导入时调用一次（拆 Api、起窗代码搬出 app.py 后改为起窗前显式调用） | 无 |
 | infrastructure | `school/score_queries` | 四个只读接口（学期、成绩单、加减分明细、我的活动）的路径与回包映射，只留分数有关字段 | worker 的 score 子命令 | domain 的分数口径 |
+| infrastructure | `update/component_release` | 按版本标签取发布清单、解析组件资产，把限速、没发布、超时、网络、清单不可用分开报 | app.Api._resolve_component_asset（同名转发） | update_check 与组件中文名由调用方传入 |
 | interface | `app.py` | Api 的类声明与少数固定方法（构造、帮助、许可证、偏好保存、单场计划任务）、条款版本号与启动入口、main；composition root 入口：装配体经 `local/composition/` 向 domain/application 注入 signup_plan 纯函数、time_contract 换算、business_clock 异常类型 | pywebview / 测试 | 全部下层（裸名注入缝保持 app.X 可替换） |
 | interface | `ui/state/**` | 状态仓库 S 与纯投影（clock/plan/login/filters/labels/time/task-display/terms） | controllers/views | 仍引用上层名字的存量例外记在 `tools/code_shape/ui_layer_allow.json`，只减不增（如 state/clock.js 调 views/list.js 的 `render`）；过渡期起，迁成模块的状态文件在 `ui/features/<功能>/state*.js`（首个是 features/terms/state.js），模块的层规则与检查见 `tools/code_shape/README.md` 的 ui_modules.mjs |
 | interface | `ui/controllers/**` | 用例编排与桥接（bridge/refresh/terms/prefs/tick） | app.js 事件绑定 | state + api()；terms controller 与 `ui/features/update/actions.js` 零 DOM（结构契约测试守护）；时钟手动校准与本机快照轮询位于 `ui/features/clock/actions.js`；计划栏与浏览器登录的编排已迁成模块，见 `ui/features/plan/actions*.js` 与 `ui/features/login/actions-browser.js`，入口 `main.js` 与过渡名单 `legacy-globals.js` 不限层；模块的层规则与检查见 `tools/code_shape/README.md` |
@@ -289,7 +290,7 @@ controller/view DOM 分离不在本轮范围。
 - **更新与组件下载只走 Release 资产直链**：`local/infrastructure/update/update_check.py` 读
   `releases/latest/download/manifest.json`（检查更新）与
   `releases/download/v<版本>/manifest.json`（已知版本下载组件），不再请求 `api.github.com`。
-  未登录接口按出口 IP 限 60 次/小时，共享代理出口很容易打满并返回 403。
+  未登录接口按出口 IP 限 60 次/小时，共享代理出口很容易打满并返回 403。已知版本的组件资产解析与错误分类在 `local/infrastructure/update/component_release.py`。
 - **校验不减少**：两份清单都要求版本/标签与请求一致，资产地址必须是本仓库
   `releases/download/<tag>/<name>`；大小与 SHA-256 仍逐项核对。
 - 代理设置项暂不提供：这些请求跟随系统代理与环境变量；遇到 PAC 或只在浏览器里开代理的环境，先按运行记录里的失败原因排查。
@@ -382,7 +383,7 @@ controller/view DOM 分离不在本轮范围。
 - **登录态单一写入口**：`grab.py` 的 `save_session` 用进程内锁 + `session.json.lock`
   跨进程锁；命令行登录、手机重登中继、`storage_state.json` 双文件事务都走它（命令行登录与中继登录的编排在 `application/worker/` 的 `worker_login.py`）。
 - **日志**：`log_event` 每行带北京时间、级别、来源、活动 ID、事件名；`grab.log`
-  超过 5 MB 轮转成 `grab.log.1…5`；界面进程的自动登录事件也追加到同一份日志。文件锁、轮转、降级输出与追加写入实现在 `local/infrastructure/worker/worker_log.py`，`grab.py` 经调用时转发注入路径、上限与业务时钟。
+  超过 5 MB 轮转成 `grab.log.1…5`；界面进程的自动登录事件也追加到同一份日志（`worker_log.append_event_line`：只拿同一把 grab.log.lock、不轮转）。文件锁、轮转、降级输出与追加写入实现在 `local/infrastructure/worker/worker_log.py`，`grab.py` 经调用时转发注入路径、上限与业务时钟。
 
 ### 计划运行中追加场次与防睡眠（第一批，决策 019）
 

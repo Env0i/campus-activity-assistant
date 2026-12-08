@@ -122,6 +122,31 @@ def append_log_line_unlocked(line, *, log_file, note_fn) -> None:
         note_fn("[log] 写日志文件失败（%s）：%s" % (type(exc).__name__, line))
 
 
+def append_event_line(line, *, ensure_dir_fn, log_lock_file, log_file,
+                      acquire_fn, release_fn, note_fn) -> None:
+    """界面进程往 grab.log 追加一行事件，不轮转。
+
+    追加前先拿 grab.log.lock（最多等 2 秒）：worker 的轮转也在同一把锁里，否则轮转会
+    把刚写的行挪走。任何一步失败都只经 note_fn 打到 stderr，绝不往上抛。
+    """
+    lock_handle = None
+    locked = False
+    try:
+        ensure_dir_fn()
+        lock_handle = open(log_lock_file, "a+b")
+        acquire_fn(lock_handle, 2.0)
+        locked = True
+        with open(log_file, "a", encoding="utf-8") as handle:
+            handle.write(line + "\n")
+    except Exception as exc:  # noqa: BLE001 - 日志写不进去不能拖垮登录
+        note_fn("[log] 写日志文件失败（%s）：%s" % (type(exc).__name__, line))
+    finally:
+        if locked:
+            release_fn(lock_handle)
+        if lock_handle is not None:
+            lock_handle.close()
+
+
 def write_log(msg, *, ensure_dir_fn, school_time_text_fn, business_now_fn,
               lock_ctx_fn, rotate_fn, log_file, append_fn, note_fn) -> None:
     """写一行带北京时间戳的运行日志：按临界区先后确保目录、持锁轮转并追加、打印标准输出。"""

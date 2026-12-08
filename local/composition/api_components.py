@@ -20,6 +20,7 @@ from __future__ import annotations
 from composition import wiring_components as _wiring_components
 from composition import wiring_desktop as _wiring_desktop
 from composition.app_helpers import _app_mod
+from infrastructure.update import component_release as _component_release
 
 
 class ApiComponentsMixin:
@@ -55,53 +56,14 @@ class ApiComponentsMixin:
     # ---------- 可选高级功能与本机凭据 ------------------------------------
     def _resolve_component_asset(self, version: str,
                                  feature: str = "") -> dict:
-        """解析 Release 里的组件资产（网络只在用户点下载时用）。
+        """解析 Release 里的组件资产（网络只在用户点下载时用），实现在 infrastructure.update.component_release。
 
-        `application` 层不允许直接 import `update_check`（分层契约），所以这层
-        网络与错误分类留在 composition root：拿不到、清单不对、限速必须分开说。
+        不读 Api 的任何字段：发版与更新测试直接拿 Api.__new__ 出来的空实例调它。
         """
         ns = _app_mod()
-        feature = feature or ns._advanced_features.PHONE_CONTROL
-        try:
-            ns._update_check.parse_version(version)
-            # G1：按标签拼清单直链，不请求 api.github.com（未登录接口按出口 IP 限流）
-            raw_manifest = ns._update_check._fetch_bytes(
-                ns._update_check.tag_manifest_url(version), ns._update_check.MAX_MANIFEST_BYTES,
-                "TianSoftActivityPreRegistration-component-manifest")
-            payload = ns._update_check.payload_from_manifest(raw_manifest, version)
-            split_verdict = ns._update_check.resolve_component_assets(
-                payload, version, raw_manifest, feature)
-            verdict = ns._update_check.resolve_component_asset(
-                payload, version, raw_manifest, feature)
-            if split_verdict.get("state") == "available":
-                return {"ok": True, "assets": split_verdict["assets"],
-                        "asset": verdict.get("asset") if verdict.get("state") == "available" else None}
-        except ns.HTTPError as exc:
-            if exc.code in (403, 429):
-                return {"ok": False, "error": "rate_limited",
-                        "text": "GitHub 暂时限制了查询次数，过一会再试，或到发布页手动下载。"}
-            if exc.code == 404:
-                return {"ok": False, "error": "no_component",
-                        "text": "这个版本没有发布%s组件包。" % ns._component_title(feature)}
-            return {"ok": False, "error": "http_error",
-                    "text": "GitHub 暂时无法响应，请稍后重试。"}
-        except (TimeoutError, ns.socket.timeout):
-            return {"ok": False, "error": "timeout", "text": "查询组件包信息超时，请重试。"}
-        except ns.URLError as exc:
-            code = ("timeout" if isinstance(exc.reason, (TimeoutError, ns.socket.timeout))
-                    else "network_error")
-            return {"ok": False, "error": code, "text": "暂时连不上 GitHub，请检查网络后重试。"}
-        except (ValueError, UnicodeError, TypeError):
-            return {"ok": False, "error": "manifest_invalid",
-                    "text": "组件包清单不可用，已停止下载。"}
-        except OSError:
-            return {"ok": False, "error": "network_error",
-                    "text": "暂时连不上 GitHub，请检查网络后重试。"}
-        if verdict.get("state") != "available":
-            return {"ok": False,
-                    "error": str(verdict.get("error_code") or verdict.get("state") or "no_component"),
-                    "text": str(verdict.get("text") or "组件包不可用。")}
-        return {"ok": True, "asset": verdict["asset"]}
+        return _component_release.resolve_component_asset(
+            version, feature or ns._advanced_features.PHONE_CONTROL,
+            update_check=ns._update_check, title_of=ns._component_title)
 
     def _install_downloaded_component(self, archive, key, *, root=None):
         return self._component_actions.replace_downloaded(key, archive, root=root)
