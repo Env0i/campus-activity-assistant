@@ -2,11 +2,31 @@
 """电脑端单场取消：占位、执行与活动列表回写。"""
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping
+from typing import Any, TypedDict
+
+from application.ports import EventEmitPort
 from domain.signup import cancel_rules
 
 
+class SignupCancellationPorts(TypedDict):
+    """取消报名端口表（build_signup_cancellation 提供）。"""
+
+    terms_gate: Callable[[], dict[str, Any] | None]
+    run: Callable[[str], dict[str, Any]]
+    after: Callable[[str], object]
+    emit: EventEmitPort
+    demo: Callable[[], bool]
+    worker_problem: Callable[[], str]
+    diagnose_problem: Callable[[str], object]
+    diagnose_error: Callable[[Exception], object]
+    worker: Callable[[str], dict[str, Any]]
+    closing_error: type[BaseException]
+
+
 class SignupCancellation:
-    def __init__(self, *, lock, coordination, activity_list, ports, busy_text):
+    def __init__(self, *, lock: Any, coordination: Any, activity_list: Any,
+                 ports: SignupCancellationPorts, busy_text: Mapping[str, str]) -> None:
         self._lock = lock
         self._coord = coordination
         self._activity_list = activity_list

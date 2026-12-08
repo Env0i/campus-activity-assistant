@@ -15,13 +15,13 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from application.plan.auto_join_types import AutoJoinPorts
     from application.ports import PlanAdmissionPorts
+    from application.signup.signup_cancellation import SignupCancellationPorts
+    from application.worker.worker_service import WorkerServicePorts
 
 
 def build_signup_cancellation(api: Any, ns: Any) -> Any:
-    return ns._signup_cancellation.SignupCancellation(
-        lock=api._lock, coordination=api._coord, activity_list=api._activity_list,
-        busy_text=api.CANCEL_BUSY_TEXT,
-        ports={"terms_gate": lambda: api._terms_gate(),
+    ports: SignupCancellationPorts = {
+               "terms_gate": lambda: api._terms_gate(),
                "run": lambda aid: api._cancel_signup_run(aid),
                "after": lambda aid: api._after_cancelled(aid),
                "emit": lambda kind, payload: api._emit(kind, payload),
@@ -33,13 +33,15 @@ def build_signup_cancellation(api: Any, ns: Any) -> Any:
                "worker": lambda aid: api._run(
                    ns.worker_command("cancel", "--id", aid, "--json"),
                    timeout=api.CANCEL_WORKER_TIMEOUT_S),
-               "closing_error": ns._ClosingError})
+               "closing_error": ns._ClosingError}
+    return ns._signup_cancellation.SignupCancellation(
+        lock=api._lock, coordination=api._coord, activity_list=api._activity_list,
+        busy_text=api.CANCEL_BUSY_TEXT, ports=ports)
 
 
 def build_worker_service(api: Any, ns: Any) -> Any:
-    return ns._worker_service.WorkerService(
-        lock=api._lock, coordination=api._coord, login=api._login_recovery,
-        ports={"spawn": lambda args, **kwargs: ns.spawn_owned(args, cwd=str(ns.HERE), env=ns._env(), **kwargs),
+    ports: WorkerServicePorts = {
+               "spawn": lambda args, **kwargs: ns.spawn_owned(args, cwd=str(ns.HERE), env=ns._env(), **kwargs),
                "kill_tree": lambda proc: ns._kill_tree(proc),
                "worker_problem": lambda: ns.worker_problem(),
                "problem_text": lambda problem: ns.WORKER_PROBLEM_TEXT[problem],
@@ -53,7 +55,9 @@ def build_worker_service(api: Any, ns: Any) -> Any:
                "emit": lambda kind, payload: api._emit(kind, payload),
                "observe_relay": lambda line: api._relay.observe_line(line),
                "done_result": lambda *args: ns._login_service.done_result(*args),
-               "anchor_login": lambda: api._anchor_login_success()})
+               "anchor_login": lambda: api._anchor_login_success()}
+    return ns._worker_service.WorkerService(
+        lock=api._lock, coordination=api._coord, login=api._login_recovery, ports=ports)
 
 
 def build_auto_join(api: Any, ns: Any) -> Any:

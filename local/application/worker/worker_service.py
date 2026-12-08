@@ -4,10 +4,40 @@ from __future__ import annotations
 
 import subprocess
 import threading
+from collections.abc import Callable
+from typing import Any, Protocol, TypedDict
+
+from application.ports import EventEmitPort
+
+
+class SpawnPort(Protocol):
+    """受管创建 worker 进程树：参数表按位置传，其余 Popen 关键字原样透传。"""
+
+    def __call__(self, args: list[str], **kwargs: Any) -> Any: ...
+
+
+class WorkerServicePorts(TypedDict):
+    """worker 监督端口表（build_worker_service 提供）。"""
+
+    spawn: SpawnPort
+    kill_tree: Callable[[Any], object]
+    worker_problem: Callable[[], str]
+    problem_text: Callable[[str], str]
+    busy: Callable[[], bool]
+    diagnose_problem: Callable[[str], object]
+    component_error: Callable[[Exception], str]
+    spawn_failure: type[BaseException]
+    closing_error: type[BaseException]
+    relay_tree: Callable[[Any], Any]
+    pump: Callable[[Any, str, str], object]
+    emit: EventEmitPort
+    observe_relay: Callable[[str], object]
+    done_result: Callable[[str, Any, list[str]], tuple[bool, str]]
+    anchor_login: Callable[[], object]
 
 
 class WorkerService:
-    def __init__(self, *, lock, coordination, login, ports):
+    def __init__(self, *, lock: Any, coordination: Any, login: Any, ports: WorkerServicePorts) -> None:
         self._lock = lock
         self._coord = coordination
         self._login = login

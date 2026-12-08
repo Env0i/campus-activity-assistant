@@ -5,13 +5,48 @@ from __future__ import annotations
 import json
 import threading
 import time
+from collections.abc import Callable
+from typing import Any, TypedDict
+
+from application.ports import EventEmitPort, LogSinkPort
+from domain.common.contracts import RelayState
+
+
+class LoginRecoveryPorts(TypedDict):
+    """登录检查端口表（build_login_recovery 提供）。"""
+
+    terms_gate: Callable[[str], dict[str, Any] | None]
+    do_check: Callable[[], object]
+    do_check_inner: Callable[[], object]
+    emit: EventEmitPort
+    observe_check: Callable[[str], object]
+    note_conclusion: Callable[[str], object]
+    silent_state: Callable[[], tuple[bool, Any]]
+    request_recover: Callable[[], object]
+    demo: Callable[[], bool]
+    run_check: Callable[[], dict[str, Any]]
+    closing_error: type[BaseException]
+    component_error: Callable[[Exception], str]
+    worker_problem: Callable[[str], str]
+    login_state: Callable[[], Any]
+    build_event: Callable[[Any, Any, str, str], tuple[str, Any, dict[str, Any]]]
+    last_check_fields: Callable[[dict[str, Any]], dict[str, Any]]
+    auto_view: Callable[[bool], dict[str, Any]]
+    log_event: LogSinkPort
+    push_expired: Callable[[], object]
+    post_json: Callable[[str, bytes], object]
+    relay_state: Callable[[], RelayState]
+    mark_bad: Callable[[], object]
+    clear_staged: Callable[[], object]
+    auto_snapshot: Callable[[], dict[str, Any]]
+
 
 class LoginRecovery:
-    def __init__(self, *, coordination, lock, ports):
+    def __init__(self, *, coordination: Any, lock: Any, ports: LoginRecoveryPorts) -> None:
         self._coordination = coordination
         self._lock = lock
         self._ports = ports
-        self.last_check = {}
+        self.last_check: dict[str, Any] = {}
         self.check_again = False
         self.check_request_id = ""
         self.check_last = {"request_id": "", "payload": None}

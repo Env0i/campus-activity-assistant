@@ -35,7 +35,7 @@
 
 ## 端口表的类型
 
-服务的端口表用 `TypedDict` 声明（自动加入是 `AutoJoinPorts`，计划准入是 `PlanAdmissionPorts`，条款授权是 `TermsPorts`），组合根把端口表字面量先赋给带类型的局部变量再传给构造函数；`local/composition/wiring_plan.py`（严格档）与 `wiring_login.py`（默认档，只查带注解的函数，目前是 `build_terms_service`）因此在 mypy 范围内。新增或改名端口要同时改 `TypedDict` 和接线，少一处、多一个键或 lambda 形状不对，mypy 都会报错。带关键字参数或默认参数的端口用带 `__call__` 的 `Protocol`，按位置传的参数用 `/` 限定。
+服务的端口表用 `TypedDict` 声明（自动加入是 `AutoJoinPorts`，计划准入是 `PlanAdmissionPorts`，条款授权是 `TermsPorts`，登录检查是 `LoginRecoveryPorts`，重登入口是 `ReloginEntryPorts`，取消报名是 `SignupCancellationPorts`，worker 监督是 `WorkerServicePorts`），组合根把端口表字面量先赋给带类型的局部变量再传给构造函数；`local/composition/wiring_plan.py`（严格档）与 `wiring_login.py`（默认档，只查带注解的函数，目前是 `build_terms_service`、`build_login_recovery`、`build_relogin_entry` 与 `notify_login_expired`）因此在 mypy 范围内。新增或改名端口要同时改 `TypedDict` 和接线，少一处、多一个键或 lambda 形状不对，mypy 都会报错。带关键字参数或默认参数的端口用带 `__call__` 的 `Protocol`，按位置传的参数用 `/` 限定；例外是接线里的 lambda 带 `**kwargs` 时，mypy 认不出它满足带 `/` 的签名，这种端口不加 `/`，参数名与 lambda 保持一致（如 `SpawnPort`）。
 
 组合根经 `api` 引用 Api 时，`local/tests/architecture/test_layer_boundaries.py` 的 `CompositionWiringNameTests` 静态核对 `api.<名字>`、`setattr`/`getattr`/`hasattr`/`delattr` 的字符串名字都是 Api 的成员（成员来自 Api、五个 Mixin 与十个 `*Fields` 的类体和 self 赋值），以及直接调用 Api 方法的参数个数与关键字名；不查值的类型，也不查 `api._服务.方法` 这一层，所以端口和服务的形状仍靠 `TypedDict` 与服务自己的测试。端口表改成先赋给局部变量或由辅助函数返回时，锁图守卫（`test_concurrency_guards.py` 的 `_resolve_port_table`）会还原它；换成别的写法时要同时教会它，否则端口锁追踪会静默变成空集，`ScannerSelfTests` 里有一道用例逐组核对。
 

@@ -17,7 +17,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from application.ports import CoordinationPort, LockPort, LoginRecoveryPort
+from application.ports import CoordinationPort, LockPort, LoginRecoveryPort, ReloginEntryPorts
 from domain.common.contracts import RelayState, ReloginResult
 from domain.common.errors import (
     ERR_BUSY,
@@ -35,7 +35,7 @@ class ReloginEntry:
 
     def __init__(self, *, coordination: CoordinationPort, lock: LockPort,
                  login_recovery: LoginRecoveryPort, credential_lock: LockPort,
-                 ports: dict[str, Any]) -> None:
+                 ports: ReloginEntryPorts) -> None:
         self._coord = coordination
         self._lock = lock
         self._login = login_recovery

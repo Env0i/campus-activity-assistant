@@ -10,11 +10,12 @@ application / infrastructure 都不许导入 composition。每个 build_xxx(api,
 """
 
 
-import threading
 from typing import Any
 
-from application.login.login_recovery import LoginRecovery
+from application.login.login_recovery import LoginRecovery, LoginRecoveryPorts
+from application.login.relogin_entry import ReloginEntry
 from application.login.terms_service import TermsPorts, TermsService
+from application.ports import ReloginEntryPorts
 
 
 def build_terms_service(api: Any, ns: Any) -> TermsService:
@@ -72,22 +73,14 @@ def notify_login_expired(api, ns) -> None:
         return
     emit = getattr(api, "_emit", lambda *_a: None)
     post_json = ns._feishu_webhook_post.post_json
-    recovery = getattr(api, "_login_recovery", None)
-    if recovery is not None:
-        if recovery.claim_expired_push():
-            recovery.push_expired(webhook=webhook, emit=emit, post_json=post_json)
-        return
-    if getattr(api, "_expiry_pushed", False):
-        return
-    api._expiry_pushed = True
-    LoginRecovery(coordination=None, lock=threading.Lock(),
-                  ports={"post_json": post_json}).push_expired(webhook=webhook, emit=emit)
+    recovery = api._login_recovery
+    if recovery.claim_expired_push():
+        recovery.push_expired(webhook=webhook, emit=emit, post_json=post_json)
 
 
-def build_login_recovery(api, ns):
-    return ns._login_recovery.LoginRecovery(
-        coordination=api._coord, lock=api._lock,
-        ports={"terms_gate": lambda request_id: api._terms_gate(request_id),
+def build_login_recovery(api: Any, ns: Any) -> LoginRecovery:
+    ports: LoginRecoveryPorts = {
+               "terms_gate": lambda request_id: api._terms_gate(request_id),
                "do_check": lambda: api._do_check(),
                "do_check_inner": lambda: api._do_check_inner(),
                "emit": lambda kind, payload: api._emit(kind, payload),
@@ -111,14 +104,13 @@ def build_login_recovery(api, ns):
                "relay_state": lambda: api._relay.state(),
                "mark_bad": lambda: ns._credential_store.mark_bad(ns.CREDENTIAL_FILE),
                "clear_staged": lambda: api._relay.clear_staged(),
-               "auto_snapshot": lambda: api._auto_relogin.snapshot()})
+               "auto_snapshot": lambda: api._auto_relogin.snapshot()}
+    return ns._login_recovery.LoginRecovery(coordination=api._coord, lock=api._lock, ports=ports)
 
 
-def build_relogin_entry(api, ns):
-    return ns._relogin_entry.ReloginEntry(
-        coordination=api._coord, lock=api._lock,
-        login_recovery=api._login_recovery, credential_lock=api._credential_lock,
-        ports={"terms_gate": lambda: api._terms_gate(),
+def build_relogin_entry(api: Any, ns: Any) -> ReloginEntry:
+    ports: ReloginEntryPorts = {
+               "terms_gate": lambda: api._terms_gate(),
                "emit": lambda kind, payload: api._emit(kind, payload),
                "log_event": lambda *args, **kwargs: api._log_event(*args, **kwargs),
                "relay": lambda: api._relay,
@@ -148,4 +140,7 @@ def build_relogin_entry(api, ns):
                "refresh_check": lambda: ns.threading.Thread(
                    target=api.check, daemon=True).start(),
                "wait_s": lambda: ns.RELOGIN_WAIT_S,
-               "manual_after": lambda: ns._MANUAL_RELOGIN_AFTER})
+               "manual_after": lambda: ns._MANUAL_RELOGIN_AFTER}
+    return ns._relogin_entry.ReloginEntry(
+        coordination=api._coord, lock=api._lock,
+        login_recovery=api._login_recovery, credential_lock=api._credential_lock, ports=ports)

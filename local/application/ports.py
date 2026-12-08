@@ -126,3 +126,34 @@ class PlanAdmissionPorts(TypedDict):
     keep_awake: Callable[[], Any]
     reserved_rows: Callable[..., list[dict[str, Any]]]
     notify_done: Callable[[Any], Any]
+
+
+class ReloginEntryPorts(TypedDict):
+    """重登入口端口表（build_relogin_entry 提供）。"""
+
+    terms_gate: Callable[[], dict[str, Any] | None]
+    emit: EventEmitPort
+    log_event: LogSinkPort
+    # 中继对象的方法形状见 LoginRelayPort；本服务的公开返回仍按 dict 声明，这里先不收紧
+    relay: Callable[[], Any]
+    monitor: Callable[[], AutoReloginPort]
+    plan: Callable[[], PlanCoordinatorPort | None]
+    demo: Callable[[], bool]
+    load_prefs: Callable[[], Any]
+    ocr_ready: Callable[[Any], bool]
+    has_credentials: Callable[[], bool]
+    load_credentials: Callable[[], dict[str, Any]]
+    save_credentials: Callable[[str, str], object]
+    clear_credentials: Callable[[], object]
+    credentials_bad: Callable[[], bool]
+    store_available: Callable[[], bool]
+    worker_command: Callable[[str], Any]
+    clock_now: Callable[[], float]
+    epoch_of: Callable[[dict[str, Any]], float | None]
+    clock_bounds: Callable[[], tuple[float, float]]
+    session_token: Callable[[], str]
+    save_anchor: Callable[[str, float, float], object]
+    note_origin: Callable[[str], object]
+    refresh_check: Callable[[], object]
+    wait_s: Callable[[], float]
+    manual_after: Callable[[], int]
