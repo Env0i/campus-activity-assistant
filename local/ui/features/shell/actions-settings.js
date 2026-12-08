@@ -18,7 +18,7 @@ import { paintOcrDownload } from "../components/view-ocr.js";
 import { paintFeishuRow } from "./view-feishu.js";
 import { paintAutoJoinSettings } from "./view-auto-join.js";
 import { paintAutostartRow } from "./view-autostart.js";
-import { mergeAutoJoinState } from "../plan/state-auto-join.js";
+import { applyAutoJoinState } from "../plan/state-auto-join.js";
 
 function applyAutostartPayload(st) {
   if (!st || typeof st !== "object" || typeof S === "undefined") return;
@@ -40,7 +40,7 @@ export function refreshPrereqStates(options) {
   const tasks = [
     api("auto_join_state").then((st) => {
       if (st && st.ok && typeof S !== "undefined") {
-        S.autoJoin = mergeAutoJoinState(S.autoJoin, { state: st });
+        applyAutoJoinState({ state: st });
         if (typeof paintAutoJoinSettings === "function") paintAutoJoinSettings();
         if (typeof paintBanners === "function") paintBanners();
         if (typeof render === "function") render();

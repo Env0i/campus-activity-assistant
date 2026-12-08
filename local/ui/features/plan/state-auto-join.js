@@ -1,6 +1,7 @@
 import { S } from "../shell/state-store.js";
 import { toTs } from "../shell/state-time.js";
-/* 按规则自动加入的纯状态投影（只读状态与活动数据，不碰 DOM、不发请求）。 */
+/* 按规则自动加入的状态投影与 S.autoJoin 的唯一写入方（只读写状态与活动数据，
+ * 不碰 DOM、不发请求；别的模块只读 S.autoJoin，改它一律经本文件下面几个函数）。 */
 import { availableTypes, normalizeTypeFilter } from "../list/state-types.js";
 
 export const DEFAULT_AUTO_JOIN_SETTINGS = {
@@ -58,6 +59,57 @@ export function mergeAutoJoinState(prev, incoming) {
     appendManyPending: String(base.appendManyPending || ""),
     appendSkipped: base.appendSkipped && typeof base.appendSkipped === "object" ? Object.assign({}, base.appendSkipped) : {},
   };
+}
+
+/* 界面侧只存在内存里的五个字段：在途标记、撞时间提问、一次加入的在途与跳过原因。
+ * 新加界面侧字段要同时加进 mergeAutoJoinState 与这份名单，否则一次后端推送就会冲掉；
+ * clashAskId 是已知例外，mergeAutoJoinState 现在不保留它，后端一推送提问就收起，
+ * 这是现状不是这里的疏漏。 */
+const AUTO_JOIN_UI_KEYS = ["askDropOpen", "clashAskId", "appendPendingId", "appendManyPending", "appendSkipped"];
+
+/* 取一个可写的自动加入对象：状态缺失或不是对象时先兜底成空对象。 */
+function ensureAutoJoin() {
+  if (!S.autoJoin || typeof S.autoJoin !== "object") S.autoJoin = {};
+  return S.autoJoin;
+}
+
+/* 后端推来的自动加入状态：payload 原样透传，带 state 的包装与裸状态两种形状
+ * 都由 mergeAutoJoinState 自己认。 */
+export function applyAutoJoinState(payload) {
+  S.autoJoin = mergeAutoJoinState(S.autoJoin, payload);
+}
+
+/* 界面侧状态只认名单里的键：patch 没带的键不动，名单外的键忽略。
+ * 后端推来的字段只经 applyAutoJoinState 合并，在途、提问与跳过原因才走这里。 */
+export function setAutoJoinUi(patch) {
+  if (!patch || typeof patch !== "object") return;
+  const aj = ensureAutoJoin();
+  AUTO_JOIN_UI_KEYS.forEach((key) => {
+    if (Object.prototype.hasOwnProperty.call(patch, key)) aj[key] = patch[key];
+  });
+}
+
+/* 记下被规则场次顶掉勾选的卡片：activityId → {ruleId, name}，用户重新勾上才清。 */
+export function markRuleReplaced(activityId, row) {
+  const aj = ensureAutoJoin();
+  if (!aj.ruleReplaced || typeof aj.ruleReplaced !== "object") aj.ruleReplaced = {};
+  aj.ruleReplaced[String(activityId)] = row;
+}
+
+/* 重新勾上时清掉旧的顶替记录；没有记录就什么也不做。 */
+export function clearRuleReplaced(activityId) {
+  const aj = S.autoJoin;
+  if (!aj || !aj.ruleReplaced || typeof aj.ruleReplaced !== "object") return;
+  delete aj.ruleReplaced[String(activityId)];
+}
+
+/* 横幅「知道了」：记下本次运行内已读的通知编号，不落盘。 */
+export function dismissAutoJoinBanner(noticeId) {
+  const id = String(noticeId || "");
+  if (!id) return;
+  const aj = ensureAutoJoin();
+  if (!Array.isArray(aj.dismissedBanners)) aj.dismissedBanners = [];
+  if (aj.dismissedBanners.indexOf(id) < 0) aj.dismissedBanners.push(id);
 }
 
 export function autoJoinStatusText(aj) {

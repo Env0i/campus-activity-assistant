@@ -62,6 +62,8 @@
 
 存量例外记在 `tools/code_shape/ui_layer_allow.json`；模块的层规则由 `tools/code_shape/ui_modules.mjs` 守着（见 `tools/code_shape/README.md`）。
 
+`S.autoJoin` 只由 `local/ui/features/plan/state-auto-join.js` 写：后端推来的状态经 `applyAutoJoinState` 合并；界面侧的在途、提问与跳过原因经 `setAutoJoinUi`（只认名单里的五个键）；规则顶掉勾选的记录与横幅已读各有一个函数；别的模块只读。`local/tests/architecture/test_ui_layers.py` 按源码扫描直接赋值、自增、数组与 Map 的改写方法、`delete` 与 `Object.assign` 守着这条；借局部变量别名再写管不到，评审时要看。新加界面侧字段要同时加进 `mergeAutoJoinState` 与 `setAutoJoinUi` 的键名单，否则一次后端推送就会冲掉。
+
 ## 发版与落地页命令
 
 落地页：组装到 `dist/site/` 并本机预览。

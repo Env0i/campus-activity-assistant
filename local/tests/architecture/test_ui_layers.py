@@ -16,6 +16,7 @@ from __future__ import annotations
 """
 
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -786,6 +787,84 @@ class DesignTokensGuardTests(unittest.TestCase):
             self.assertIn("colors.missing", joined)
             self.assertIn("--hall=#000000", joined)
             self.assertIn("--r-md=9px", joined)
+
+
+class UiStateSingleWriterTests(unittest.TestCase):
+    """S.autoJoin 只由 local/ui/features/plan/state-auto-join.js 写，别的模块只读。
+
+    守的是直接写法；借局部变量别名再写管不到，评审时要看。方括号下标只认不嵌套的一层，
+    字符串字面量不去掉，这两处局限同样靠评审兜底。
+    """
+
+    ACCESS = r"(?:\.\w+|\?\.\w+|\?\.\[[^\]\n]*\]|\[[^\]\n]*\])"
+    ASSIGN = r"(?:=(?!=)|\+=|-=|\*=|/=|%=|\*\*=|<<=|>>=|&=|\|=|\^=|\|\|=|&&=|\?\?=)"
+    WRITE_PATTERNS = (
+        r"\bS\.autoJoin(?![\w$])\s*" + ASSIGN,
+        r"\bS\.autoJoin" + ACCESS + r"+(?:\s*" + ASSIGN + r"|\s*\+\+|\s*--)",
+        r"(?:\+\+|--)\s*S\.autoJoin" + ACCESS + r"*",
+        r"\bS\.autoJoin" + ACCESS + r"*(?:\.|\?\.)(?:push|pop|shift|unshift|splice|sort|reverse|set|delete|add|clear)\s*\(",
+        r"\bdelete\s+S\.autoJoin(?![\w$])",
+        r"\bObject\.assign\s*\(\s*S\.autoJoin(?![\w$])",
+    )
+    WRITE_SAMPLES = (
+        "S.autoJoin = x;",
+        'S.autoJoin.clashAskId = "";',
+        "S.autoJoin.dismissedBanners.push(id);",
+        "delete S.autoJoin.ruleReplaced[id];",
+        "S.autoJoin.appendSkipped[aid] = t;",
+        "Object.assign(S.autoJoin, p);",
+        "S.autoJoin.today += 1;",
+        "++S.autoJoin.today;",
+        "S.autoJoin.paused ||= true;",
+        "S.autoJoin?.dismissedBanners?.push(id);",
+    )
+    READ_SAMPLES = (
+        "const aj = S.autoJoin || {};",
+        "if (S.autoJoin.today === 1) go();",
+        "const rows = S.autoJoin.picked.slice();",
+        "if (S.autoJoin.today >= 1) go();",
+        "if (S.autoJoin.today !== 1) go();",
+        "delete S.autoJoinCache;",
+        "/* S.autoJoin = x */",
+        "// S.autoJoin = x",
+    )
+    STATE_MODULE = "local/ui/features/plan/state-auto-join.js"
+
+    @staticmethod
+    def _strip_comments(text):
+        def _block(match):
+            return "\n" * match.group(0).count("\n")
+        text = re.sub(r"/\*[\s\S]*?\*/", _block, text)
+        return re.sub(r"(?m)(^|\s)//[^\n]*", lambda m: m.group(1), text)
+
+    def _matches(self, line):
+        return any(re.search(pattern, line) for pattern in self.WRITE_PATTERNS)
+
+    def _scan(self):
+        ui_root = ROOT / "local" / "ui"
+        files = sorted(list(ui_root.rglob("*.js")) + list(ui_root.rglob("*.mjs")),
+                       key=lambda p: p.as_posix())
+        hits = []
+        for path in files:
+            clean = self._strip_comments(path.read_text(encoding="utf-8", errors="replace"))
+            for lineno, line in enumerate(clean.splitlines(), 1):
+                if self._matches(line):
+                    hits.append((path.relative_to(ROOT).as_posix(), lineno, line.strip()))
+        return hits
+
+    def test_only_the_state_module_writes_auto_join(self):
+        hits = [hit for hit in self._scan() if hit[0] != self.STATE_MODULE]
+        if hits:
+            detail = "\n".join("%s:%d: %s" % hit for hit in hits)
+            self.fail("以下代码直接改 S.autoJoin，请改用 state-auto-join.js 里的写入函数：\n" + detail)
+
+    def test_writer_patterns_catch_writes_and_skip_reads(self):
+        for sample in self.WRITE_SAMPLES:
+            with self.subTest(sample=sample):
+                self.assertTrue(self._matches(self._strip_comments(sample)), "应当命中：" + sample)
+        for sample in self.READ_SAMPLES:
+            with self.subTest(sample=sample):
+                self.assertFalse(self._matches(self._strip_comments(sample)), "不该命中：" + sample)
 
 
 if __name__ == "__main__":

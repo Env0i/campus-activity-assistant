@@ -2398,6 +2398,37 @@ out.push({ pending: pending, afterPush: $("#run-draft").innerHTML,
         self.assertIn("disabled", data["afterPush"], "后端状态推送不能把在途按钮重新点亮")
         self.assertEqual(data["pendingId"], "1")
 
+    def test_single_append_is_single_flight_and_resets(self):
+        data = run_js(self.PRELUDE + r'''
+let release = null;
+const calls = [];
+window.pywebview = { api: { append_to_plan: (id) => {
+  calls.push(id);
+  return new Promise((done) => { release = done; });
+} } };
+S.autoJoin = AJ();
+runPlan(); render();
+const first = appendToPlan("m1");
+const pendingId = String(S.autoJoin.appendPendingId || "");
+const second = await appendToPlan("n1");
+out.push({ pendingId: pendingId, second: second, calls: calls.slice() });
+release({ ok: true, state: Object.assign(AJ(), { today: 3 }) });
+await first;
+await flush();
+out.push({ afterId: String(S.autoJoin.appendPendingId || ""), today: S.autoJoin.today });
+window.pywebview = { api: { append_to_plan: () => Promise.reject(new Error("网断了")) } };
+appendToPlan("m1");
+await flush();
+out.push({ failedId: String(S.autoJoin.appendPendingId || "") });
+''')
+        flight, ok, failed = data
+        self.assertEqual(flight["pendingId"], "m1")
+        self.assertIsNone(flight["second"], "在途时第二次调用直接返回 null，不再发请求")
+        self.assertEqual(flight["calls"], ["m1"], "同一时刻只发一个追加请求")
+        self.assertEqual(ok["afterId"], "", "成功后清掉在途标记")
+        self.assertEqual(ok["today"], 3, "后端状态照常合并")
+        self.assertEqual(failed["failedId"], "", "失败后也清掉在途标记")
+
     def test_skipped_reason_survives_a_state_push(self):
         data = run_js(self.PRELUDE + r'''
 window.pywebview = { api: { append_many_to_plan: () => Promise.resolve(

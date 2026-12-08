@@ -14,7 +14,7 @@ import { termsLocked } from "../terms/state.js";
 import { paintChips } from "./view-chips.js";
 import { autoJoinDismiss, autoJoinLocate, autoJoinUnpick, appendManyToPlan, appendToPlan } from "../shell/actions-auto-join.js";
 import { setPlanOpen } from "../shell/view-band.js";
-import { clashWithPicked } from "../plan/state-auto-join.js";
+import { clashWithPicked, setAutoJoinUi, clearRuleReplaced } from "../plan/state-auto-join.js";
 
 export function toggleSelection(id, checked) {
   if (S.busy || S.starting) return;
@@ -44,7 +44,7 @@ export function toggleSelection(id, checked) {
     }
     /* 和规则已选撞时间：先问报哪个，不直接勾上（决策 019 第 6 条） */
     if (clashWithPicked(item, S.autoJoin)) {
-      S.autoJoin.clashAskId = String(id);
+      setAutoJoinUi({ clashAskId: String(id) });
       render();
       return;
     }
@@ -60,7 +60,7 @@ export function toggleSelection(id, checked) {
     }
     S.selected.add(String(id));
     /* 重新勾上就清掉「已按规则报」的旧记录，之后照常按时间重叠规则处理 */
-    if (S.autoJoin && S.autoJoin.ruleReplaced) delete S.autoJoin.ruleReplaced[String(id)];
+    clearRuleReplaced(id);
     S.selectionNotice = "";
   } else {
     S.selected.delete(String(id));
@@ -114,13 +114,13 @@ async function chooseClashSide(btn) {
       S.selectionNotice = "";
       setResult(null);
     }
-    if (S.autoJoin) S.autoJoin.clashAskId = "";
+    setAutoJoinUi({ clashAskId: "" });
     render();
     return;
   }
   const wasSelected = S.selected.has(id);
   if (ruleId) await autoJoinUnpick(ruleId);
-  if (S.autoJoin) S.autoJoin.clashAskId = "";
+  setAutoJoinUi({ clashAskId: "" });
   if (!wasSelected) toggleSelection(id, true);
   else render();
 }

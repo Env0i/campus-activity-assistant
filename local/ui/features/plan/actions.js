@@ -7,7 +7,7 @@ import { render } from "../shell/actions-render.js";
 /* 计划栏的编排层：写完状态统一重画、发起刷新。 */
 
 import { PLAN_TERMINAL, admitPlanEvent, closeResultPage, mergeTask, planEventOwns } from "./state.js";
-import { selectedClashesWith } from "./state-auto-join.js";
+import { selectedClashesWith, markRuleReplaced } from "./state-auto-join.js";
 import { addLog } from "../shell/view-log.js";
 import { noteStartedFromPhone, noteStartedFromRule } from "./actions-run.js";
 import { presentPlanDone, showTaskResult } from "./actions-events.js";
@@ -103,8 +103,6 @@ function applyRuleArrival(tasks, before) {
     if (!item) return;
     const lost = selectedClashesWith(item);
     if (!lost.length) return;
-    if (!S.autoJoin) S.autoJoin = {};
-    const replaced = S.autoJoin.ruleReplaced || (S.autoJoin.ruleReplaced = {});
     const ruleName = String(task.name || item.name || task.activity_id || "");
     const ruleId = String(task.activity_id || "");
     lost.forEach((picked) => {
@@ -112,7 +110,7 @@ function applyRuleArrival(tasks, before) {
       S.selected.delete(id);
       /* 规则场次自己也在草稿里：它已经进计划了，只移出草稿，不算撞时间 */
       if (id === ruleId) return;
-      replaced[id] = { ruleId: ruleId, name: ruleName };
+      markRuleReplaced(id, { ruleId: ruleId, name: ruleName });
       addLog("你勾的「" + String(picked.name || id) + "」和规则加入的「" + ruleName + "」撞时间，已取消勾选");
     });
   });

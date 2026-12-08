@@ -8,7 +8,7 @@ import { savePrefs } from "./actions-prefs.js";
 import { toggleClockPop } from "../clock/view-pop.js";
 
 /* 按规则自动加入的设置编排与事件接收。 */
-import { normalizeAutoJoinSettings, mergeAutoJoinState } from "../plan/state-auto-join.js";
+import { normalizeAutoJoinSettings, applyAutoJoinState, setAutoJoinUi, dismissAutoJoinBanner } from "../plan/state-auto-join.js";
 import { scoreGaps } from "../score/state.js";
 import { toggleTypeValue } from "../list/state-types.js";
 import { paintChips } from "../list/view-chips.js";
@@ -25,7 +25,7 @@ import { toTs } from "./state-time.js";
 
 export function receiveAutoJoin(payload) {
   if (payload && payload.reload) return refreshPrereqStates();
-  S.autoJoin = mergeAutoJoinState(S.autoJoin, payload);
+  applyAutoJoinState(payload);
   paintAutoJoinSettings();
   paintBanners();
   render();
@@ -43,7 +43,7 @@ async function submitAutoJoin(nextSettings, extra) {
   } catch (err) {
     res = { ok: false, text: "自动加入设置没保存：" + msg(err) };
   }
-  if (res && res.state) S.autoJoin = mergeAutoJoinState(S.autoJoin, res.state);
+  if (res && res.state) applyAutoJoinState(res.state);
   paintAutoJoinSettings();
   paintBanners();
   render();
@@ -65,7 +65,7 @@ function handleSwitchClick() {
     return;
   }
   if (Array.isArray(aj.picked) && aj.picked.length > 0) {
-    S.autoJoin.askDropOpen = true;
+    setAutoJoinUi({ askDropOpen: true });
     paintAutoJoinSettings();
     return;
   }
@@ -157,12 +157,12 @@ function wireAutoJoinDialogsAndTips() {
   });
   const dropCancel = $("#btn-aj-drop-cancel");
   if (dropCancel) dropCancel.addEventListener("click", () => {
-    if (S.autoJoin) S.autoJoin.askDropOpen = false;
+    setAutoJoinUi({ askDropOpen: false });
     paintAutoJoinSettings();
   });
   const dropConfirm = $("#btn-aj-drop-confirm");
   if (dropConfirm) dropConfirm.addEventListener("click", () => {
-    if (S.autoJoin) S.autoJoin.askDropOpen = false;
+    setAutoJoinUi({ askDropOpen: false });
     const cfg = normalizeAutoJoinSettings((S.autoJoin || {}).settings);
     void submitAutoJoin(Object.assign({}, cfg, { enabled: false }), { confirm_drop: true });
   });
@@ -193,14 +193,12 @@ export function appendManyToPlan() {
   const ids = items.map((item) => String(item.id));
   const names = {};
   items.forEach((item) => { names[String(item.id)] = String(item.name || item.id); });
-  /* 状态合并会重建 S.autoJoin，写这两个字段前先兜底成对象 */
-  if (!S.autoJoin || typeof S.autoJoin !== "object") S.autoJoin = {};
-  S.autoJoin.appendManyPending = "1";
-  S.autoJoin.appendSkipped = {};
+  /* 状态合并会重建自动加入对象，在途标记与跳过原因由状态层的写入函数统一兜底 */
+  setAutoJoinUi({ appendManyPending: "1", appendSkipped: {} });
   render();
   return api("append_many_to_plan", ids).then((res) => {
     const out = res || {};
-    S.autoJoin.appendManyPending = "";
+    setAutoJoinUi({ appendManyPending: "" });
     const added = Array.isArray(out.added) ? out.added.map(String) : [];
     const skipped = Array.isArray(out.skipped) ? out.skipped : [];
     const skippedMap = {};
@@ -211,7 +209,7 @@ export function appendManyToPlan() {
       const text = String((row && row.text) || "没能加进计划");
       skippedMap[aid] = text;
     });
-    S.autoJoin.appendSkipped = skippedMap;
+    setAutoJoinUi({ appendSkipped: skippedMap });
     if (added.length) logAppended(added, names);
     skipped.forEach((row) => {
       const aid = String((row && row.id) || "");
@@ -223,7 +221,7 @@ export function appendManyToPlan() {
     render();
     return res;
   }).catch((err) => {
-    S.autoJoin.appendManyPending = "";
+    setAutoJoinUi({ appendManyPending: "" });
     setResult({ ok: false, title: "没有加进计划", text: "加进计划失败：" + msg(err) });
     render();
     return null;
@@ -252,18 +250,18 @@ export function appendToPlan(activityId) {
   const id = String(activityId || "");
   if (!id || !hasBridge()) return Promise.resolve(null);
   if (String((S.autoJoin || {}).appendPendingId || "")) return Promise.resolve(null);
-  S.autoJoin.appendPendingId = id;
+  setAutoJoinUi({ appendPendingId: id });
   render();
   return api("append_to_plan", id).then((res) => {
-    S.autoJoin.appendPendingId = "";
-    if (res && res.state) S.autoJoin = mergeAutoJoinState(S.autoJoin, res.state);
+    setAutoJoinUi({ appendPendingId: "" });
+    if (res && res.state) applyAutoJoinState(res.state);
     if (res && res.ok === false && res.text) {
       setResult({ ok: false, title: "没有加进计划", text: String(res.text) });
     }
     render();
     return res;
   }).catch((err) => {
-    S.autoJoin.appendPendingId = "";
+    setAutoJoinUi({ appendPendingId: "" });
     setResult({ ok: false, title: "没有加进计划", text: "加进计划失败：" + msg(err) });
     render();
     return null;
@@ -274,8 +272,7 @@ export function appendToPlan(activityId) {
 export function autoJoinDismiss(noticeId) {
   const id = String(noticeId || "");
   if (!id || !S.autoJoin) return;
-  if (!Array.isArray(S.autoJoin.dismissedBanners)) S.autoJoin.dismissedBanners = [];
-  if (S.autoJoin.dismissedBanners.indexOf(id) < 0) S.autoJoin.dismissedBanners.push(id);
+  dismissAutoJoinBanner(id);
   paintBanners();
 }
 
