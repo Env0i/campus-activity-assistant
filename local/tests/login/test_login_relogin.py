@@ -1362,5 +1362,22 @@ class FeishuExpiredTimingTests(_ApiCase):
         self.api._push_login_expired.assert_called_once()
 
 
+class ReloginLateWiringTests(_ApiCase):
+    """经真实接线判「来不及」：开放时刻要从任务的 sign_start 换算，不能把整个任务当时间文本。"""
+
+    def test_queued_task_near_open_refuses_desktop_relogin(self):
+        open_text = "2026-11-07 09:00:00"
+        opens = self.local_app.school_epoch(open_text)
+        plan = mock.Mock()
+        plan.snapshot.return_value = {"tasks": [{"status": "queued", "sign_start": open_text}]}
+        self.api._plan = plan
+        self.addCleanup(setattr, self.api, "_plan", None)
+        self.api._clock_now = lambda: opens - 30
+        self._fake_relay()
+        # 走手输账号这一支：不碰保存的密码与本机凭据存储，门禁照样最先判
+        answer = self.api.relogin_begin(_FAKE_USER, _FAKE_PASSWORD, False)
+        self.assertEqual(answer.get("error"), "plan_late", "离开放 30 秒还在排队，电脑上不该再起手动登录")
+
+
 if __name__ == "__main__":
     unittest.main()

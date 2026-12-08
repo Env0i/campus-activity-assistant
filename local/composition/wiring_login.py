@@ -130,7 +130,7 @@ def build_relogin_entry(api: Any, ns: Any) -> ReloginEntry:
                "store_available": lambda: ns._credential_store_available(),
                "worker_command": lambda *args: ns.worker_command(*args),
                "clock_now": lambda: api._clock_now(),
-               "epoch_of": lambda text: ns.school_epoch(text),
+               "epoch_of": lambda task: ns.school_epoch(str(task.get("sign_start") or "")),
                "clock_bounds": lambda: api._clock.bounds(),
                "session_token": lambda: str(ns.json.loads(
                    ns.SESSION_FILE.read_text(encoding="utf-8")).get("token") or "").strip(),
