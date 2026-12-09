@@ -30,13 +30,15 @@ for _p in (str(LOCAL), str(TESTS)):
 
 from application.login import login_service  # noqa: E402
 from application.score import score_service  # noqa: E402
-from application.desktop import autostart_service, diagnostic_service, event_publisher, update_service  # noqa: E402
+from application.desktop import (  # noqa: E402
+    autostart_service, diagnostic_service, event_log, event_publisher, update_service)
 from application.settings import feishu_settings  # noqa: E402
 from composition import startup_background  # noqa: E402
 from composition import wiring_login  # noqa: E402
 from domain.desktop import autostart_rules, diagnostic_sanitizer  # noqa: E402
 from domain.plan import plan_rules  # noqa: E402
 from domain.plan import unfinished_plan  # noqa: E402
+from domain.worker import log_events  # noqa: E402
 from fixtures.api_threads import EmitSpy, stop_auto_relogin_on_cleanup  # noqa: E402
 from infrastructure.clock import time_contract  # noqa: E402
 from infrastructure.desktop import single_instance  # noqa: E402
@@ -147,6 +149,34 @@ class EventPublisherTests(unittest.TestCase):
         quiet.emit("check", {"state": "valid"})
         self.assertEqual(quiet_seen["phone"], [("check", stamped)])
         self.assertEqual(quiet_seen["check"], [], "没有窗口时不留终态快照")
+
+
+class EventLogTests(unittest.TestCase):
+    """日志出口：演示模式不写；学校时间取不到就退回本机时间；时间戳后接与 worker 同源的事件行。"""
+
+    def _log(self, *, demo=False, school_time=lambda: "2026-12-09 10:00:00"):
+        lines = []
+        ports = {"demo": lambda: demo, "school_time": school_time,
+                 "local_time": lambda: "LOCAL", "append_line": lines.append}
+        return event_log.EventLog(ports), lines
+
+    def test_writes_stamped_line_falls_back_and_stays_silent_in_demo(self):
+        log, lines = self._log()
+        log.write("auto_relogin_backoff", retry_in_s=30)
+        self.assertEqual(lines, ["2026-12-09 10:00:00 " + log_events.format_event_line(
+            "auto_relogin_backoff", "auto_relogin", level="INFO", fields={"retry_in_s": 30})])
+
+        def broken():
+            raise RuntimeError("clock unavailable")
+
+        fallback, fallback_lines = self._log(school_time=broken)
+        fallback.write("version_sweep", level="WARN", failed=2)
+        self.assertEqual(fallback_lines, ["LOCAL " + log_events.format_event_line(
+            "version_sweep", "auto_relogin", level="WARN", fields={"failed": 2})])
+
+        demo, demo_lines = self._log(demo=True)
+        demo.write("auto_relogin_backoff")
+        self.assertEqual(demo_lines, [], "演示模式完全离线，不写日志")
 
 
 class LoginServiceTests(unittest.TestCase):

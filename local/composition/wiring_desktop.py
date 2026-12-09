@@ -21,10 +21,12 @@ from application.desktop.clock_service import ClockService, ClockServicePorts
 from application.desktop.desktop_lifecycle import DesktopLifecycle, DesktopLifecyclePorts
 from application.desktop.desktop_window import DesktopWindow, DesktopWindowPorts
 from application.desktop.diagnostic_service import DiagnosticPorts, DiagnosticService
+from application.desktop.event_log import EventLog, EventLogPorts
 from application.desktop.event_publisher import EventPublisher, EventPublisherPorts
 from composition.wiring_autostart import program_mode
 from infrastructure.school import site_target
 from infrastructure.stores import runtime_paths
+from infrastructure.worker import worker_log as _worker_log
 
 
 def build_event_publisher(api: Any) -> EventPublisher:
@@ -38,6 +40,19 @@ def build_event_publisher(api: Any) -> EventPublisher:
         "record_phone_event": lambda kind, payload: api._phone.record_event(kind, payload),
         "window": lambda: api._window}
     return EventPublisher(ports)
+
+
+def build_event_log(api: Any, ns: Any) -> EventLog:
+    # 日志出口紧跟事件出口装；模块级名字经 ns 在调用时取，测试按 app.X 打的补丁照常生效。
+    ports: EventLogPorts = {
+        "demo": lambda: ns.DEMO,
+        "school_time": lambda: ns.school_time_text(now_fn=api._clock_now),
+        "local_time": lambda: ns.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "append_line": lambda line: _worker_log.append_event_line(
+            line, ensure_dir_fn=ns.ensure_data_dir, log_lock_file=ns.LOG_LOCK_FILE,
+            log_file=ns.LOG_FILE, acquire_fn=ns._acquire_prefs_file_lock,
+            release_fn=ns._release_prefs_file_lock, note_fn=_worker_log.stderr_note)}
+    return EventLog(ports)
 
 
 def build_desktop_lifecycle(api: Any, ns: Any) -> DesktopLifecycle:

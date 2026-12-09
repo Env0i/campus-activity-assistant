@@ -226,10 +226,10 @@ def build(testcase):
                                     "public_host": "127.0.0.1"})
 
     api = stop_auto_relogin_on_cleanup(testcase,
-                                       local_app.Api(clock=TestWallClock(), emit=mock.Mock()))
+                                       local_app.Api(clock=TestWallClock(), emit=mock.Mock(),
+                                                     log_event=lambda *args, **kwargs: None))
     monitor = getattr(api, "_auto_relogin", None)
     if monitor is not None:
         monitor.stop()
-    api._log_event = lambda *args, **kwargs: None
     api._terms_gate = lambda *args, **kwargs: None
     return api

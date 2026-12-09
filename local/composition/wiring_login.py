@@ -54,7 +54,7 @@ def build_auto_relogin(api, ns):
         eligible=lambda: api._auto_relogin_eligible(),
         state=lambda: api._relay.state(),
         paused=lambda: api._auto_relogin_paused(),
-        log=lambda *args, **kwargs: api._log_event(*args, **kwargs),
+        log=api._log_event,
         ready=lambda: api._silent_relogin_ready(),
         on_change=lambda view: api._emit("login_auto", view),
         on_failed=lambda: notify_login_expired(api, ns))
@@ -98,7 +98,7 @@ def build_login_recovery(api: Any, ns: Any) -> LoginRecovery:
                "build_event": lambda *args: ns._login_service.build_check_event(*args),
                "last_check_fields": lambda state: ns._last_check_fields(state),
                "auto_view": lambda expired: api._auto_relogin.view(expired=expired),
-               "log_event": lambda *args, **kwargs: api._log_event(*args, **kwargs),
+               "log_event": api._log_event,
                "push_expired": lambda: api._push_login_expired(),
                "post_json": lambda url, body: ns._feishu_webhook_post.post_json(url, body),
                "relay_state": lambda: api._relay.state(),
@@ -112,7 +112,7 @@ def build_relogin_entry(api: Any, ns: Any) -> ReloginEntry:
     ports: ReloginEntryPorts = {
                "terms_gate": lambda: api._terms_gate(),
                "emit": api._emit,
-               "log_event": lambda *args, **kwargs: api._log_event(*args, **kwargs),
+               "log_event": api._log_event,
                "relay": lambda: api._relay,
                "monitor": lambda: api._auto_relogin,
                "plan": lambda: api._plan,

@@ -20,7 +20,6 @@ from __future__ import annotations
 from composition import wiring_desktop as _wiring_desktop
 from composition import wiring_plan as _wiring_plan
 from composition.app_helpers import _app_mod
-from infrastructure.worker import worker_log as _worker_log
 
 
 class ApiDesktopMixin:
@@ -178,27 +177,6 @@ class ApiDesktopMixin:
         login_info.update(ns._last_check_fields(last_check))
         login_info.update(self._auto_relogin.view(expired=last_check.get("result") == "expired"))
         return login_info, ns.get_lifecycle().snapshot()
-
-    def _log_event(self, event: str, level: str = "INFO", **fields) -> None:
-        """自动登录的关键动作落盘到 grab.log（行格式与 worker 同源，见 domain.worker.log_events）。
-
-        界面进程不 import grab（冻结主程序里没有它），所以这里自己拼一行再交给
-        infrastructure.worker.worker_log.append_event_line 追加；字段先过黑名单（不带账号、
-        密码、验证码）。写失败至少打到 stderr，绝不影响登录流程本身。演示模式完全离线，不写。
-        """
-        ns = _app_mod()
-        if ns.DEMO:
-            return
-        try:
-            stamp = ns.school_time_text(now_fn=self._clock_now)
-        except Exception:
-            stamp = ns.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        line = "%s %s" % (stamp, ns._log_events.format_event_line(
-            event, "auto_relogin", level=level, fields=fields))
-        _worker_log.append_event_line(
-            line, ensure_dir_fn=ns.ensure_data_dir, log_lock_file=ns.LOG_LOCK_FILE,
-            log_file=ns.LOG_FILE, acquire_fn=ns._acquire_prefs_file_lock,
-            release_fn=ns._release_prefs_file_lock, note_fn=_worker_log.stderr_note)
 
     def front_ready(self) -> dict:
         # 仅排障：前端 boot 完成时打一声招呼，确认桥接真的通了

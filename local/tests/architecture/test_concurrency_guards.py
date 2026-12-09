@@ -687,7 +687,7 @@ LEAF_PORTS: tuple[tuple[str, str], ...] = (
     # 接线 app.py:900 now=self._clock_now → business_clock.BusinessClock.now:307，
     # 只可重入自己的 RLock（叶子，持锁期间不外调），5→叶子 是升序
     ("PhoneAccessService", "_now"),
-    # 接线 app.py:975 log=self._log_event:1949：只拿 grab.log 的跨进程文件锁（叶子）
+    # 接线 log=api._log_event（默认日志出口 EventLog.write）：只拿 grab.log 的跨进程文件锁（叶子）
     ("AutoReloginMonitor", "_log"),
     # 接线 app.py:902 log=phone_log:151：只拿 _PHONE_LOG_LOCK（等级 6 叶子）
     ("PhoneAccessService", "_log"),

@@ -910,6 +910,20 @@ class LogEventTests(_ApiCase):
         self.assertIn("elapsed_s=", text)
         self.assertNotIn(_FAKE_USER, text)
 
+    def test_injected_log_event_receives_login_chain_events(self):
+        """构造时注入的日志出口接住登录链路的事件，真实 grab.log 不再落这一行。"""
+        logged = []
+        api = stop_auto_relogin_on_cleanup(self, self.local_app.Api(
+            clock=TestWallClock(), emit=lambda kind, payload=None: None,
+            log_event=lambda event, level="INFO", **fields: logged.append(event)))
+        self.addCleanup(api.shutdown)
+        api._terms_gate = lambda: None
+        api._auto_relogin_started_at = 0.0
+        with mock.patch.object(api, "check", lambda *a, **k: None):
+            api._anchor_login_success("auto_ocr")
+        self.assertIn("auto_relogin_ok", logged)
+        self.assertNotIn("auto_relogin_ok", self._log_text())
+
     def test_monitor_backoff_is_written(self):
         logs = []
         self.api._auto_relogin._log = lambda event, **fields: logs.append(
