@@ -43,8 +43,9 @@
 
 ### 事件出口
 
-- 要收 `Api` 发出的事件，在构造时传 `Api(..., emit=收法)`：各服务的接线在构造时就拿走了事件出口，构造完再改 `api._emit` 不会生效。用例中途要换收法，就传 `fixtures/api_threads.py` 的 `EmitSpy`，再改它的 `target`。
+- 要收 `Api` 发出的事件，在构造时传 `Api(..., emit=收法)`：各服务的接线在构造时就拿走了事件出口，构造完再改 `api._emit` 不会生效。用例中途要换收法，就传 `fixtures/api_threads.py` 的 `PortSpy`，再改它的 `target`。
 - 运行日志出口同理：要静音或收日志，在构造时传 `Api(..., log_event=收法)`；只想换落盘位置，照旧按 `app.LOG_FILE` 打补丁。
+- 条款门禁也在构造时传：要放行或模拟没同意，传 `Api(..., terms_gate=替身)`，替身返回 None 即放行。接线目前仍经 lambda 晚绑定取门禁，构造后再改 `api._terms_gate` 暂时还会生效，但以后接线会改成直接拿，测试不要依赖。用例中途要换就传 `PortSpy`；要先走真实门禁，构造后把它的 `target` 设成 `api._terms.gate`。生产只有 `main()` 构造 Api，不传这个参数。
 
 ### 界面测试
 

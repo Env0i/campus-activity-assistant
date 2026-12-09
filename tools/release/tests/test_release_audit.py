@@ -12,7 +12,7 @@ from unittest import mock
 _LOCAL_DIR = Path(__file__).resolve().parents[3] / "local"
 sys.path.insert(0, str(_LOCAL_DIR / "tests"))
 sys.path.insert(0, str(_LOCAL_DIR))
-from fixtures.api_threads import stop_auto_relogin_on_cleanup
+from fixtures.api_threads import PortSpy, stop_auto_relogin_on_cleanup
 from infrastructure.components import component_packages as cp
 from domain.phone import phone_rules
 
@@ -37,7 +37,11 @@ class ApiComponentCoordinationTests(unittest.TestCase):
             patch = mock.patch.object(app, name, value)
             patch.start()
             self.addCleanup(patch.stop)
-        self.api = stop_auto_relogin_on_cleanup(self, app.Api(emit=mock.Mock()))
+        # 条款门禁默认走真实门禁；个别用例改 target 换成替身
+        self.terms_gate = PortSpy()
+        self.api = stop_auto_relogin_on_cleanup(
+            self, app.Api(emit=mock.Mock(), terms_gate=self.terms_gate))
+        self.terms_gate.target = self.api._terms.gate
         self.api._component_service = mock.Mock()
         self.api._component_service.start.return_value = {"ok": True}
 
@@ -90,7 +94,7 @@ class ApiComponentCoordinationTests(unittest.TestCase):
         self.api._start_order = []
         canceled = self.api.cancel_start_request("delayed-request")
         self.assertTrue(canceled["ok"])
-        self.api._terms_gate = mock.Mock(side_effect=AssertionError("late request passed cancel"))
+        self.terms_gate.target = mock.Mock(side_effect=AssertionError("late request passed cancel"))
         replay = self.api.start_plan([{"id": "test-only"}], request_id="delayed-request")
         self.assertTrue(replay["canceled"])
 
@@ -102,7 +106,7 @@ class ApiComponentCoordinationTests(unittest.TestCase):
         with self.api._lock:
             for index in range(40):
                 self.api._remember_start("other-%d" % index, "rejected", result={"ok":False})
-        self.api._terms_gate = mock.Mock(return_value={"ok":False})
+        self.terms_gate.target = mock.Mock(return_value={"ok":False})
         replay = self.api.start_plan([{"id":"test-only"}], request_id="delayed-request")
         self.assertTrue(replay.get("canceled"))
 

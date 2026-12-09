@@ -422,7 +422,7 @@ class Api(ApiPlanMixin, ApiLoginMixin, ApiPhoneMixin, ApiComponentsMixin, ApiDes
     # 旧字段名的显式 property + setter 由 CoordinatorFields 继承进来（含整表替换
     # `api._plan_procs = {...}`），动作代码与夹具一行不用改。
 
-    def __init__(self, clock=None, emit=None, log_event=None) -> None:
+    def __init__(self, clock=None, emit=None, log_event=None, terms_gate=None) -> None:
         # 协调对象（第一层）：唯一那把锁、关闭屏障、在途槽位与四张进程登记表
         # 都由它持有；_lock 只是同一对象的本地别名，旧字段名见下方 property。
         self._coord = _coordination.Coordinator(plan_state=self._published_plan_state)
@@ -433,8 +433,10 @@ class Api(ApiPlanMixin, ApiLoginMixin, ApiPhoneMixin, ApiComponentsMixin, ApiDes
         self._emit = emit if emit is not None else self._events.emit
         self._event_log = _wiring_desktop.build_event_log(self, _APP)
         self._log_event = log_event if log_event is not None else self._event_log.write
-        # 条款门禁：别的服务都经 _terms_gate 的晚绑定 lambda 调它，所以紧跟两个出口装好
+        # 条款门禁紧跟两个出口装好，各服务经接线取 self._terms_gate。测试要放行或拦下
+        # 就在构造时传 terms_gate；生产只有 main() 构造 Api，不传，用的是条款服务自己的门禁。
         self._terms = self._make_terms_service()
+        self._terms_gate = terms_gate if terms_gate is not None else self._terms.gate
         self._login_recovery = self._make_login_recovery()
         self._init_runtime_fields("login")
         self._activity_list = self._make_activity_list()

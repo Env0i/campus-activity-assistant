@@ -2132,7 +2132,7 @@ TEST_TERMS = "2026-11-30-r8"
 SCHOOL_METHODS = ("check", "list_activities", "login", "grab", "start_plan")
 # 手机能发起的学校动作：都经同一组 Api 方法，门禁必须在方法里而不是在手机页
 PHONE_SCHOOL_METHODS = ("check", "list_activities", "start_plan", "phone_relogin_begin")
-HELPER_METHODS = ("_terms_gate", "_remember_start", "_start_replay")
+HELPER_METHODS = ("_remember_start", "_start_replay")
 # 明确不在门禁范围内的公开桥接：停止/取消、帮助、数据目录、更新检查、偏好与同意
 NON_SCHOOL_METHODS = ("stop_plan", "cancel_task", "cancel_start_request",
                       "help", "open_data", "check_update", "save_prefs",
@@ -2336,6 +2336,8 @@ def build_api(prefs: dict, demo: bool = False) -> _FakeApi:
     api._terms = _terms_service(lambda: dict(prefs or {}), demo=demo)
     for name in HELPER_METHODS + SCHOOL_METHODS:
         setattr(api, name, types.MethodType(namespace[name], api))
+    # 门禁是 Api 构造时决定的实例属性，生产默认就是条款服务自己的 gate
+    api._terms_gate = api._terms.gate
     services = ast.Module(body=[_school_action_node("check"), _school_action_node("list_activities")],
                           type_ignores=[])
     ast.fix_missing_locations(services)

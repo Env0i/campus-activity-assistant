@@ -32,7 +32,7 @@ import grab  # noqa: E402
 from infrastructure.clock import time_contract  # noqa: E402
 from domain.signup import cancel_rules  # noqa: E402
 from domain.phone import phone_rules  # noqa: E402
-from fixtures.api_threads import stop_auto_relogin_on_cleanup  # noqa: E402
+from fixtures.api_threads import PortSpy, stop_auto_relogin_on_cleanup  # noqa: E402
 from fixtures.business_clock import FakeBusinessClock  # noqa: E402
 
 NOW = 1793100000.0     # 假「北京时间」锚点（与真实系统日期无关）
@@ -484,8 +484,11 @@ class ApiCancelSignupTests(unittest.TestCase):
 
     def setUp(self):
         self.events = []
+        # 条款门禁替身：target 为空即放行，个别用例改 target 模拟没同意条款
+        self.terms_gate = PortSpy()
         self.api = stop_auto_relogin_on_cleanup(self, local_app.Api(
-            emit=lambda kind, payload: self.events.append((kind, payload))))
+            emit=lambda kind, payload: self.events.append((kind, payload)),
+            terms_gate=self.terms_gate))
         self.api._activities = {"act-signed": dict(self.ACTIVITY), "act-open": dict(self.OTHER)}
         self.run_calls = []
         self.worker_reply = {"code": 0, "out": "", "stderr": "",
@@ -494,7 +497,6 @@ class ApiCancelSignupTests(unittest.TestCase):
             mock.patch.object(local_app, "DEMO", False),
             mock.patch.object(local_app, "worker_problem", lambda: ""),
             mock.patch.object(local_app, "worker_command", lambda *a: ["W"] + list(a)),
-            mock.patch.object(self.api, "_terms_gate", lambda request_id="": None),
             mock.patch.object(self.api, "_run", self._fake_run),
         ]
         for patch in patches:
@@ -529,8 +531,8 @@ class ApiCancelSignupTests(unittest.TestCase):
 
     def test_terms_gate_blocks_before_anything(self):
         gate = {"ok": False, "error": "terms_required", "text": "还没确认条款"}
-        with mock.patch.object(self.api, "_terms_gate", lambda request_id="": dict(gate)):
-            got = self.api.cancel_signup("act-signed")
+        self.terms_gate.target = lambda request_id="": dict(gate)
+        got = self.api.cancel_signup("act-signed")
         self.assertFalse(got["ok"])
         self.assertEqual(got["kind"], "precheck_failed")
         self.assertEqual(got["reason"], "terms_required")

@@ -39,7 +39,7 @@ from domain.desktop import autostart_rules, diagnostic_sanitizer  # noqa: E402
 from domain.plan import plan_rules  # noqa: E402
 from domain.plan import unfinished_plan  # noqa: E402
 from domain.worker import log_events  # noqa: E402
-from fixtures.api_threads import EmitSpy, stop_auto_relogin_on_cleanup  # noqa: E402
+from fixtures.api_threads import PortSpy, stop_auto_relogin_on_cleanup  # noqa: E402
 from infrastructure.clock import time_contract  # noqa: E402
 from infrastructure.desktop import single_instance  # noqa: E402
 from infrastructure.stores import unfinished_plan_store  # noqa: E402
@@ -473,7 +473,7 @@ class PhoneChannelPreferenceTests(unittest.TestCase):
         ):
             patch.start()
             self.addCleanup(patch.stop)
-        self.emit_spy = EmitSpy()
+        self.emit_spy = PortSpy()
         self.api = stop_auto_relogin_on_cleanup(self, local_app.Api(emit=self.emit_spy))
         self.api._phone = FakePhoneService()
 
@@ -1567,7 +1567,9 @@ class PhoneReloginTakeoverTests(unittest.TestCase):
         ):
             patch.start()
             self.addCleanup(patch.stop)
-        self.api = stop_auto_relogin_on_cleanup(self, local_app.Api())
+        # 条款门禁放行：DEMO 为 True 时真实门禁本来就放行，_allow_begin 关掉 DEMO 后也要放行
+        self.api = stop_auto_relogin_on_cleanup(
+            self, local_app.Api(terms_gate=lambda *a, **k: None))
         self.api._phone = FakePhoneService()
         self.addCleanup(self.api.shutdown)
 
@@ -1639,7 +1641,6 @@ class PhoneReloginTakeoverTests(unittest.TestCase):
         patch = mock.patch.object(self.local_app, "DEMO", False)
         patch.start()
         self.addCleanup(patch.stop)
-        self.api._terms_gate = lambda: None
 
     def test_begin_does_not_open_a_second_flow_while_auto_is_running(self):
         self._allow_begin()
@@ -1699,7 +1700,6 @@ class PhoneReloginTakeoverTests(unittest.TestCase):
         self.assertTrue(fired.wait(2.0), "重登成功后必须触发一次登录检查")
 
     def test_a_check_that_arrives_mid_flight_runs_once_more(self):
-        self.api._terms_gate = lambda *a, **k: None
         calls = []
         gate = threading.Event()
 
@@ -2957,7 +2957,8 @@ class OnceCredentialAutoReloginTests(unittest.TestCase):
             self.addCleanup(patch.stop)
         self.events = []
         self.api = stop_auto_relogin_on_cleanup(self, local_app.Api(
-            emit=lambda kind, payload: self.events.append((kind, payload))))
+            emit=lambda kind, payload: self.events.append((kind, payload)),
+            terms_gate=lambda: None))
         self.api._phone = FakePhoneService()
         self.addCleanup(self.api.shutdown)
         # 构造完才放开 DEMO：自动登录在演示模式下一律没资格。这个补丁最后登记、
@@ -2965,7 +2966,6 @@ class OnceCredentialAutoReloginTests(unittest.TestCase):
         demo = mock.patch.object(local_app, "DEMO", False)
         demo.start()
         self.addCleanup(demo.stop)
-        self.api._terms_gate = lambda: None
         self.workers = []
         self._wire_relay(self.api._relay)
 
@@ -4935,19 +4935,18 @@ class ScoreBridgeContractTests(unittest.TestCase):
     # 学校口径的固定时刻（东八区 09:05），不读本机墙钟
     NOW = datetime(2026, 12, 1, 9, 5, tzinfo=time_contract.SCHOOL_TZ).timestamp()
 
-    def _api(self):
+    def _api(self, **kwargs):
         import app as local_app
-        return local_app, stop_auto_relogin_on_cleanup(self, local_app.Api())
+        return local_app, stop_auto_relogin_on_cleanup(self, local_app.Api(**kwargs))
 
     def _real_mode(self, run_worker, plan=None):
         """真实模式：接线照旧，只把进程与时钟两处边界换成替身。"""
-        local_app, api = self._api()
+        local_app, api = self._api(terms_gate=lambda *args, **kwargs: None)
         for patch in (
             mock.patch.object(local_app, "DEMO", False),
             mock.patch.object(local_app, "worker_problem", lambda: ""),
             mock.patch.object(local_app, "worker_command",
                               lambda *args: ["fake-worker"] + list(args)),
-            mock.patch.object(api, "_terms_gate", lambda *args, **kwargs: None),
             mock.patch.object(api, "_run", run_worker),
             mock.patch.object(api, "_clock_now", lambda: self.NOW),
         ):
@@ -5019,7 +5018,8 @@ class ProcessBoundaryCommandTests(unittest.TestCase):
 
     def _real_mode(self):
         import app as local_app
-        api = stop_auto_relogin_on_cleanup(self, local_app.Api())
+        api = stop_auto_relogin_on_cleanup(
+            self, local_app.Api(terms_gate=lambda *args, **kwargs: None))
         seen = []
 
         def spawn(args, **kwargs):
@@ -5033,7 +5033,6 @@ class ProcessBoundaryCommandTests(unittest.TestCase):
             mock.patch.object(local_app, "DEMO", False),
             mock.patch.object(local_app, "worker_problem", lambda: None),
             mock.patch.object(local_app, "spawn_owned", spawn),
-            mock.patch.object(api, "_terms_gate", lambda *args, **kwargs: None),
             mock.patch.object(api, "_clock_now", lambda: self.NOW),
         ):
             patch.start()

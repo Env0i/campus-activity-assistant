@@ -37,10 +37,6 @@ class ApiLoginMixin:
     def _make_terms_service(self):
         return _wiring_login.build_terms_service(self, _app_mod())
 
-    # ---------- 条款授权（学校动作的最终防线，实现在 application.login.terms_service） ----------
-    def _terms_gate(self, request_id: str = "") -> "dict | None":
-        return self._terms.gate(request_id)
-
     # ---------- 重登入口与自动重登门（实现在 application.login.relogin_entry） ----------
     # 这些名字是 AutoReloginMonitor、手机动作表与谁挡谁矩阵的接线点，这里只保留
     # 三行以内的转发；状态归属与逐条判断见该服务与 domain/login/login_rules 的纯函数。

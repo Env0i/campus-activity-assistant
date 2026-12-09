@@ -640,9 +640,9 @@ class _ApiCase(unittest.TestCase):
         self.api = stop_auto_relogin_on_cleanup(
             self, self.local_app.Api(
                 clock=TestWallClock(),
-                emit=lambda kind, payload=None: self.events.append((kind, payload))))
+                emit=lambda kind, payload=None: self.events.append((kind, payload)),
+                terms_gate=lambda: None))
         self.addCleanup(self.api.shutdown)
-        self.api._terms_gate = lambda: None
         self.api._push_login_expired = mock.Mock()
 
     # ---------- 辅助 ----------
@@ -915,9 +915,9 @@ class LogEventTests(_ApiCase):
         logged = []
         api = stop_auto_relogin_on_cleanup(self, self.local_app.Api(
             clock=TestWallClock(), emit=lambda kind, payload=None: None,
-            log_event=lambda event, level="INFO", **fields: logged.append(event)))
+            log_event=lambda event, level="INFO", **fields: logged.append(event),
+            terms_gate=lambda: None))
         self.addCleanup(api.shutdown)
-        api._terms_gate = lambda: None
         api._auto_relogin_started_at = 0.0
         with mock.patch.object(api, "check", lambda *a, **k: None):
             api._anchor_login_success("auto_ocr")
@@ -1068,9 +1068,9 @@ class ReloginCancelThenBrowserLoginTests(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
         self.api = stop_auto_relogin_on_cleanup(
-            self, self.local_app.Api(clock=TestWallClock(), emit=lambda *a, **k: None))
+            self, self.local_app.Api(clock=TestWallClock(), emit=lambda *a, **k: None,
+                                     terms_gate=lambda: None))  # 条款门禁用替身：本用例只看忙碌判定
         self.addCleanup(self.api.shutdown)
-        self.api._terms_gate = lambda: None          # 条款门禁用替身：本用例只看忙碌判定
         self.api._push_login_expired = mock.Mock()
         self.api._pump = lambda *a, **k: None        # 登录 worker 的输出泵用替身：不读真实管道
         self.stop = threading.Event()
@@ -1391,6 +1391,19 @@ class ReloginLateWiringTests(_ApiCase):
         # 走手输账号这一支：不碰保存的密码与本机凭据存储，门禁照样最先判
         answer = self.api.relogin_begin(_FAKE_USER, _FAKE_PASSWORD, False)
         self.assertEqual(answer.get("error"), "plan_late", "离开放 30 秒还在排队，电脑上不该再起手动登录")
+
+
+class DefaultTermsGateTests(_ApiCase):
+    """生产构造（不传 terms_gate）用条款服务自己的门禁：没同意当前版本，学校动作一律被拦。"""
+
+    def test_default_gate_blocks_school_actions_without_consent(self):
+        api = stop_auto_relogin_on_cleanup(self, self.local_app.Api(
+            clock=TestWallClock(), emit=lambda kind, payload=None: None))
+        self.addCleanup(api.shutdown)
+        got = api.check("c-1")
+        self.assertEqual(got["error"], "terms_required")
+        self.assertEqual(got["request_id"], "c-1")
+        self.assertEqual(api.list_activities("l-1")["error"], "terms_required")
 
 
 if __name__ == "__main__":

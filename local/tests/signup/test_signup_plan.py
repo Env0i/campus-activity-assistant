@@ -42,7 +42,7 @@ from local.signup_plan import (
     validate_plan,
 )
 from fixtures.business_clock import TestWallClock  # noqa: E402
-from fixtures.api_threads import EmitSpy, stop_auto_relogin_on_cleanup  # noqa: E402
+from fixtures.api_threads import PortSpy, stop_auto_relogin_on_cleanup  # noqa: E402
 from infrastructure.clock.business_clock import ClockUnavailable  # noqa: E402
 
 # 学校时间是北京时间：造 sign_start/sign_end 必须用同一时区，否则换时区就错位
@@ -578,7 +578,7 @@ class WorkerStopLifecycleTests(unittest.TestCase):
         finally:
             sys.path.pop(0)
         self._app_module = local_app
-        self.emit_spy = EmitSpy()
+        self.emit_spy = PortSpy()
         return stop_auto_relogin_on_cleanup(
             self, local_app.Api(clock=TestWallClock(), emit=self.emit_spy))
 

@@ -85,7 +85,7 @@ configure_time_source(time.time)   # 旧用例显式注入本机时钟；新用�
 from grab import attempts_allowed, compute_retry_window, retry_anchor
 from signup_plan import TaskSpec
 from fixtures.business_clock import TestWallClock  # noqa: E402
-from fixtures.api_threads import EmitSpy, stop_auto_relogin_on_cleanup  # noqa: E402
+from fixtures.api_threads import PortSpy, stop_auto_relogin_on_cleanup  # noqa: E402
 
 NOW = 1000.0
 # 学校时间是北京时间：造 at/sign_end 必须用同一时区，否则换时区就错位
@@ -265,7 +265,7 @@ class WorkerTelemetryFlowTests(unittest.TestCase):
         finally:
             sys.path.pop(0)
         self._app_module = local_app
-        self.emit_spy = EmitSpy()
+        self.emit_spy = PortSpy()
         return stop_auto_relogin_on_cleanup(
             self, local_app.Api(clock=TestWallClock(), emit=self.emit_spy))
 

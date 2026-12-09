@@ -37,7 +37,7 @@ TESTS_DIR = (Path(__file__).resolve().parents[3] / "local" / "tests")
 if str(TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(TESTS_DIR))
 from fixtures.business_clock import TestWallClock  # noqa: E402
-from fixtures.api_threads import EmitSpy, stop_auto_relogin_on_cleanup  # noqa: E402
+from fixtures.api_threads import PortSpy, stop_auto_relogin_on_cleanup  # noqa: E402
 from infrastructure.clock.time_contract import configure_time_source  # noqa: E402
 configure_time_source(time.time)   # 旧用例显式注入本机时钟；新用例改注 FakeBusinessClock
 
@@ -1433,7 +1433,7 @@ class PlanDoneCommitOrderTests(unittest.TestCase):
 
     def _api(self):
         # 构造时传替身，默认仍转给真实事件出口；用例要在发布那一刻插记录器时改 target
-        self.emit_spy = EmitSpy()
+        self.emit_spy = PortSpy()
         api = stop_auto_relogin_on_cleanup(self, self.app.Api(clock=TestWallClock(),
                                                               emit=self.emit_spy))
         self.emit_spy.target = api._events.emit
