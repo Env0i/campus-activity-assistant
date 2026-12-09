@@ -140,6 +140,9 @@ class ClockService:
 
 
 class ClockFields:
+    # 组合根在实例上挂 ClockService；这里只声明类型、不带值，让静态检查认得下面的转发。
+    _clock_service: ClockService
+
     @property
     def _clock(self): return self._clock_service.clock
     @_clock.setter

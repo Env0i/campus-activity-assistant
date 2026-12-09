@@ -31,7 +31,7 @@ def download_plan(installer, current_version: str, switch_available: bool) -> di
     return {"kind": "installer", "bytes": _positive_bytes(installer.get("bytes"))}
 
 
-def select_version_payload(installer: dict, current_version: str) -> tuple[str, dict | None, dict]:
+def select_version_payload(installer: dict, current_version: str) -> tuple[str, dict, dict]:
     """按当前版本选匹配的增量包；没有匹配项时回退到完整更新包。"""
     delta = installer.get("delta")
     deltas = installer.get("deltas")
@@ -44,7 +44,8 @@ def select_version_payload(installer: dict, current_version: str) -> tuple[str, 
     if selected is None and isinstance(delta, dict) and delta.get("base_version") == current_version:
         selected = delta
     mode = "delta" if selected is not None else "full"
-    full = installer.get("full") if isinstance(installer.get("full"), dict) else installer
+    raw_full = installer.get("full")
+    full = raw_full if isinstance(raw_full, dict) else installer
     return mode, (selected or full), full
 
 

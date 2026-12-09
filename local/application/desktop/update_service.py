@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import re
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 from application.desktop.update_version_download import (
     can_use_version_dir,
@@ -29,17 +31,17 @@ _REQUEST_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 class LaunchPorts:
     """启动安装程序或更新启动器需要的外部动作，由 interface 在调用时装配。"""
 
-    version_switch_available: object
-    update_version_paths: object
-    launcher_command: object
-    spawn: object
+    version_switch_available: Callable[[], bool]
+    update_version_paths: Callable[[], dict[str, Any]]
+    launcher_command: Callable[..., Any]
+    spawn: Callable[..., Any]
     cwd: str
-    env_factory: object
+    env_factory: Callable[[], Any]
     creationflags: int
     parent_pid: int
-    defer_close: object
-    request_close: object
-    launch_installer: object
+    defer_close: Callable[..., object]
+    request_close: Callable[[], object]
+    launch_installer: Callable[[str], dict[str, Any]]
 
 
 class UpdateService:
@@ -153,7 +155,9 @@ class UpdateService:
         full_payload = installer.get("full")
         # 只有真能走版本目录切换的环境才下载版本目录包；独立 EXE、源码态直接下完整
         # 安装器，磁盘上不留 .staging-*，用户也不会在 update_launch 处被拒绝。
-        if can_use_version_dir(installer, bool(version_switch_available())):
+        # can_use_version_dir 已确认 full 是字典；isinstance 只为让静态检查也知道，不改变走向。
+        if (can_use_version_dir(installer, bool(version_switch_available()))
+                and isinstance(full_payload, dict)):
             paths = update_version_paths()
             target_version = str(full_payload.get("target_version")
                                  or (self._update_result or {}).get("latest_version") or "")
