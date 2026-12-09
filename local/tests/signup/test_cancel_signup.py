@@ -483,9 +483,9 @@ class ApiCancelSignupTests(unittest.TestCase):
              "sign_start": _t(-3600), "sign_end": _t(3600)}
 
     def setUp(self):
-        self.api = stop_auto_relogin_on_cleanup(self, local_app.Api())
         self.events = []
-        self.api._emit = lambda kind, payload: self.events.append((kind, payload))
+        self.api = stop_auto_relogin_on_cleanup(self, local_app.Api(
+            emit=lambda kind, payload: self.events.append((kind, payload))))
         self.api._activities = {"act-signed": dict(self.ACTIVITY), "act-open": dict(self.OTHER)}
         self.run_calls = []
         self.worker_reply = {"code": 0, "out": "", "stderr": "",

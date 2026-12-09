@@ -37,8 +37,7 @@ class ApiComponentCoordinationTests(unittest.TestCase):
             patch = mock.patch.object(app, name, value)
             patch.start()
             self.addCleanup(patch.stop)
-        self.api = stop_auto_relogin_on_cleanup(self, app.Api())
-        self.api._emit = mock.Mock()
+        self.api = stop_auto_relogin_on_cleanup(self, app.Api(emit=mock.Mock()))
         self.api._component_service = mock.Mock()
         self.api._component_service.start.return_value = {"ok": True}
 

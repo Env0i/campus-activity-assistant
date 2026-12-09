@@ -704,8 +704,8 @@ LEAF_PORTS: tuple[tuple[str, str], ...] = (
 ORDERED_PORTS: tuple[tuple[str, str, str], ...] = (
     # signup_plan.py _publish:353 持 _emit_lock 调 emit 端口。端口接到 app.py:2958
     # _start_plan_inner 里定义的闭包：非 plan_done 事件先在 with self._lock
-    # （app.py:2968，等级 4）里对账，再调 Api._emit（app.py:1094）；plan_done
-    # 路径在 app.py:2983 再进 with self._lock。Api._emit 又会碰
+    # （app.py:2968，等级 4）里对账，再调事件出口（EventPublisher.emit）；plan_done
+    # 路径在 app.py:2983 再进 with self._lock。事件出口又会碰
     # LoginRelayService 的状态投影（relay._lock，等级 5）与
     # PhoneAccessService.record_event（_event_lock，等级 6）。这些锁全都高于
     # 持有的 _emit_lock（3），等级只升、不成环——这正是发布锁必须排在协调锁
@@ -976,13 +976,20 @@ class _LockGraph:
     def closure_locks(self, key: tuple[str, str], method: str, depth: int = 0,
                       seen: frozenset[str] = frozenset()) -> set[str]:
         """方法（含同类方法调用，6 层）可能获取的锁；认不出就是空集。"""
+        if key == self.api_key and method == "_emit" and depth <= 6:
+            # _emit 现在是构造时决定的实例属性（默认 EventPublisher.emit，只经端口转发），
+            # 扫描器追不进端口；按它真正碰到的两处算：手机重登视图与手机事件缓冲。
+            out = self.closure_locks(self.api_key, "_phone_relay_view", depth + 1)
+            phone = self.service_attrs().get("_phone")
+            return out | (self.closure_locks(phone, "record_event", depth + 1) if phone else set())
         fn = self.methods(key).get(method)
         if fn is None or depth > 6 or method in seen:
             return set()
         out = {lock for _, _, ids in _iter_withs(fn, key[1], key[0]) for lock in ids}
         for call in _calls_in(fn):
             parts = _dotted(call.func).split(".")
-            if len(parts) == 2 and parts[0] == "self" and parts[1] in self.methods(key):
+            if len(parts) == 2 and parts[0] == "self" and (
+                    parts[1] in self.methods(key) or (key == self.api_key and parts[1] == "_emit")):
                 out |= self.closure_locks(key, parts[1], depth + 1, seen | {method})
             elif key == self.api_key and len(parts) == 3 and parts[0] == "self":
                 target = self.service_attrs().get(parts[1])
@@ -1248,6 +1255,9 @@ def _service_calls(graph: _LockGraph, node: ast.AST, attrs, owner: str,
         parts = dotted.split(".")
         if len(parts) == 3 and parts[0] == "self" and parts[1] in attrs:
             out.append((owner, dotted))
+        elif dotted == "self._emit":
+            # 事件出口经端口进手机缓冲（PhoneAccessService.record_event），记法与原 Api._emit 里那行相同
+            out.append(("_emit", "self._phone.record_event"))
         elif len(parts) == 2 and parts[0] == "self" and parts[1] in graph.methods(graph.api_key):
             if depth < 6 and parts[1] not in seen:
                 callee = graph.methods(graph.api_key)[parts[1]]

@@ -1,6 +1,6 @@
 """Api 的桌面外壳、时钟与运行日志桥接方法（从 local/app.py 的 Api 拆出）。
 
-本文件收 ApiDesktopMixin：运行态字段初始化、时钟快照、事件推送、bootstrap、
+本文件收 ApiDesktopMixin：运行态字段初始化、时钟快照、bootstrap、
 运行日志、窗口/托盘/停止、数据目录与飞书 webhook、内部调试转发。
 
 pywebview 按 dir(obj) 收集公开方法，Mixin 继承的普通实例方法与 Api 自有方法
@@ -103,37 +103,6 @@ class ApiDesktopMixin:
 
     def _start_clock_monitor(self) -> None:
         return self._clock_service.start_monitor()
-
-    # ---------- 事件推送 ----------
-    def _emit(self, kind: str, payload) -> None:
-        # check/activities 统一带上本轮请求 ID：界面按 ID 丢弃迟到的旧轮事件，
-        # 不靠「最后一次谁先到」猜（R11）
-        ns = _app_mod()
-        if isinstance(payload, dict) and "request_id" not in payload:
-            if kind == "check":
-                payload = dict(payload, request_id=self._check_request_id)
-            elif kind == "activities":
-                payload = dict(payload, request_id=self._list_request_id)
-        # 手机事件缓冲：窗口为空也可发布（有界 400 条、脱敏、独立锁、锁外投递）；
-        # 只入内存缓冲，绝不回调任何 HTTP 客户端，也不在这里碰 Api/协调器锁
-        phone_payload = self._phone_relay_view() if kind == "phone_relogin" else payload
-        self._phone.record_event(kind, phone_payload)
-        if not self._window:
-            return
-        # 终态快照留档：去重跳过时若原操作已经结束，直接把结果交回去，
-        # 不让界面等一个永远不会再发的旧 ID 事件（C06）
-        if isinstance(payload, dict) and kind == "check":
-            self._check_last = {"request_id": str(payload.get("request_id") or ""),
-                                "payload": dict(payload)}
-        elif isinstance(payload, dict) and kind == "activities":
-            self._list_last = {"request_id": str(payload.get("request_id") or ""),
-                               "payload": dict(payload)}
-        js = "window.onBackend && window.onBackend.%s(%s)" % (
-            kind, ns.json.dumps(payload, ensure_ascii=False))
-        try:
-            self._window.evaluate_js(js)
-        except Exception:
-            pass
 
     # ---------- 读数据 ----------
     def bootstrap(self) -> dict:

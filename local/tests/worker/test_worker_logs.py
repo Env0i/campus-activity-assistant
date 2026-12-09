@@ -464,9 +464,9 @@ class _PlanRunCase(unittest.TestCase):
     def _run(self, scenario, *, stamp=REAL_STAMP, retry_for=120,
              anchor_offset=1.0, deadline=None):
         """返回 (result, elapsed, events, status_calls)。"""
-        api = stop_auto_relogin_on_cleanup(self, self.app.Api(clock=TestWallClock()))
         events = []
-        api._emit = lambda kind, payload: events.append((kind, payload))
+        api = stop_auto_relogin_on_cleanup(self, self.app.Api(
+            clock=TestWallClock(), emit=lambda kind, payload: events.append((kind, payload))))
         status_calls = []
         original_env = self.app._env
 

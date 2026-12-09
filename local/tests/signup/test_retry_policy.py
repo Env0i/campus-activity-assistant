@@ -85,7 +85,7 @@ configure_time_source(time.time)   # 旧用例显式注入本机时钟；新用�
 from grab import attempts_allowed, compute_retry_window, retry_anchor
 from signup_plan import TaskSpec
 from fixtures.business_clock import TestWallClock  # noqa: E402
-from fixtures.api_threads import stop_auto_relogin_on_cleanup  # noqa: E402
+from fixtures.api_threads import EmitSpy, stop_auto_relogin_on_cleanup  # noqa: E402
 
 NOW = 1000.0
 # 学校时间是北京时间：造 at/sign_end 必须用同一时区，否则换时区就错位
@@ -265,7 +265,9 @@ class WorkerTelemetryFlowTests(unittest.TestCase):
         finally:
             sys.path.pop(0)
         self._app_module = local_app
-        return stop_auto_relogin_on_cleanup(self, local_app.Api(clock=TestWallClock()))
+        self.emit_spy = EmitSpy()
+        return stop_auto_relogin_on_cleanup(
+            self, local_app.Api(clock=TestWallClock(), emit=self.emit_spy))
 
     def _run_worker(self, api, source, policy=None, sign_end=""):
         """启动单任务计划等到 plan_done，返回 (事件, plan_id, task_id, worker 参数)。"""
@@ -277,7 +279,7 @@ class WorkerTelemetryFlowTests(unittest.TestCase):
         fake.write_text(source, encoding="utf-8")
         captured = {}
         events = []
-        api._emit = lambda kind, payload: events.append((kind, payload))
+        self.emit_spy.target = lambda kind, payload: events.append((kind, payload))
         # 本类只验证重试策略链路：先给一个 valid 的登录结论，越过登录门禁
         api._last_check = {"result": "valid", "checked_at": 0.0}
 
@@ -710,7 +712,6 @@ class _WorkerCase(unittest.TestCase):
         cancel_after 是墙钟延时：机器慢时它可能早于终态行到达，测到的就不是「晚到」；
         需要「父进程已读到终态行之后再停止」的用例改用 cancel_on_log。
         """
-        api = stop_auto_relogin_on_cleanup(self, self.app.Api(clock=TestWallClock()))
         events = []
         cancel = threading.Event()
 
@@ -720,7 +721,7 @@ class _WorkerCase(unittest.TestCase):
             if cancel_on_log and kind == "log" and cancel_on_log in str(payload):
                 cancel.set()
 
-        api._emit = emit
+        api = stop_auto_relogin_on_cleanup(self, self.app.Api(clock=TestWallClock(), emit=emit))
         pid_file = self.root / ("pid-%d.txt" % time.monotonic_ns())
         mark_file = self.root / ("mark-%d.txt" % time.monotonic_ns())
         seen = {"attempts": 0, "spawned_at": []}
@@ -834,9 +835,9 @@ class WorkerLifecycleTests(_WorkerCase):
 
     def test_plan_done_once_and_busy_released(self):
         """整计划跑一遍：监督收走后 plan_done 恰一次、busy 解除。"""
-        api = stop_auto_relogin_on_cleanup(self, self.app.Api(clock=TestWallClock()))
         events = []
-        api._emit = lambda kind, payload: events.append((kind, payload))
+        api = stop_auto_relogin_on_cleanup(self, self.app.Api(
+            clock=TestWallClock(), emit=lambda kind, payload: events.append((kind, payload))))
         api._last_check = {"result": "valid", "checked_at": 0.0}
         at = (datetime.now(BEIJING_TZ).replace(tzinfo=None) - timedelta(seconds=5)).strftime("%Y-%m-%d %H:%M:%S")
         sign_end = (datetime.now(BEIJING_TZ).replace(tzinfo=None) + timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S")
@@ -1162,9 +1163,9 @@ class _ServiceCase(unittest.TestCase):
              sign_end: str = "", cancel_after: float | None = None,
              announce_deadline: "float | None" = None, clock_spy=None):
         """跑一场 fake worker；返回 (result, elapsed, events, captured_args)。"""
-        api = stop_auto_relogin_on_cleanup(self, self.app.Api(clock=TestWallClock()))
         events = []
-        api._emit = lambda kind, payload: events.append((kind, payload))
+        api = stop_auto_relogin_on_cleanup(self, self.app.Api(
+            clock=TestWallClock(), emit=lambda kind, payload: events.append((kind, payload))))
         cancel = threading.Event()
         captured = []
         original_env = self.app._env
@@ -1398,8 +1399,8 @@ class PlanServiceModeTests(_ServiceCase):
         now = time.time()
         anchor = now - (DEFAULT_RETRY_SECONDS - 1.0)   # 初始截止 ≈ 1 秒后
         candidate = anchor + DEFAULT_RETRY_SECONDS + 4.0
-        api = stop_auto_relogin_on_cleanup(self, self.app.Api(clock=TestWallClock()))
-        api._emit = lambda kind, payload: None
+        api = stop_auto_relogin_on_cleanup(self, self.app.Api(
+            clock=TestWallClock(), emit=lambda kind, payload: None))
         cancel = threading.Event()
         original_env = self.app._env
 
@@ -1430,8 +1431,8 @@ class PlanServiceModeTests(_ServiceCase):
         now = time.time()
         anchor = now - (DEFAULT_RETRY_SECONDS - 1.0)
         candidate = anchor + DEFAULT_RETRY_SECONDS + 8.0
-        api = stop_auto_relogin_on_cleanup(self, self.app.Api(clock=TestWallClock()))
-        api._emit = lambda kind, payload: None
+        api = stop_auto_relogin_on_cleanup(self, self.app.Api(
+            clock=TestWallClock(), emit=lambda kind, payload: None))
         cancel = threading.Event()
         original_env = self.app._env
 
@@ -1459,8 +1460,8 @@ class PlanServiceModeTests(_ServiceCase):
         now = time.time()
         anchor = now - (DEFAULT_RETRY_SECONDS - 1.0)
         candidate = anchor + DEFAULT_RETRY_SECONDS + 8.0
-        api = stop_auto_relogin_on_cleanup(self, self.app.Api(clock=TestWallClock()))
-        api._emit = lambda kind, payload: None
+        api = stop_auto_relogin_on_cleanup(self, self.app.Api(
+            clock=TestWallClock(), emit=lambda kind, payload: None))
         cancel = threading.Event()
         original_env = self.app._env
 
@@ -1487,8 +1488,8 @@ class PlanServiceModeTests(_ServiceCase):
         now = time.time()
         anchor = now - (DEFAULT_RETRY_SECONDS - 1.0)
         candidate = anchor + DEFAULT_RETRY_SECONDS + 4.0
-        api = stop_auto_relogin_on_cleanup(self, self.app.Api(clock=TestWallClock()))
-        api._emit = lambda kind, payload: None
+        api = stop_auto_relogin_on_cleanup(self, self.app.Api(
+            clock=TestWallClock(), emit=lambda kind, payload: None))
         cancel = threading.Event()
         original_env = self.app._env
 

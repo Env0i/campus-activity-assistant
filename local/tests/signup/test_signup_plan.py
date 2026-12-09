@@ -42,7 +42,7 @@ from local.signup_plan import (
     validate_plan,
 )
 from fixtures.business_clock import TestWallClock  # noqa: E402
-from fixtures.api_threads import stop_auto_relogin_on_cleanup  # noqa: E402
+from fixtures.api_threads import EmitSpy, stop_auto_relogin_on_cleanup  # noqa: E402
 from infrastructure.clock.business_clock import ClockUnavailable  # noqa: E402
 
 # 学校时间是北京时间：造 sign_start/sign_end 必须用同一时区，否则换时区就错位
@@ -578,7 +578,9 @@ class WorkerStopLifecycleTests(unittest.TestCase):
         finally:
             sys.path.pop(0)
         self._app_module = local_app
-        return stop_auto_relogin_on_cleanup(self, local_app.Api(clock=TestWallClock()))
+        self.emit_spy = EmitSpy()
+        return stop_auto_relogin_on_cleanup(
+            self, local_app.Api(clock=TestWallClock(), emit=self.emit_spy))
 
     def _start_and_wait_worker(self, api, source, needs_grandchild=True):
         """启动单任务计划并等到 worker 进程（含孙进程）真的跑起来。"""
@@ -591,7 +593,7 @@ class WorkerStopLifecycleTests(unittest.TestCase):
         pidfile = fake.parent / "child.pid"
         pidfile.unlink(missing_ok=True)
         captured = []
-        api._emit = lambda kind, payload: captured.append((kind, payload))
+        self.emit_spy.target = lambda kind, payload: captured.append((kind, payload))
         # 本测试只验证停止生命周期：先给一个 valid 的登录结论，越过登录门禁
         api._last_check = {"result": "valid", "checked_at": 0.0}
 

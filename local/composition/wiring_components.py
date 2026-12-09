@@ -98,7 +98,7 @@ def build_component_actions(api: Any, ns: Any) -> ComponentActions:
         service_for=lambda key: api._component_service_for(key),
         frozen=lambda: bool(getattr(ns.sys, "frozen", False)),
         busy=lambda: api._is_busy_locked(), finished=lambda: api._component_finished(),
-        emit=lambda kind, value: api._emit(kind, value), title=ns._component_title,
+        emit=api._emit, title=ns._component_title,
         phone=phone,
         login=component_login_ports(api, ns),
         component=component,

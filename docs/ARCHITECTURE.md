@@ -245,7 +245,7 @@ controller/view DOM 分离不在本轮范围。
 | 6 | 叶子锁：`PhoneAccessService._event_lock`、模块级 `_PHONE_LOG_LOCK` 与 `_LIFECYCLE_LOCK` |
 
 发布锁排在协调锁之外：`PlanCoordinator._publish` 持它调 emit 端口，端口接到
-`plan_admission.PlanEvents.emit`，它会取协调锁并经 `Api._emit` 碰服务锁与事件锁——
+`plan_admission.PlanEvents.emit`，它会取协调锁并经事件出口（`EventPublisher.emit`）碰服务锁与事件锁——
 等级必须低于它们才不成环；协调器的发布（start、cancel_task、stop）与 `_set_state` 也因此
 都在状态锁外发布，守卫另有一道「发布不许进协调器锁」的断言钉住这条边界。
 

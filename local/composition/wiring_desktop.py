@@ -21,9 +21,23 @@ from application.desktop.clock_service import ClockService, ClockServicePorts
 from application.desktop.desktop_lifecycle import DesktopLifecycle, DesktopLifecyclePorts
 from application.desktop.desktop_window import DesktopWindow, DesktopWindowPorts
 from application.desktop.diagnostic_service import DiagnosticPorts, DiagnosticService
+from application.desktop.event_publisher import EventPublisher, EventPublisherPorts
 from composition.wiring_autostart import program_mode
 from infrastructure.school import site_target
 from infrastructure.stores import runtime_paths
+
+
+def build_event_publisher(api: Any) -> EventPublisher:
+    # 事件出口在 Api 构造的第一步就装：它读写的状态归后面才建的服务，端口一律调用时再取。
+    ports: EventPublisherPorts = {
+        "check_request_id": lambda: api._check_request_id,
+        "list_request_id": lambda: api._list_request_id,
+        "remember_check": lambda value: setattr(api, "_check_last", value),
+        "remember_list": lambda value: setattr(api, "_list_last", value),
+        "phone_relay_view": lambda: api._phone_relay_view(),
+        "record_phone_event": lambda kind, payload: api._phone.record_event(kind, payload),
+        "window": lambda: api._window}
+    return EventPublisher(ports)
 
 
 def build_desktop_lifecycle(api: Any, ns: Any) -> DesktopLifecycle:
@@ -47,7 +61,7 @@ def build_clock_service(api: Any, ns: Any, clock: Any) -> ClockService:
                "now": lambda: api._clock_now(), "snapshot": lambda: api.clock_snapshot(),
                "payload": lambda: api._clock_payload(),
                "list_wait": lambda: ns.LIST_CLOCK_WAIT_S, "list_poll": lambda: ns.LIST_CLOCK_POLL_S,
-               "emit": lambda kind, payload: api._emit(kind, payload)}
+               "emit": api._emit}
     return ns._clock_service.ClockService(
         clock=clock if clock is not None else ns._UnavailableClock(),
         lock=api._lock, coordination=api._coord, plan_manager=api._plan_manager, ports=ports)
@@ -60,7 +74,7 @@ def build_update_service(api, ns):
     # 资产（URL/大小/哈希），下载只信它、不收界面传来的地址；_update_installer_path
     # 是校验通过后的本地产物。这里只留转发与端口注入；请求号格式只在服务里检查，Api 不再重复。
     built = ns._update_service.UpdateService(
-        emit=lambda kind, payload: api._emit(kind, payload),
+        emit=api._emit,
         is_closing=api._update_is_closing)
     return built
 
@@ -109,7 +123,7 @@ def build_diagnostic_service(api: Any, ns: Any) -> DiagnosticService:
 def build_desktop_window(api: Any, ns: Any) -> DesktopWindow:
     ports: DesktopWindowPorts = {
                "plan": lambda: api._plan,
-               "emit": lambda kind, payload: api._emit(kind, payload),
+               "emit": api._emit,
                "log": lambda message: ns.phone_log(message),
                "load_prefs": lambda: ns.load_prefs(),
                "update_prefs": lambda patch: ns.update_prefs(patch),

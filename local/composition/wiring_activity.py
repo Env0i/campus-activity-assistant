@@ -26,7 +26,7 @@ def build_activity_list(api: Any, ns: Any) -> ActivityListService:
                "closing_error": ns._ClosingError,
                "component_error": lambda exc: ns._component_error(exc),
                "worker_problem": lambda code: ns.WORKER_PROBLEM_TEXT.get(code, "活动列表没能加载"),
-               "emit": lambda kind, payload: api._emit(kind, payload),
+               "emit": api._emit,
                "clock_now": lambda: api._clock_now(),
                "demo": lambda: ns.DEMO, "demo_items": lambda: ns.demo_items(),
                "wait_clock": lambda: api._wait_for_list_clock(),

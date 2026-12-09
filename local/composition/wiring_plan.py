@@ -24,7 +24,7 @@ def build_signup_cancellation(api: Any, ns: Any) -> Any:
                "terms_gate": lambda: api._terms_gate(),
                "run": lambda aid: api._cancel_signup_run(aid),
                "after": lambda aid: api._after_cancelled(aid),
-               "emit": lambda kind, payload: api._emit(kind, payload),
+               "emit": api._emit,
                "demo": lambda: ns.DEMO, "worker_problem": lambda: ns.worker_problem(),
                "diagnose_problem": lambda problem: api._emit(
                    "log", "[X] 组件诊断 %s：组件路径 %s" % (problem, ns.GRAB)),
@@ -52,7 +52,7 @@ def build_worker_service(api: Any, ns: Any) -> Any:
                "spawn_failure": ns._SpawnFailure, "closing_error": ns._ClosingError,
                "relay_tree": lambda tree: ns._RelayTree(tree),
                "pump": lambda *args: api._pump(*args),
-               "emit": lambda kind, payload: api._emit(kind, payload),
+               "emit": api._emit,
                "observe_relay": lambda line: api._relay.observe_line(line),
                "done_result": lambda *args: ns._login_service.done_result(*args),
                "anchor_login": lambda: api._anchor_login_success()}
@@ -68,7 +68,7 @@ def build_auto_join(api: Any, ns: Any) -> Any:
         "credentials_saved": lambda: ns._credential_store.has_credentials(ns.CREDENTIAL_FILE), "keep_awake": lambda: ns.KEEP_AWAKE,
         "clock_ready": lambda: api._clock_ready(), "clock_now": lambda: api._clock_now(), "feishu_webhook": lambda: ns._feishu_webhook(),
         "validate": lambda *a, **kw: ns.validate_plan(*a, **kw), "activities": lambda: api._activity_list.snapshot(),
-        "emit": lambda k, p: api._emit(k, p), "notify_if_hidden": lambda t, x: api._desktop_window.notify_if_hidden(t, x),
+        "emit": api._emit, "notify_if_hidden": lambda t, x: api._desktop_window.notify_if_hidden(t, x),
         "post_json": lambda u, b: ns._feishu_webhook_post.post_json(u, b), "list_now": lambda: api.list_activities(""),
         "plan_snapshot": lambda _p=None: api._plan.snapshot() if api._plan else None,
         "append_plan": lambda items, source="rule": ns._plan_append.append_to_running_plan(api._plan_manager, items, source=source),

@@ -37,7 +37,7 @@ TESTS_DIR = (Path(__file__).resolve().parents[3] / "local" / "tests")
 if str(TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(TESTS_DIR))
 from fixtures.business_clock import TestWallClock  # noqa: E402
-from fixtures.api_threads import stop_auto_relogin_on_cleanup  # noqa: E402
+from fixtures.api_threads import EmitSpy, stop_auto_relogin_on_cleanup  # noqa: E402
 from infrastructure.clock.time_contract import configure_time_source  # noqa: E402
 configure_time_source(time.time)   # 旧用例显式注入本机时钟；新用例改注 FakeBusinessClock
 
@@ -175,9 +175,9 @@ class ComponentFailureCloseoutTests(unittest.TestCase):
             self.addCleanup(patch.stop)
 
     def _api_with_events(self):
-        api = stop_auto_relogin_on_cleanup(self, self.app.Api(clock=TestWallClock()))
         events = []
-        api._emit = lambda kind, payload=None: events.append((kind, payload))
+        api = stop_auto_relogin_on_cleanup(self, self.app.Api(
+            clock=TestWallClock(), emit=lambda kind, payload=None: events.append((kind, payload))))
         return api, events
 
     def _missing_worker(self) -> Path:
@@ -435,9 +435,9 @@ class ComponentFailureCloseoutTests(unittest.TestCase):
     def test_demo_check_is_fully_offline(self):
         """R20：--demo 的 check/list/login 只用内存样例，零 worker、零学校。"""
         app = self.app
-        api = stop_auto_relogin_on_cleanup(self, app.Api(clock=TestWallClock()))
         events = []
-        api._emit = lambda kind, payload=None: events.append((kind, payload))
+        api = stop_auto_relogin_on_cleanup(self, app.Api(
+            clock=TestWallClock(), emit=lambda kind, payload=None: events.append((kind, payload))))
         with mock.patch.object(app, "DEMO", True), \
                 mock.patch.object(app.Api, "_run",
                                   side_effect=AssertionError("演示模式不得起 worker")), \
@@ -509,9 +509,9 @@ class ListClockWaitTests(unittest.TestCase):
             self.addCleanup(patch.stop)
 
     def _api(self):
-        api = stop_auto_relogin_on_cleanup(self, self.app.Api(clock=TestWallClock()))
         events = []
-        api._emit = lambda kind, payload=None: events.append((kind, payload))
+        api = stop_auto_relogin_on_cleanup(self, self.app.Api(
+            clock=TestWallClock(), emit=lambda kind, payload=None: events.append((kind, payload))))
         return api, events
 
     def _run_reply(self, stderr=""):
@@ -914,7 +914,9 @@ class ShutdownBarrierTests(unittest.TestCase):
     def _queued_refusal(self, do_request, event_kind):
         """排队请求在关闭后到达创建点：拒绝创建、恰一次取消终态、无组件码。"""
         app = self.app
-        api = stop_auto_relogin_on_cleanup(self, app.Api(clock=TestWallClock()))
+        events = []
+        api = stop_auto_relogin_on_cleanup(self, app.Api(
+            clock=TestWallClock(), emit=lambda kind, payload=None: events.append((kind, payload))))
         entered, proceed = threading.Event(), threading.Event()
 
         def gate_cmd(*a):
@@ -928,8 +930,6 @@ class ShutdownBarrierTests(unittest.TestCase):
             popen_calls.append(args)
             raise AssertionError("关闭后不得创建进程")
 
-        events = []
-        api._emit = lambda kind, payload=None: events.append((kind, payload))
         with mock.patch.object(app, "worker_command", gate_cmd), \
                 mock.patch.object(app, "spawn_owned", counting_popen):
             worker = threading.Thread(target=do_request, args=(api,), daemon=True)
@@ -1000,7 +1000,16 @@ class ShutdownBarrierTests(unittest.TestCase):
     def test_runner_converts_closing_refusal_to_canceled(self):
         """计划运行中关闭：runner 把关闭拒绝转成 canceled，协调器照常收出唯一 plan_done。"""
         app = self.app
-        api = stop_auto_relogin_on_cleanup(self, app.Api(clock=TestWallClock()))
+        # 事件出口构造时就要给：收事件的 capture 先定义，再构造 Api
+        events = []
+        plan_done = threading.Event()
+
+        def capture(kind, payload=None):
+            events.append((kind, payload))
+            if kind == "plan_done":
+                plan_done.set()
+
+        api = stop_auto_relogin_on_cleanup(self, app.Api(clock=TestWallClock(), emit=capture))
         api._last_check = {"result": "valid", "checked_at": 0.0}
         # 已开放场次（instant_signup）：协调器立即启动任务线程——
         # 未来场次是 pre_register，真实调度会等到准备时刻，测试里永远到不了创建点
@@ -1011,8 +1020,6 @@ class ShutdownBarrierTests(unittest.TestCase):
         # R05：先登记权威缓存再开始；这里验证的是关闭/校验交错，不是陈旧快照门禁
         api._activities = {item["id"]: dict(item)}
         entered, proceed = threading.Event(), threading.Event()
-        events = []
-        plan_done = threading.Event()
 
         def fake_task(api_self, spec, cancel_event, status):
             # 挂在类上的普通函数经实例访问会绑定 self：首参是 Api 实例
@@ -1020,12 +1027,6 @@ class ShutdownBarrierTests(unittest.TestCase):
             proceed.wait(5)
             raise app._ClosingError("程序正在关闭，本场次未启动")
 
-        def capture(kind, payload=None):
-            events.append((kind, payload))
-            if kind == "plan_done":
-                plan_done.set()
-
-        api._emit = capture
         with mock.patch.object(app.Api, "_run_plan_task", fake_task):
             # 整段编排必须在补丁存活期内：start_plan 返回≠任务线程已到创建点，
             # 补丁提前撤销会让线程拿回真方法、真实拉起 worker
@@ -1431,7 +1432,11 @@ class PlanDoneCommitOrderTests(unittest.TestCase):
                 "signed": False}
 
     def _api(self):
-        api = stop_auto_relogin_on_cleanup(self, self.app.Api(clock=TestWallClock()))
+        # 构造时传替身，默认仍转给真实事件出口；用例要在发布那一刻插记录器时改 target
+        self.emit_spy = EmitSpy()
+        api = stop_auto_relogin_on_cleanup(self, self.app.Api(clock=TestWallClock(),
+                                                              emit=self.emit_spy))
+        self.emit_spy.target = api._events.emit
         api._last_check = {"result": "valid", "checked_at": 0.0}
         item = self._item()
         api._activities = {item["id"]: dict(item)}
@@ -1442,7 +1447,7 @@ class PlanDoneCommitOrderTests(unittest.TestCase):
         api, item = self._api()
         seen = {}
         done = threading.Event()
-        real_emit = api._emit
+        real_emit = api._events.emit
 
         def recorder(kind, payload):
             if kind == "plan_done":
@@ -1453,7 +1458,7 @@ class PlanDoneCommitOrderTests(unittest.TestCase):
                 done.set()
             real_emit(kind, payload)
 
-        api._emit = recorder
+        self.emit_spy.target = recorder
 
         def fake_coord(plan_id, specs, runner, emit, now=None):
             inst = mock.Mock()
@@ -1574,14 +1579,14 @@ class PlanDoneCommitOrderTests(unittest.TestCase):
         app = self.app
         api, item, emissions, _, fake_coord = self._dual_plan_api()
         forwarded = []
-        real_emit = api._emit
+        real_emit = api._events.emit
 
         def recorder(kind, payload):
             if isinstance(payload, dict):
                 forwarded.append((kind, str(payload.get("plan_id") or "")))
             real_emit(kind, payload)
 
-        api._emit = recorder
+        self.emit_spy.target = recorder
         with mock.patch.object(app, "PlanCoordinator", fake_coord):
             first = api.start_plan([item], request_id="rid-a")
             self.assertTrue(first["ok"], first)
@@ -1602,14 +1607,14 @@ class PlanDoneCommitOrderTests(unittest.TestCase):
         app = self.app
         api, item, emissions, _, fake_coord = self._dual_plan_api()
         forwarded = []
-        real_emit = api._emit
+        real_emit = api._events.emit
 
         def recorder(kind, payload):
             if isinstance(payload, dict):
                 forwarded.append((kind, str(payload.get("plan_id") or "")))
             real_emit(kind, payload)
 
-        api._emit = recorder
+        self.emit_spy.target = recorder
         with mock.patch.object(app, "PlanCoordinator", fake_coord):
             first = api.start_plan([item], request_id="rid-a")
             emissions[first["plan_id"]]("plan_done", {
@@ -1672,14 +1677,14 @@ class PlanDoneCommitOrderTests(unittest.TestCase):
         app = self.app
         api, item, emissions, snapshots, fake_coord = self._dual_plan_api()
         seen = []
-        real_emit = api._emit
+        real_emit = api._events.emit
 
         def recorder(kind, payload):
             if isinstance(payload, dict):
                 seen.append((kind, dict(payload)))
             real_emit(kind, payload)
 
-        api._emit = recorder
+        self.emit_spy.target = recorder
 
         def coord_with_plan_event(plan_id, specs, runner, emit, now=None):
             inst = fake_coord(plan_id, specs, runner, emit)
@@ -2060,9 +2065,9 @@ class SpawnFailureClassificationTests(unittest.TestCase):
                       mock.patch.object(self.app, "worker_command", lambda *a: ["W"] + list(a))):
             patch.start()
             self.addCleanup(patch.stop)
-        self.api = stop_auto_relogin_on_cleanup(self, self.app.Api(clock=TestWallClock()))
         self.events = []
-        self.api._emit = lambda kind, payload=None: self.events.append((kind, payload))
+        self.api = stop_auto_relogin_on_cleanup(self, self.app.Api(
+            clock=TestWallClock(), emit=lambda kind, payload=None: self.events.append((kind, payload))))
         self.failure = self.app._SpawnFailure("worker 没能加入进程树（Job 创建或归属失败）")
 
     def test_spawn_failure_is_an_oserror_with_a_component_code(self):

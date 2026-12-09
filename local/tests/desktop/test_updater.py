@@ -509,8 +509,7 @@ class UpdateBridgeTests(unittest.TestCase):
         if not hasattr(local_app, 'Api'):
             self.skipTest('无法导入 local/app.py（缺少 webview）')
         self.api = stop_auto_relogin_on_cleanup(
-            self, local_app.Api(clock=TestWallClock()))
-        self.api._emit = Mock()
+            self, local_app.Api(clock=TestWallClock(), emit=Mock()))
 
     def test_constructor_and_bootstrap_do_not_query(self):
         with patch.object(local_app, "check_latest_release") as fetch, \

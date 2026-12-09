@@ -386,9 +386,9 @@ class _MemoryWindow:
 @unittest.skipIf(local_app is None, "无法导入 local/app.py：%s" % (_IMPORT_ERROR,))
 class ApiSecondOpenTests(unittest.TestCase):
     def _api(self, clock=None):
-        api = stop_auto_relogin_on_cleanup(self, local_app.Api(clock=clock))
         self.events = []
-        api._emit = lambda kind, payload: self.events.append((kind, payload))
+        api = stop_auto_relogin_on_cleanup(self, local_app.Api(
+            clock=clock, emit=lambda kind, payload: self.events.append((kind, payload))))
         # show_window 会写 phone.log：测试里不落真实数据目录
         patcher = mock.patch.object(local_app, "phone_log", lambda *_a, **_k: None)
         patcher.start()

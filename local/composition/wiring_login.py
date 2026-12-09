@@ -83,7 +83,7 @@ def build_login_recovery(api: Any, ns: Any) -> LoginRecovery:
                "terms_gate": lambda request_id: api._terms_gate(request_id),
                "do_check": lambda: api._do_check(),
                "do_check_inner": lambda: api._do_check_inner(),
-               "emit": lambda kind, payload: api._emit(kind, payload),
+               "emit": api._emit,
                "observe_check": lambda result: api._auto_relogin.observe_check(result),
                "note_conclusion": lambda result: api._note_login_conclusion(result),
                "silent_state": lambda: api._silent_relogin_state(),
@@ -111,7 +111,7 @@ def build_login_recovery(api: Any, ns: Any) -> LoginRecovery:
 def build_relogin_entry(api: Any, ns: Any) -> ReloginEntry:
     ports: ReloginEntryPorts = {
                "terms_gate": lambda: api._terms_gate(),
-               "emit": lambda kind, payload: api._emit(kind, payload),
+               "emit": api._emit,
                "log_event": lambda *args, **kwargs: api._log_event(*args, **kwargs),
                "relay": lambda: api._relay,
                "monitor": lambda: api._auto_relogin,

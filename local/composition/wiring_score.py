@@ -34,7 +34,7 @@ def build_score_service(api: Any, ns: Any) -> ScoreService:
         "component_error": lambda exc: ns._component_error(exc),
         "diagnose_problem": lambda code: api._emit(
             "log", "[X] 组件诊断 %s：成绩查询没能启动" % code),
-        "emit": lambda kind, payload: api._emit(kind, payload),
+        "emit": api._emit,
         "run_worker": lambda args: api._run(ns.worker_command(*args), 90),
         "clock_text": lambda: _clock_text(api, ns),
         "closing_error": ns._ClosingError,

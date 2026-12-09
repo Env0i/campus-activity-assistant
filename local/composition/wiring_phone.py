@@ -50,7 +50,7 @@ def build_phone_controller(api: Any, ns: Any) -> PhoneAccessController:
             "remember": lambda channel: api._remember_phone_channel(channel),
             "forget": lambda: api._forget_phone_autostart(),
             "log": lambda message: ns.phone_log(message),
-            "emit": lambda kind, payload: api._emit(kind, payload),
+            "emit": api._emit,
             "load_prefs": lambda: ns.load_prefs(),
             "save_phone_prefs": lambda block: ns.update_prefs({ns._PHONE_PREF_NAMESPACE: block}),
             "phone_prefs": lambda prefs: ns._phone_access_prefs(prefs),

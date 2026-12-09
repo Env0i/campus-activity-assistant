@@ -636,12 +636,13 @@ class _ApiCase(unittest.TestCase):
         ):
             patcher.start()
             self.addCleanup(patcher.stop)
+        self.events = []
         self.api = stop_auto_relogin_on_cleanup(
-            self, self.local_app.Api(clock=TestWallClock()))
+            self, self.local_app.Api(
+                clock=TestWallClock(),
+                emit=lambda kind, payload=None: self.events.append((kind, payload))))
         self.addCleanup(self.api.shutdown)
         self.api._terms_gate = lambda: None
-        self.events = []
-        self.api._emit = lambda kind, payload=None: self.events.append((kind, payload))
         self.api._push_login_expired = mock.Mock()
 
     # ---------- 辅助 ----------
@@ -1053,10 +1054,9 @@ class ReloginCancelThenBrowserLoginTests(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
         self.api = stop_auto_relogin_on_cleanup(
-            self, self.local_app.Api(clock=TestWallClock()))
+            self, self.local_app.Api(clock=TestWallClock(), emit=lambda *a, **k: None))
         self.addCleanup(self.api.shutdown)
         self.api._terms_gate = lambda: None          # 条款门禁用替身：本用例只看忙碌判定
-        self.api._emit = lambda *a, **k: None
         self.api._push_login_expired = mock.Mock()
         self.api._pump = lambda *a, **k: None        # 登录 worker 的输出泵用替身：不读真实管道
         self.stop = threading.Event()

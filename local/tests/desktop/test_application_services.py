@@ -30,14 +30,14 @@ for _p in (str(LOCAL), str(TESTS)):
 
 from application.login import login_service  # noqa: E402
 from application.score import score_service  # noqa: E402
-from application.desktop import autostart_service, diagnostic_service, update_service  # noqa: E402
+from application.desktop import autostart_service, diagnostic_service, event_publisher, update_service  # noqa: E402
 from application.settings import feishu_settings  # noqa: E402
 from composition import startup_background  # noqa: E402
 from composition import wiring_login  # noqa: E402
 from domain.desktop import autostart_rules, diagnostic_sanitizer  # noqa: E402
 from domain.plan import plan_rules  # noqa: E402
 from domain.plan import unfinished_plan  # noqa: E402
-from fixtures.api_threads import stop_auto_relogin_on_cleanup  # noqa: E402
+from fixtures.api_threads import EmitSpy, stop_auto_relogin_on_cleanup  # noqa: E402
 from infrastructure.clock import time_contract  # noqa: E402
 from infrastructure.desktop import single_instance  # noqa: E402
 from infrastructure.stores import unfinished_plan_store  # noqa: E402
@@ -101,6 +101,52 @@ class UpdateServiceTests(unittest.TestCase):
                                  current_version="1.1.0", latest_url="https://x")
         self.assertEqual(state.events, [], "关闭中不推事件（终态仍留档）")
         self.assertEqual(state._update_result["state"], "current")
+
+
+class EventPublisherTests(unittest.TestCase):
+    """事件出口：check/activities 补本轮请求 ID；手机缓冲总会收到；窗口在时才留终态快照并推给界面。"""
+
+    def _publisher(self, window):
+        seen = {"phone": [], "check": [], "list": []}
+        ports = {
+            "check_request_id": lambda: "rid-check",
+            "list_request_id": lambda: "rid-list",
+            "remember_check": seen["check"].append,
+            "remember_list": seen["list"].append,
+            "phone_relay_view": lambda: {"relay": "view"},
+            "record_phone_event": lambda kind, payload: seen["phone"].append((kind, payload)),
+            "window": lambda: window,
+        }
+        return event_publisher.EventPublisher(ports), seen
+
+    def test_stamps_request_id_and_keeps_snapshot_only_with_window(self):
+        class _Window:
+            def __init__(self):
+                self.js = []
+
+            def evaluate_js(self, js):
+                self.js.append(js)
+
+        window = _Window()
+        publisher, seen = self._publisher(window)
+        publisher.emit("check", {"state": "valid"})
+        publisher.emit("activities", {"items": [], "request_id": "own"})
+        publisher.emit("phone_relogin", {"raw": 1})
+        stamped = {"state": "valid", "request_id": "rid-check"}
+        self.assertEqual(seen["phone"], [("check", stamped),
+                                         ("activities", {"items": [], "request_id": "own"}),
+                                         ("phone_relogin", {"relay": "view"})])
+        self.assertEqual(seen["check"], [{"request_id": "rid-check", "payload": stamped}])
+        self.assertEqual(seen["list"], [{"request_id": "own",
+                                         "payload": {"items": [], "request_id": "own"}}])
+        self.assertEqual(window.js[0], "window.onBackend && window.onBackend.check("
+                                       '{"state": "valid", "request_id": "rid-check"})')
+        self.assertEqual(len(window.js), 3)
+
+        quiet, quiet_seen = self._publisher(None)
+        quiet.emit("check", {"state": "valid"})
+        self.assertEqual(quiet_seen["phone"], [("check", stamped)])
+        self.assertEqual(quiet_seen["check"], [], "没有窗口时不留终态快照")
 
 
 class LoginServiceTests(unittest.TestCase):
@@ -397,7 +443,8 @@ class PhoneChannelPreferenceTests(unittest.TestCase):
         ):
             patch.start()
             self.addCleanup(patch.stop)
-        self.api = stop_auto_relogin_on_cleanup(self, local_app.Api())
+        self.emit_spy = EmitSpy()
+        self.api = stop_auto_relogin_on_cleanup(self, local_app.Api(emit=self.emit_spy))
         self.api._phone = FakePhoneService()
 
     def _connect_tailscale(self, *, available=True, error="", state="connected"):
@@ -584,7 +631,7 @@ class PhoneChannelPreferenceTests(unittest.TestCase):
 
     def test_ask_window_close_pushes_the_dialog_event(self):
         events = []
-        self.api._emit = lambda kind, payload: events.append((kind, dict(payload)))
+        self.emit_spy.target = lambda kind, payload: events.append((kind, dict(payload)))
         result = self.api.ask_window_close()
         self.assertTrue(result["ok"])
         self.assertEqual(events[0][0], "window_close_ask")
@@ -631,7 +678,7 @@ class PhoneChannelPreferenceTests(unittest.TestCase):
     def test_ask_window_close_keeps_old_fields_and_adds_burden(self):
         """BE1 只增不改：旧字段原样在场，waiting_count/next_batch_at 随载荷出去。"""
         events = []
-        self.api._emit = lambda kind, payload: events.append((kind, dict(payload)))
+        self.emit_spy.target = lambda kind, payload: events.append((kind, dict(payload)))
         self.api._ensure_tray = lambda: False
         self.api._plan = self._PlanStub([
             {"task_id": "t1", "status": "waiting", "sign_start": "2026-11-08 14:30:00"},
@@ -750,7 +797,7 @@ class PhoneChannelPreferenceTests(unittest.TestCase):
                               "text": "Cloudflare 隧道仍在运行，请重试关闭。"}
         self._cloudflare_phone(tunnel)
         events = []
-        self.api._emit = lambda kind, payload: events.append((kind, payload))
+        self.emit_spy.target = lambda kind, payload: events.append((kind, payload))
         return tunnel, events
 
     def test_stop_phone_access_reports_a_tunnel_that_would_not_stop(self):
@@ -782,7 +829,7 @@ class PhoneChannelPreferenceTests(unittest.TestCase):
         tunnel = FakeCloudflareTunnel(state="running")
         self._cloudflare_phone(tunnel)
         events = []
-        self.api._emit = lambda kind, payload: events.append((kind, payload))
+        self.emit_spy.target = lambda kind, payload: events.append((kind, payload))
         result = self.api.stop_phone_access()
         self.assertTrue(result["ok"], result)
         self.assertIn(("log", "手机访问已关闭"), events)
@@ -2878,7 +2925,9 @@ class OnceCredentialAutoReloginTests(unittest.TestCase):
         ):
             patch.start()
             self.addCleanup(patch.stop)
-        self.api = stop_auto_relogin_on_cleanup(self, local_app.Api())
+        self.events = []
+        self.api = stop_auto_relogin_on_cleanup(self, local_app.Api(
+            emit=lambda kind, payload: self.events.append((kind, payload))))
         self.api._phone = FakePhoneService()
         self.addCleanup(self.api.shutdown)
         # 构造完才放开 DEMO：自动登录在演示模式下一律没资格。这个补丁最后登记、
@@ -2887,8 +2936,6 @@ class OnceCredentialAutoReloginTests(unittest.TestCase):
         demo.start()
         self.addCleanup(demo.stop)
         self.api._terms_gate = lambda: None
-        self.events = []
-        self.api._emit = lambda kind, payload: self.events.append((kind, payload))
         self.workers = []
         self._wire_relay(self.api._relay)
 
@@ -3210,8 +3257,8 @@ class VersionSwitchLaunchTests(unittest.TestCase):
 
     def _api(self, local_app):
         from fixtures.business_clock import TestWallClock
-        api = stop_auto_relogin_on_cleanup(self, local_app.Api(clock=TestWallClock()))
-        api._emit = mock.Mock()
+        api = stop_auto_relogin_on_cleanup(self, local_app.Api(clock=TestWallClock(),
+                                                               emit=mock.Mock()))
         api._updates._update_result = {"state": "ready_to_restart", "latest_version": "1.2.2",
                               "request_id": "rid-update"}
         api._updates._update_staging_path = "D:/versions/.staging-rid-update"
@@ -3354,8 +3401,8 @@ class VersionSwitchSelectionTests(unittest.TestCase):
     def _download(self, local_app, *, switch_available, payload_effect=None):
         """跑一次 _do_update_download，返回 (api, 安装器下载替身, 版本包下载替身)。"""
         from fixtures.business_clock import TestWallClock
-        api = stop_auto_relogin_on_cleanup(self, local_app.Api(clock=TestWallClock()))
-        api._emit = mock.Mock()
+        api = stop_auto_relogin_on_cleanup(self, local_app.Api(clock=TestWallClock(),
+                                                               emit=mock.Mock()))
         target = {"version": "1.2.2",
                   "files": [{"path": "a.exe", "bytes": 1, "sha256": "aa" * 32}],
                   "target_manifest_sha256": "00" * 32}
@@ -3628,8 +3675,7 @@ class UpdateStagingProtectionTests(unittest.TestCase):
         ):
             patch.start()
             self.addCleanup(patch.stop)
-        self.api = stop_auto_relogin_on_cleanup(self, local_app.Api())
-        self.api._emit = mock.Mock()
+        self.api = stop_auto_relogin_on_cleanup(self, local_app.Api(emit=mock.Mock()))
 
     def test_check_update_keeps_staging_while_launcher_is_waiting(self):
         """U3：启动器正等主程序退出（state=launching）时再点检查更新，不能删它要切换的 staging。"""

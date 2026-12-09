@@ -1237,8 +1237,8 @@ class LoginAnchorProductionPathTests(unittest.TestCase):
 
             events = []
             api = stop_auto_relogin_on_cleanup(
-                self, app.Api(clock=FakeBusinessClock(epoch=1793100000.0, uncertainty=0.1)))
-            api._emit = lambda kind, payload: events.append((kind, payload))
+                self, app.Api(clock=FakeBusinessClock(epoch=1793100000.0, uncertainty=0.1),
+                              emit=lambda kind, payload: events.append((kind, payload))))
             with mock.patch.object(app, "SESSION_FILE", session), \
                     mock.patch.object(app, "PREFS", prefs):
                 api._pump(Proc(), "登录", kind="login")
@@ -1271,8 +1271,8 @@ class LoginAnchorProductionPathTests(unittest.TestCase):
                     return 1
 
             api = stop_auto_relogin_on_cleanup(
-                self, app.Api(clock=FakeBusinessClock(epoch=1793100000.0, uncertainty=0.1)))
-            api._emit = lambda kind, payload: None
+                self, app.Api(clock=FakeBusinessClock(epoch=1793100000.0, uncertainty=0.1),
+                              emit=lambda kind, payload: None))
             with mock.patch.object(app, "SESSION_FILE", session), \
                     mock.patch.object(app, "PREFS", prefs):
                 api._pump(Proc(), "登录", kind="login")
@@ -1332,8 +1332,8 @@ class LoginAnchorProductionPathTests(unittest.TestCase):
 
             events = []
             api = stop_auto_relogin_on_cleanup(
-                self, app.Api(clock=FakeBusinessClock(epoch=1793100000.0, uncertainty=0.1)))
-            api._emit = lambda kind, payload: events.append((kind, payload))
+                self, app.Api(clock=FakeBusinessClock(epoch=1793100000.0, uncertainty=0.1),
+                              emit=lambda kind, payload: events.append((kind, payload))))
             with mock.patch.object(app, "SESSION_FILE", session), \
                     mock.patch.object(app, "PREFS", prefs), \
                     mock.patch.object(app, "save_session_timing_anchor",
