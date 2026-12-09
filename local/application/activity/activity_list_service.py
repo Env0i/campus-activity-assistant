@@ -6,17 +6,50 @@ import json
 import copy
 import threading
 import time
+from collections.abc import Callable
+from typing import Any, TypedDict
+
+from application.ports import EventEmitPort
+
+
+class _ActivityListPortsBase(TypedDict):
+    terms_gate: Callable[[str], dict[str, Any] | None]
+    do_list: Callable[[], object]
+    do_list_inner: Callable[[], object]
+    clock_text: Callable[[], Any]
+    school_time_text: Callable[[], Any]
+    note_error: Callable[[Any], object]
+    closing_error: type[BaseException]
+    component_error: Callable[[Exception], str]
+    worker_problem: Callable[[str], str]
+    emit: EventEmitPort
+    clock_now: Callable[[], float]
+    demo: Callable[[], bool]
+    demo_items: Callable[[], Any]
+    wait_clock: Callable[[], Any]
+    run_list: Callable[[], dict[str, Any]]
+    merge: Callable[[Any], Any]
+    merge_rules: Callable[[Any, Any, Any, Any], Any]
+    seconds_until: Callable[[Any, float | None], Any]
+
+
+class ActivityListPorts(_ActivityListPortsBase, total=False):
+    """活动列表端口表（build_activity_list 提供）；after_list 可缺省，服务按 get 取。"""
+
+    after_list: Callable[[Any], object]
+
 
 class ActivityListService:
-    def __init__(self, *, coordination, lock, ports, sync_window):
+    def __init__(self, *, coordination: Any, lock: Any, ports: ActivityListPorts,
+                 sync_window: Callable[[], float]) -> None:
         self._coordination = coordination
         self._lock = lock
         self._ports = ports
         self._sync_window = sync_window
-        self.activities = {}
+        self.activities: dict[str, dict[str, Any]] = {}
         self.request_id = ""
         self.last = {"request_id": "", "payload": None}
-        self.pc_list_error = None
+        self.pc_list_error: dict[str, Any] | None = None
         self.pc_list_ok_at = ""
         self.contract_warnings: list[str] = []
 
@@ -175,6 +208,9 @@ def _timing_text(res, elapsed, clock_wait_s):
 
 
 class ActivityListFields:
+    # 组合根在实例上挂 ActivityListService；这里只声明类型、不带值，让静态检查认得下面的转发属性。
+    _activity_list: ActivityListService
+
     @property
     def _activities(self): return self._activity_list.activities
     @_activities.setter

@@ -5,13 +5,59 @@ from __future__ import annotations
 from pathlib import Path
 import threading
 import time
-from typing import Any, Callable
+from typing import Any, Callable, TypedDict
 
 from application.components import component_projection
 from application.ports import ComponentServicePort, CoordinationPort, EventEmitPort, LockPort
 from domain.common.contracts import EnableResult
 from domain.common.errors import ERR_BUSY, ERR_CLOSING, ERR_NOT_AVAILABLE, ERR_PREFS_BUSY
 from domain.components.component_states import COMPONENT_BLOCKING_STATES, COMPONENT_FAILED
+
+
+class ComponentPhonePorts(TypedDict):
+    """组件操作用到的手机通道端口（build_component_actions 的 phone）。"""
+
+    status: Callable[[], Any]
+    tailscale: Callable[[], Any]
+    executable: Callable[[], Any]
+    refresh_executable: Callable[[], object]
+    stop_tunnel: Callable[[], Any]
+    shutdown: Callable[[], object]
+    clear_channel: Callable[[], object]
+    running: Callable[[], bool]
+    stop_locked: Callable[[], object]
+    preferences: Callable[[Any], Any]
+
+
+class ComponentLoginPorts(TypedDict):
+    """组件操作用到的登录端口（wiring_components.component_login_ports 提供）。"""
+
+    has_credentials: Callable[[], bool]
+    username: Callable[[], Any]
+    available: Callable[[], bool]
+    ocr_ready: Callable[[Any], bool]
+    automatic: Callable[[], Any]
+    staged: Callable[[], bool]
+    staged_hint: Callable[[], Any]
+    last_origin: Callable[[], Any]
+    is_bad: Callable[[], bool]
+    cancel_auto: Callable[[], object]
+    clear_staged: Callable[[], object]
+
+
+class ComponentPackagePorts(TypedDict):
+    """组件包安装、提交与移除端口（build_component_actions 的 component）。"""
+
+    install: Callable[..., Any]
+    phone_service: Callable[[], ComponentServicePort | None]
+    ocr_service: Callable[[], ComponentServicePort | None]
+    commit: Callable[..., Any]
+    inspect: Callable[[str, Any], dict[str, Any]]
+    install_selected: Callable[[str, Any], dict[str, Any]]
+    install_cloudflared: Callable[[Any], Any]
+    install_feature: Callable[[str, bool, Any], Any]
+    frozen_feature_state: Callable[[Any], Any]
+    remove: Callable[[str], object]
 
 
 class ComponentActions:
@@ -29,8 +75,8 @@ class ComponentActions:
                  service_for: Callable[[str], ComponentServicePort | None],
                  frozen: Callable[[], bool], busy: Callable[[], bool],
                  finished: Callable[..., Any], emit: EventEmitPort,
-                 title: Callable[[str], str], phone: dict[str, Any],
-                 login: dict[str, Any], component: dict[str, Any],
+                 title: Callable[[str], str], phone: ComponentPhonePorts,
+                 login: ComponentLoginPorts, component: ComponentPackagePorts,
                  failure_reasons: dict[str, str], log: Callable[[str], Any],
                  demo: Callable[[], bool], auto_update: Callable[..., Any],
                  download: Callable[..., Any], wait_idle: Callable[..., Any]) -> None:

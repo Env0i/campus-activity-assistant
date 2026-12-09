@@ -8,6 +8,11 @@ application / infrastructure 都不许导入 composition。每个 build_xxx(api,
 
 @author Env0i
 """
+from __future__ import annotations
+
+from typing import Any
+
+from application.phone.phone_service import PhoneAccessController, PhoneControllerPorts
 
 
 def build_phone_service(api, ns):
@@ -33,11 +38,8 @@ def build_cloudflare_tunnel(api, ns):
     return built
 
 
-def build_phone_controller(api, ns):
-    return ns._phone_service.PhoneAccessController(
-        lock=api._phone_access_lock, coordination=api._coord,
-        coordination_lock=api._lock, service=lambda: api._phone,
-        ports={
+def build_phone_controller(api: Any, ns: Any) -> PhoneAccessController:
+    ports: PhoneControllerPorts = {
             "tunnel": lambda: api._cloudflare,
             "status_snapshot": lambda: api._cloudflare_status_snapshot(),
             "reconcile": lambda: api._reconcile_cloudflare_lifecycle(),
@@ -88,4 +90,7 @@ def build_phone_controller(api, ns):
             "credentials_bad": lambda: ns._credential_store.is_bad(ns.CREDENTIAL_FILE),
             "school_epoch": ns.school_epoch,
             "auto_join": lambda: api._auto_join.state(),
-        })
+    }
+    return ns._phone_service.PhoneAccessController(
+        lock=api._phone_access_lock, coordination=api._coord,
+        coordination_lock=api._lock, service=lambda: api._phone, ports=ports)

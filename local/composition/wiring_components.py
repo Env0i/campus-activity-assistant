@@ -8,9 +8,16 @@ application / infrastructure 都不许导入 composition。每个 build_xxx(api,
 
 @author Env0i
 """
+from __future__ import annotations
+
+from typing import Any
+
+from application.components.component_actions import (
+    ComponentActions, ComponentLoginPorts, ComponentPackagePorts, ComponentPhonePorts,
+)
 
 
-def component_login_ports(api, ns):
+def component_login_ports(api: Any, ns: Any) -> ComponentLoginPorts:
     return {"has_credentials": lambda: ns._credential_store.has_credentials(ns.CREDENTIAL_FILE),
             "username": lambda: ns._credential_store.stored_username(ns.CREDENTIAL_FILE),
             "available": lambda: ns._credential_store_available(),
@@ -42,7 +49,32 @@ def build_ocr_component_service(api, ns):
     return built
 
 
-def build_component_actions(api, ns):
+def build_component_actions(api: Any, ns: Any) -> ComponentActions:
+    phone: ComponentPhonePorts = {
+               "status": lambda: api._cloudflare_status_snapshot(),
+               "tailscale": lambda: ns._tunnel_manager.tailscale_endpoint(),
+               "executable": lambda: api._cloudflare.executable,
+               "refresh_executable": lambda: setattr(api._cloudflare, "executable",
+                   ns._tunnel_manager.resolve_cloudflared(resource_root=ns.RESOURCE_ROOT, here=ns.HERE, root=ns.DATA_DIR)),
+               "stop_tunnel": lambda: api._stop_cloudflare_checked(),
+               "shutdown": lambda: api._phone.shutdown(preserve_devices=True),
+               "clear_channel": lambda: setattr(api, "_phone_channel", ""),
+               "running": lambda: api._phone.is_running(),
+               "stop_locked": lambda: api._stop_phone_for_component_locked(),
+               "preferences": lambda prefs: ns._phone_access_prefs(prefs)}
+    component: ComponentPackagePorts = {
+                   "install": lambda *args, **kwargs: ns._component_packages.install(*args, **kwargs),
+                   "phone_service": lambda: api._component_service,
+                   "ocr_service": lambda: api._ocr_component_service,
+                   "commit": lambda *args, **kwargs: ns._component_packages.commit_artifact_group(*args, **kwargs),
+                   "inspect": lambda key, path: api.inspect_advanced_component(key, path),
+                   "install_selected": lambda key, path: api._install_selected_feature(key, path),
+                   "install_cloudflared": lambda path: ns._component_packages.install_cloudflared(path, root=ns.DATA_DIR),
+                   "install_feature": lambda key, frozen, archive: ns._advanced_features.install_feature(
+                       key, frozen=frozen, root=ns.DATA_DIR, archive=archive),
+                   "frozen_feature_state": lambda prefs: ns._advanced_features.feature_state(
+                       prefs, root=ns.DATA_DIR, frozen=True),
+                   "remove": lambda key: ns._component_packages.remove(key, root=ns.DATA_DIR)}
     return ns._component_actions.ComponentActions(
         allowed=lambda key: ns._advanced_features.allowed_feature(key),
         phone_key=ns._advanced_features.PHONE_CONTROL,
@@ -67,30 +99,9 @@ def build_component_actions(api, ns):
         frozen=lambda: bool(getattr(ns.sys, "frozen", False)),
         busy=lambda: api._is_busy_locked(), finished=lambda: api._component_finished(),
         emit=lambda kind, value: api._emit(kind, value), title=ns._component_title,
-        phone={"status": lambda: api._cloudflare_status_snapshot(),
-               "tailscale": lambda: ns._tunnel_manager.tailscale_endpoint(),
-               "executable": lambda: api._cloudflare.executable,
-               "refresh_executable": lambda: setattr(api._cloudflare, "executable",
-                   ns._tunnel_manager.resolve_cloudflared(resource_root=ns.RESOURCE_ROOT, here=ns.HERE, root=ns.DATA_DIR)),
-               "stop_tunnel": lambda: api._stop_cloudflare_checked(),
-               "shutdown": lambda: api._phone.shutdown(preserve_devices=True),
-               "clear_channel": lambda: setattr(api, "_phone_channel", ""),
-               "running": lambda: api._phone.is_running(),
-               "stop_locked": lambda: api._stop_phone_for_component_locked(),
-               "preferences": lambda prefs: ns._phone_access_prefs(prefs)},
+        phone=phone,
         login=component_login_ports(api, ns),
-        component={"install": lambda *args, **kwargs: ns._component_packages.install(*args, **kwargs),
-                   "phone_service": lambda: api._component_service,
-                   "ocr_service": lambda: api._ocr_component_service,
-                   "commit": lambda *args, **kwargs: ns._component_packages.commit_artifact_group(*args, **kwargs),
-                   "inspect": lambda key, path: api.inspect_advanced_component(key, path),
-                   "install_selected": lambda key, path: api._install_selected_feature(key, path),
-                   "install_cloudflared": lambda path: ns._component_packages.install_cloudflared(path, root=ns.DATA_DIR),
-                   "install_feature": lambda key, frozen, archive: ns._advanced_features.install_feature(
-                       key, frozen=frozen, root=ns.DATA_DIR, archive=archive),
-                   "frozen_feature_state": lambda prefs: ns._advanced_features.feature_state(
-                       prefs, root=ns.DATA_DIR, frozen=True),
-                   "remove": lambda key: ns._component_packages.remove(key, root=ns.DATA_DIR)},
+        component=component,
         failure_reasons=ns._DOWNLOAD_FAIL_REASONS, log=lambda text: ns.phone_log(text),
         demo=lambda: ns.DEMO, auto_update=lambda **kwargs: ns.auto_update_outdated_components(**kwargs),
         download=lambda key: api.download_advanced_feature(key),

@@ -3,8 +3,11 @@ from __future__ import annotations
 
 import math
 import threading
+from collections.abc import Callable
+from typing import Any, TypedDict
 
 from application.phone.phone_access_session import PhoneAccessService as PhoneAccessService
+from application.ports import EventEmitPort
 from domain.common.errors import ERR_PREFS_BUSY
 from domain.signup import retry_rules
 
@@ -32,16 +35,70 @@ def _attach_activity_epochs(activities, epoch_fn):
             item[ts_key] = _finite_epoch(epoch_fn, item.get(text_key))
 
 
+class _PhoneControllerPortsBase(TypedDict):
+    tunnel: Callable[[], Any]
+    status_snapshot: Callable[[], Any]
+    reconcile: Callable[[], object]
+    stop_locked: Callable[[], Any]
+    start_locked: Callable[[Any], Any]
+    start: Callable[[Any], Any]
+    restore: Callable[[], Any]
+    remember: Callable[[Any], object]
+    forget: Callable[[], object]
+    log: Callable[[str], object]
+    emit: EventEmitPort
+    load_prefs: Callable[[], Any]
+    save_phone_prefs: Callable[[Any], Any]
+    phone_prefs: Callable[[Any], Any]
+    feature_state: Callable[[Any], Any]
+    feature_ready: Callable[[Any], bool]
+    advanced: Callable[[], Any]
+    qr: Callable[[Any], Any]
+    tailscale: Callable[[], Any]
+    resolve_tunnel: Callable[[], Any]
+    cancel_relogin: Callable[[], object]
+    stop_tunnel: Callable[[], Any]
+    component_auto_update: Callable[[Any], object]
+    activities: Callable[[], Any]
+    plan: Callable[[], Any]
+    last_plan: Callable[[], Any]
+    busy: Callable[[], bool]
+    list_error: Callable[[], Any]
+    plan_source: Callable[[Any], Any]
+    login_state: Callable[[], Any]
+    last_check: Callable[[], Any]
+    last_check_fields: Callable[[Any], Any]
+    relogin_state: Callable[[], Any]
+    clock_payload: Callable[[], Any]
+    retry_options: Callable[[], Any]
+    terms: Callable[[Any], Any]
+    terms_gate: Callable[[], dict[str, Any] | None]
+    relogin_setup: Callable[[], Any]
+    relay_view: Callable[[], Any]
+    credentials_saved: Callable[[], bool]
+    stored_username: Callable[[], Any]
+    mask_account: Callable[[Any], Any]
+    ocr_ready: Callable[[], bool]
+    credentials_bad: Callable[[], bool]
+    school_epoch: Callable[[Any], Any]
+
+
+class PhoneControllerPorts(_PhoneControllerPortsBase, total=False):
+    """手机通道控制端口表（build_phone_controller 提供）；auto_join 可缺省，服务按 get 取。"""
+
+    auto_join: Callable[[], Any]
+
 
 class PhoneAccessController:
-    def __init__(self, *, lock, coordination, coordination_lock, service, ports):
+    def __init__(self, *, lock: Any, coordination: Any, coordination_lock: Any,
+                 service: Callable[[], Any], ports: PhoneControllerPorts) -> None:
         self._lock = lock
         self._coordination = coordination
         self._coord_lock = coordination_lock
         self._service = service
         self._ports = ports
         self.channel = ""
-        self.exit_notice = None
+        self.exit_notice: dict[str, Any] | None = None
         self.starting = False
 
     def raw_state(self):
