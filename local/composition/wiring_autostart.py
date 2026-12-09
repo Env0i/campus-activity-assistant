@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import Any
 
-from application.desktop.autostart_service import AutostartService
+from application.desktop.autostart_service import AutostartPorts, AutostartService
 from domain.desktop import autostart_rules as rules
 from infrastructure.desktop import app_identity
 from infrastructure.desktop import autostart_entry
@@ -18,10 +19,10 @@ from infrastructure.stores import unfinished_plan_store
 RECORD_FILE_NAME = "plan_unfinished.json"
 
 
-def build_autostart_service(api, ns) -> AutostartService:
+def build_autostart_service(api: Any, ns: Any) -> AutostartService:
     """组装自动启动服务；端口全部取组合根当前的模块级名字。"""
     record_path = Path(ns.DATA_DIR) / RECORD_FILE_NAME
-    return AutostartService(ports={
+    ports: AutostartPorts = {
         "mode": lambda: program_mode(ns),
         "exe_path": lambda: str(sys.executable or ""),
         "entry_read": autostart_entry.read,
@@ -40,7 +41,8 @@ def build_autostart_service(api, ns) -> AutostartService:
         "display_name": lambda: app_identity.DISPLAY_NAME,
         "feishu_webhook": lambda: ns._feishu_webhook(),
         "post_json": lambda url, body: ns._feishu_webhook_post.post_json(url, body),
-    })
+    }
+    return AutostartService(ports=ports)
 
 
 def program_mode(ns) -> str:

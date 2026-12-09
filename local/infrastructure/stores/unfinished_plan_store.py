@@ -46,8 +46,11 @@ def _normalize(raw) -> dict:
             if not isinstance(row, dict):
                 continue
             ident = str(row.get("id") or "").strip()
+            raw_start = row.get("sign_start")
+            if raw_start is None:
+                continue
             try:
-                start = int(row.get("sign_start"))
+                start = int(raw_start)
             except (TypeError, ValueError):
                 continue
             if not ident:

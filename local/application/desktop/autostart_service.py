@@ -7,6 +7,8 @@
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Callable
+from typing import Any, TypedDict
 
 from domain.desktop import autostart_rules as rules
 from domain.plan import unfinished_plan as unfinished
@@ -15,10 +17,32 @@ from domain.plan import unfinished_plan as unfinished
 PREFS_KEY = "autostart"
 
 
+class AutostartPorts(TypedDict):
+    """自动启动端口表（wiring_autostart.build_autostart_service 提供）。"""
+
+    mode: Callable[[], str]
+    exe_path: Callable[[], str]
+    entry_read: Callable[[], str]
+    entry_write: Callable[[str], bool]
+    entry_delete: Callable[[], bool]
+    path_exists: Callable[[Any], bool]
+    load_prefs: Callable[[], Any]
+    save_prefs: Callable[[Any], Any]
+    record_load: Callable[[], dict[str, Any]]
+    record_save: Callable[[dict[str, Any]], object]
+    record_clear: Callable[[], object]
+    close_quality: Callable[[], str]
+    now: Callable[[], float]
+    notify_if_hidden: Callable[[str, str], object]
+    display_name: Callable[[], str]
+    feishu_webhook: Callable[[], Any]
+    post_json: Callable[[str, dict[str, Any]], object]
+
+
 class AutostartService:
     """自动启动设置的读写、启动时的核对，以及没跑完计划的提醒。"""
 
-    def __init__(self, ports: dict):
+    def __init__(self, ports: AutostartPorts) -> None:
         self._ports = ports
 
     # ---------- 设置项 ----------
@@ -161,6 +185,9 @@ class AutostartService:
 
 class AutostartFields:
     """界面桥接：五个方法名是界面契约，实现在上面的服务里。"""
+
+    # 组合根在实例上挂 AutostartService；这里只声明类型、不带值，让静态检查认得下面的转发。
+    _autostart: AutostartService
 
     def autostart_state(self) -> dict:
         return self._autostart.state()

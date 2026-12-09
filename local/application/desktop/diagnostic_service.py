@@ -13,14 +13,19 @@ import os
 import platform
 import sys
 import zipfile
+from collections.abc import Callable, Iterable
 from datetime import datetime
 from pathlib import Path
+from typing import Any, TypedDict
 
 from domain.desktop import diagnostic_sanitizer as sanitizer
 
 
 class DiagnosticFields:
     """Api 暴露的薄转发壳。"""
+
+    # 组合根在实例上挂 DiagnosticService；这里只声明类型、不带值，让静态检查认得下面的转发。
+    _diagnostics: DiagnosticService
 
     def export_diagnostics(self) -> dict:
         return self._diagnostics.export()
@@ -66,10 +71,30 @@ def _safe_stamp(now_stamp_fn) -> str:
     return datetime.now().strftime("%Y%m%d-%H%M%S")
 
 
+class _DiagnosticPortsBase(TypedDict):
+    data_dir: Callable[[], Any]
+    log_file: Callable[[], Path]
+    ui_state_file: Callable[[], Path]
+    login_files: Callable[[], Iterable[tuple[str, Path]]]
+    app_version: Callable[[], str]
+    mode: Callable[[], str]
+    site_configured: Callable[[], bool]
+    school_host: Callable[[], str]
+    clock_payload: Callable[[], Any]
+    contract_warnings: Callable[[], list[Any]]
+
+
+class DiagnosticPorts(_DiagnosticPortsBase, total=False):
+    """诊断包端口表（wiring_desktop.build_diagnostic_service 提供）；now_stamp、open_dir 可缺省，服务按 get 取。"""
+
+    now_stamp: Callable[[], str]
+    open_dir: Callable[[Path], object]
+
+
 class DiagnosticService:
     """生成并导出脱敏诊断压缩包；所有数据路径与状态经 ports 注入。"""
 
-    def __init__(self, ports: dict):
+    def __init__(self, ports: DiagnosticPorts) -> None:
         self._ports = ports
 
     def _build_summary(self, *, school_host: str, stamp: str) -> dict:
@@ -78,7 +103,7 @@ class DiagnosticService:
             clock = dict(self._ports["clock_payload"]() or {})
         except Exception as exc:  # noqa: BLE001 - 诊断收集本身不能因状态读取失败而中止
             clock = {"state": "unknown", "error": type(exc).__name__}
-        clock = sanitizer.sanitize_mapping(clock, school_host=school_host)
+        safe_clock = sanitizer.sanitize_mapping(clock, school_host=school_host)
         files = {}
         for label, fpath in self._ports["login_files"]():
             files[label] = _safe_file_meta(fpath)
@@ -91,7 +116,7 @@ class DiagnosticService:
             "platform": platform.platform(),
             "python_version": sys.version.split()[0],
             "site_configured": bool(self._ports["site_configured"]()),
-            "clock": clock,
+            "clock": safe_clock,
             "login_files": files,
             "contract_warnings": warns,
         }

@@ -11,12 +11,34 @@ from __future__ import annotations
 
 import json
 import threading
+from collections.abc import Callable
+from typing import Any, TypedDict
 
+from application.ports import EventEmitPort
 from domain.common.errors import ERR_BUSY, ERR_CLOSING
 
 
+class ScorePorts(TypedDict):
+    """成绩查询端口表（wiring_score.build_score_service 提供）。"""
+
+    terms_gate: Callable[[], dict[str, Any] | None]
+    demo: Callable[[], bool]
+    demo_score: Callable[[], dict[str, object]]
+    closing: Callable[[], bool]
+    cancelling: Callable[[], bool]
+    plan_soon: Callable[[], bool]
+    worker_problem: Callable[[], str]
+    problem_text: Callable[[str], str]
+    component_error: Callable[[Exception], str]
+    diagnose_problem: Callable[[str], object]
+    emit: EventEmitPort
+    run_worker: Callable[[list[str]], Any]
+    clock_text: Callable[[], str]
+    closing_error: type[BaseException]
+
+
 class ScoreService:
-    def __init__(self, ports):
+    def __init__(self, ports: ScorePorts) -> None:
         self._ports = ports
         self._lock = threading.Lock()
         self._querying = False

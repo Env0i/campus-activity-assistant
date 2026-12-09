@@ -14,18 +14,21 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlparse
 
-from application.desktop.diagnostic_service import DiagnosticService
+from application.desktop.clock_service import ClockService, ClockServicePorts
+from application.desktop.desktop_lifecycle import DesktopLifecycle, DesktopLifecyclePorts
+from application.desktop.desktop_window import DesktopWindow, DesktopWindowPorts
+from application.desktop.diagnostic_service import DiagnosticPorts, DiagnosticService
 from composition.wiring_autostart import program_mode
 from infrastructure.school import site_target
 from infrastructure.stores import runtime_paths
 
 
-def build_desktop_lifecycle(api, ns):
-    return ns._desktop_lifecycle.DesktopLifecycle(
-        lock=api._lock, coordination=api._coord, plan_manager=api._plan_manager,
-        ports={"stop_tray": lambda: api._stop_tray(),
+def build_desktop_lifecycle(api: Any, ns: Any) -> DesktopLifecycle:
+    ports: DesktopLifecyclePorts = {
+               "stop_tray": lambda: api._stop_tray(),
                "components": lambda: (getattr(api, "_component_service", None),
                                        getattr(api, "_ocr_component_service", None)),
                "stop_auto_relogin": lambda: (api._auto_relogin.stop(), api._auto_join.close()),
@@ -33,18 +36,21 @@ def build_desktop_lifecycle(api, ns):
                "stop_tunnel": lambda: api._stop_cloudflare_checked(),
                "shutdown_phone": lambda: api._phone.shutdown(preserve_devices=True),
                "clear_phone_channel": lambda: setattr(api, "_phone_channel", ""),
-               "kill_tree": lambda proc: ns._kill_tree(proc)})
+               "kill_tree": lambda proc: ns._kill_tree(proc)}
+    return ns._desktop_lifecycle.DesktopLifecycle(
+        lock=api._lock, coordination=api._coord, plan_manager=api._plan_manager, ports=ports)
 
 
-def build_clock_service(api, ns, clock):
-    return ns._clock_service.ClockService(
-        clock=clock if clock is not None else ns._UnavailableClock(),
-        lock=api._lock, coordination=api._coord, plan_manager=api._plan_manager,
-        ports={"demo": lambda: ns.DEMO, "ready": lambda: api._clock_ready(),
+def build_clock_service(api: Any, ns: Any, clock: Any) -> ClockService:
+    ports: ClockServicePorts = {
+               "demo": lambda: ns.DEMO, "ready": lambda: api._clock_ready(),
                "now": lambda: api._clock_now(), "snapshot": lambda: api.clock_snapshot(),
                "payload": lambda: api._clock_payload(),
                "list_wait": lambda: ns.LIST_CLOCK_WAIT_S, "list_poll": lambda: ns.LIST_CLOCK_POLL_S,
-               "emit": lambda kind, payload: api._emit(kind, payload)})
+               "emit": lambda kind, payload: api._emit(kind, payload)}
+    return ns._clock_service.ClockService(
+        clock=clock if clock is not None else ns._UnavailableClock(),
+        lock=api._lock, coordination=api._coord, plan_manager=api._plan_manager, ports=ports)
 
 
 def build_update_service(api, ns):
@@ -77,9 +83,9 @@ def _diag_stamp(api, ns) -> str:
     return ""
 
 
-def build_diagnostic_service(api, ns) -> DiagnosticService:
+def build_diagnostic_service(api: Any, ns: Any) -> DiagnosticService:
     """组装一键脱敏诊断包服务：绝不读取登录凭据与会话正文，只检查是否存在与大小。"""
-    return DiagnosticService(ports={
+    ports: DiagnosticPorts = {
         "data_dir": lambda: ns.ensure_data_dir(),
         "log_file": lambda: Path(ns.LOG_FILE),
         "ui_state_file": lambda: Path(ns.UI_STATE_FILE),
@@ -96,13 +102,13 @@ def build_diagnostic_service(api, ns) -> DiagnosticService:
         "contract_warnings": lambda: list(getattr(api._activity_list, "contract_warnings", []) or []),
         "now_stamp": lambda: _diag_stamp(api, ns),
         "open_dir": lambda path: os.startfile(str(path)),
-    })
+    }
+    return DiagnosticService(ports=ports)
 
 
-def build_desktop_window(api, ns):
-    return ns._desktop_window.DesktopWindow(
-        lock=api._lock, coordination=api._coord,
-        ports={"plan": lambda: api._plan,
+def build_desktop_window(api: Any, ns: Any) -> DesktopWindow:
+    ports: DesktopWindowPorts = {
+               "plan": lambda: api._plan,
                "emit": lambda kind, payload: api._emit(kind, payload),
                "log": lambda message: ns.phone_log(message),
                "load_prefs": lambda: ns.load_prefs(),
@@ -119,4 +125,6 @@ def build_desktop_window(api, ns):
                "plan_done_notice": lambda tasks: ns._plan_service.plan_done_notice(tasks),
                "tray_factory": lambda **kwargs: ns.make_tray_icon(**kwargs),
                "webview_memory": lambda low: ns._webview_memory.set_memory_level(
-                   getattr(api, "_window", None), low)})
+                   getattr(api, "_window", None), low)}
+    return ns._desktop_window.DesktopWindow(
+        lock=api._lock, coordination=api._coord, ports=ports)

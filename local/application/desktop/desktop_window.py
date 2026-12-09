@@ -14,20 +14,54 @@
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Any, Protocol, TypedDict
+
+from application.ports import EventEmitPort
 from domain.common.errors import ERR_PREFS_BUSY
+
+
+class TrayFactoryPort(Protocol):
+    """建托盘图标：两个回调按关键字传。"""
+
+    def __call__(self, *, on_show: Callable[[], object], on_exit: Callable[[], object]) -> Any: ...
+
+
+class _DesktopWindowPortsBase(TypedDict):
+    plan: Callable[[], Any]
+    emit: EventEmitPort
+    log: Callable[[str], object]
+    load_prefs: Callable[[], Any]
+    update_prefs: Callable[[Any], Any]
+    resolve_close_action: Callable[[Any, bool], Any]
+    ensure_tray: Callable[[], Any]
+    phone_running: Callable[[], bool]
+    phone_live: Callable[[], bool]
+    clock_now: Callable[[], float]
+    clock_ready: Callable[[], bool]
+    epoch_of: Callable[[str], float | None]
+    time_text_of: Callable[[float], Any]
+    plan_done_notice: Callable[[Any], Any]
+    tray_factory: TrayFactoryPort
+
+
+class DesktopWindowPorts(_DesktopWindowPortsBase, total=False):
+    """窗口外壳端口表（wiring_desktop.build_desktop_window 提供）；webview_memory 可缺省，服务按 get 取。"""
+
+    webview_memory: Callable[[bool], object]
 
 
 class DesktopWindow:
     """窗口与托盘的唯一持有者；所有副作用经 ports 注入。"""
 
-    def __init__(self, *, lock, coordination, ports):
+    def __init__(self, *, lock: Any, coordination: Any, ports: DesktopWindowPorts) -> None:
         self._lock = lock
         self._coord = coordination
         self._ports = ports
         # 窗口对象由组合根在 create_window 之后赋进来（源码态与冻结态同一入口）
-        self.window = None
+        self.window: Any = None
         # 托盘图标：只在窗口藏起来以后才建，建不起来也不影响主程序
-        self.tray = None
+        self.tray: Any = None
         # 窗口不在眼前（最小化或隐藏到后台）时，计划结束要发系统通知
         self.hidden = False
         self.minimized = False
@@ -69,10 +103,10 @@ class DesktopWindow:
             if self._ports["clock_ready"]():
                 epochs = [self._ports["epoch_of"](str(task.get("sign_start") or ""))
                           for task in pending]
-                epochs = [epoch for epoch in epochs if epoch is not None]
-                if epochs:
+                known = [epoch for epoch in epochs if epoch is not None]
+                if known:
                     # 学校时间文本输出 YYYY-MM-DD HH:MM:SS，取后段的时刻
-                    next_at = self._ports["time_text_of"](min(epochs))[11:]
+                    next_at = self._ports["time_text_of"](min(known))[11:]
             return {"waiting_count": len(pending), "next_batch_at": next_at}
         except Exception:  # noqa: BLE001 - 只影响文案数字，不能卡死问询
             return {"waiting_count": 0, "next_batch_at": ""}
@@ -335,6 +369,9 @@ class DesktopWindow:
 
 class DesktopWindowFields:
     """窗口与托盘旧字段名的显式代理（Api 继承，动作代码与夹具一行不改）。"""
+
+    # 组合根在实例上挂 DesktopWindow；这里只声明类型、不带值，让静态检查认得下面的代理。
+    _desktop_window: DesktopWindow
 
     @property
     def _window(self): return self._desktop_window.window

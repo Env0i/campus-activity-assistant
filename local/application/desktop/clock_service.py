@@ -4,10 +4,28 @@ from __future__ import annotations
 
 import threading
 import time
+from collections.abc import Callable
+from typing import Any, TypedDict
+
+from application.ports import EventEmitPort
+
+
+class ClockServicePorts(TypedDict):
+    """业务时钟端口表（wiring_desktop.build_clock_service 提供）。"""
+
+    demo: Callable[[], bool]
+    ready: Callable[[], bool]
+    now: Callable[[], float]
+    snapshot: Callable[[], Any]
+    payload: Callable[[], Any]
+    list_wait: Callable[[], float]
+    list_poll: Callable[[], float]
+    emit: EventEmitPort
 
 
 class ClockService:
-    def __init__(self, *, clock, lock, coordination, plan_manager, ports):
+    def __init__(self, *, clock: Any, lock: Any, coordination: Any, plan_manager: Any,
+                 ports: ClockServicePorts) -> None:
         self.clock = clock
         self.syncing = False
         self.monitor_started = False

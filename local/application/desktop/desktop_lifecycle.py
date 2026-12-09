@@ -2,9 +2,26 @@
 """桌面关停屏障与本实例资源的有序收尾。"""
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
+from typing import Any, TypedDict
+
+
+class DesktopLifecyclePorts(TypedDict):
+    """关停收尾端口表（wiring_desktop.build_desktop_lifecycle 提供）。"""
+
+    stop_tray: Callable[[], object]
+    components: Callable[[], Iterable[Any]]
+    stop_auto_relogin: Callable[[], object]
+    shutdown_relay: Callable[[], object]
+    stop_tunnel: Callable[[], object]
+    shutdown_phone: Callable[[], object]
+    clear_phone_channel: Callable[[], object]
+    kill_tree: Callable[[Any], object]
+
 
 class DesktopLifecycle:
-    def __init__(self, *, lock, coordination, plan_manager, ports):
+    def __init__(self, *, lock: Any, coordination: Any, plan_manager: Any,
+                 ports: DesktopLifecyclePorts) -> None:
         self._lock = lock
         self._coord = coordination
         self._plan_manager = plan_manager

@@ -1,4 +1,4 @@
-# mypy 配置：纳管 local/domain 全量，以及 application 的 plan、signup、login、phone、components、activity 六个目录与三个单文件，其余模块随「拆 Api」分批接入。
+# mypy 配置：纳管 local/domain 全量，以及 application 的 plan、signup、login、phone、components、activity、score 七个目录与三个单文件，其余模块随「拆 Api」分批接入。
 # python_version 钉在 3.10：README 的最低运行版本，3.11/3.12 专属语法一律禁用。
 # 这里不放 [project] 安装元数据——本仓库从不 pip install 自己（零构建链约束，见 AGENTS.md）；
 # ruff.toml 保持独立不动（test_code_shape.py 直接读取并逐项校验）。
@@ -15,11 +15,15 @@ files = [
     "local/application/coordination.py",
     "local/application/worker/worker_service.py",
     "local/application/activity",
+    "local/application/score",
     "local/composition/wiring_plan.py",
     "local/composition/wiring_login.py",
     "local/composition/wiring_activity.py",
     "local/composition/wiring_components.py",
     "local/composition/wiring_phone.py",
+    "local/composition/wiring_autostart.py",
+    "local/composition/wiring_desktop.py",
+    "local/composition/wiring_score.py",
 ]
 warn_unused_ignores = true
 warn_redundant_casts = true
@@ -41,7 +45,7 @@ module = [
     "application.login.relogin_entry",
     "local.application.plan.plan_admission",
     "application.plan.plan_admission",
-    # 组合根里只有 wiring_plan 按严格档查（wiring_login、wiring_activity、wiring_components、wiring_phone 在 files 里按默认档）：端口表字面量在这里拼，接错键、少必填键、lambda 形状不对
+    # 组合根里只有 wiring_plan 按严格档查（其余 wiring_* 在 files 里按默认档）：端口表字面量在这里拼，接错键、少必填键、lambda 形状不对
     # 只有把它放进 mypy 才查得出来，所以这一个文件也按 disallow_untyped_defs 查。
     "local.composition.wiring_plan",
     "composition.wiring_plan",
@@ -49,7 +53,7 @@ module = [
 disallow_untyped_defs = true
 check_untyped_defs = true
 
-# plan、signup、login、phone、components、activity 六个目录按目录纳管：默认档加 check_untyped_defs。
+# plan、signup、login、phone、components、activity、score 七个目录按目录纳管：默认档加 check_untyped_defs。
 # 具体模块名优先于通配，上面已纳管的单文件（含 component_actions）仍按原块的 disallow_untyped_defs 查。
 [[tool.mypy.overrides]]
 module = [
@@ -69,5 +73,13 @@ module = [
     "application.worker.worker_service",
     "local.application.activity.*",
     "application.activity.*",
+    "local.application.score.*",
+    "application.score.*",
 ]
 check_untyped_defs = true
+
+# _site_build 是 tools/release/release.py 在正式构建时才生成的模块（.gitignore 排除，源码态没有）；
+# site_target 用静态导入是为了让 PyInstaller 认得它，所以只在这里告诉 mypy 找不到是正常的。
+[[tool.mypy.overrides]]
+module = ["_site_build"]
+ignore_missing_imports = true

@@ -113,6 +113,8 @@ def atomic_write(path: Path, prefs: dict, *, sleep=time.sleep) -> None:
         tmp.unlink()
     except OSError:
         pass
+    # 首轮 delay 为 0，替换至少试过一次；走到这里说明每次都撞上占用，last 必有值。
+    assert last is not None
     raise last
 
 

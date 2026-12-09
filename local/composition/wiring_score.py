@@ -8,7 +8,10 @@
 """
 from __future__ import annotations
 
+from typing import Any
+
 from application.score import score_service
+from application.score.score_service import ScorePorts, ScoreService
 from domain.common.demo_data import demo_score
 
 # 计划里未终态场次离开放这么近（或已过开放）就先让人去抢：查询要等 worker，
@@ -17,9 +20,9 @@ PLAN_SOON_S = 300.0
 TERMINAL_TASKS = {"success", "failed", "canceled", "cancelled", "skipped"}
 
 
-def build_score_service(api, ns):
+def build_score_service(api: Any, ns: Any) -> ScoreService:
     """成绩查询服务：所有副作用（worker、日志、条款、时钟）都经端口进出。"""
-    return score_service.ScoreService({
+    ports: ScorePorts = {
         "terms_gate": lambda: api._terms_gate(""),
         "demo": lambda: ns.DEMO,
         "demo_score": demo_score,
@@ -35,7 +38,8 @@ def build_score_service(api, ns):
         "run_worker": lambda args: api._run(ns.worker_command(*args), 90),
         "clock_text": lambda: _clock_text(api, ns),
         "closing_error": ns._ClosingError,
-    })
+    }
+    return score_service.ScoreService(ports)
 
 
 def _plan_soon(api, ns):
