@@ -21,6 +21,8 @@
 | [auto-join-rules.md](auto-join-rules.md) 按规则自动加入报名计划（开放前可撤销） | proposed（已写入决策 019，待实现） |
 | [engineering-refactor.md](engineering-refactor.md) 代码工程化重构：状态机、单一规则与模块边界 | proposed（方向已定，1.2.2 发版后审计再定计划） |
 | [python-type-architecture.md](python-type-architecture.md) Python 类型体系与契约工程化对齐（含 P0 卫生支线） | proposed（待审定并分批执行） |
+| [course-schedule-view.md](course-schedule-view.md) 课表展示（桌面端实时周课表 + 上课冲突软提示） | proposed（纳入阶段 2 内测主线，待 E 节后立项设计） |
+| [post-refactor-roadmap.md](post-refactor-roadmap.md) 重构后的高层迭代路线（2.0.0 对外推广与桌面端主线） | proposed（高层路线总览：E 节收口 → 内测课表与 UI 打磨 → 2.0.0 改名首发） |
 
 ## 生命周期
 
